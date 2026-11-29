@@ -758,19 +758,20 @@ class NearbyService(
             scope.launch {
                 try {
                     val ownerId = this@NearbyService.resolveOwnerUserId() ?: return@launch
-                    databaseRepository.upsertPeerProfile(
+                    // Visibility and relay state are left unset so a handshake never downgrades a
+                    // trusted/blocked peer or resets its relay back-off.
+                    val saved = databaseRepository.upsertPeerProfile(
                         deviceId = remoteDeviceId,
                         displayName = effectiveDisplayName,
                         lastEndpointId = endpointId,
                         lastSeen = now,
-                        visibility = PeerVisibility.OPEN,
                         publicKey = publicKey,
                         handshakeTimestamp = now,
                         serviceId = remoteServiceId,
                         identityHash = identityFingerprint,
                         ownerUserId = ownerId
                     )
-                    databaseRepository.getPeerProfile(remoteDeviceId, ownerId)?.let { upsertPeerCatalog(it) }
+                    upsertPeerCatalog(saved)
                     databaseRepository.cleanupOldPeers(ownerUserId = ownerId)
                     databaseRepository.cleanupConversationCache(ownerUserId = ownerId, localDeviceId = deviceId)
                 } catch (persistError: Exception) {

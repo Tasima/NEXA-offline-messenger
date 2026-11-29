@@ -15,8 +15,8 @@ class PeerDaoTest : DaoTestBase() {
 
     @Test
     fun rowsAreIsolatedPerOwner() = runBlocking {
-        dao.insertReplace(peer("alice", "device-1", lastInteraction = 10))
-        dao.insertReplace(peer("bob", "device-1", lastInteraction = 20))
+        dao.upsert(peer("alice", "device-1", lastInteraction = 10))
+        dao.upsert(peer("bob", "device-1", lastInteraction = 20))
 
         assertEquals(10L, dao.get("alice", "device-1")!!.lastInteraction)
         assertEquals(20L, dao.get("bob", "device-1")!!.lastInteraction)
@@ -26,17 +26,49 @@ class PeerDaoTest : DaoTestBase() {
 
     @Test
     fun getAllForOwner_ordersByLastInteractionDescending() = runBlocking {
-        dao.insertReplace(peer("alice", "a", lastInteraction = 5))
-        dao.insertReplace(peer("alice", "b", lastInteraction = 50))
-        dao.insertReplace(peer("alice", "c", lastInteraction = 20))
+        dao.upsert(peer("alice", "a", lastInteraction = 5))
+        dao.upsert(peer("alice", "b", lastInteraction = 50))
+        dao.upsert(peer("alice", "c", lastInteraction = 20))
 
         assertEquals(listOf("b", "c", "a"), dao.getAllForOwner("alice").map { it.deviceId })
     }
 
+    private val handshake = DataLayer.PeerPatch(
+        ownerUserId = "alice", deviceId = "dev", displayName = "Dev Phone", lastEndpointId = "ep-1",
+        lastSeen = 100, publicKey = byteArrayOf(4, 2), handshakeTimestamp = 100, serviceId = "svc"
+    )
+    private val homeTap = DataLayer.PeerPatch(
+        ownerUserId = "alice", deviceId = "dev", displayName = "Dev Phone", lastEndpointId = "ep-2", lastSeen = 101
+    )
+
+    private fun assertHandshakeSurvived(p: DataLayer.PeerProfile?) {
+        assertNotNull(p)
+        org.junit.Assert.assertArrayEquals(byteArrayOf(4, 2), p!!.publicKey)
+        assertEquals(100L, p.handshakeTimestamp)
+        assertEquals("svc", p.serviceId)
+        assertEquals(DataLayer.models.PeerVisibility.TRUSTED, p.visibility)
+    }
+
+    @Test
+    fun mergeUpsert_homeTapAfterHandshakeKeepsHandshakeData() = runBlocking {
+        dao.mergeUpsert(handshake.copy(visibility = DataLayer.models.PeerVisibility.TRUSTED))
+        dao.mergeUpsert(homeTap)
+        assertHandshakeSurvived(dao.get("alice", "dev"))
+        assertEquals("ep-2", dao.get("alice", "dev")!!.lastEndpointId)
+    }
+
+    @Test
+    fun mergeUpsert_handshakeAfterHomeTapKeepsTrustAndData() = runBlocking {
+        dao.upsert(peer("alice", "dev", visibility = DataLayer.models.PeerVisibility.TRUSTED))
+        dao.mergeUpsert(homeTap)
+        dao.mergeUpsert(handshake)
+        assertHandshakeSurvived(dao.get("alice", "dev"))
+    }
+
     @Test
     fun pruneForOwner_keepsNewestAndLeavesOtherOwnersAlone() = runBlocking {
-        (1..5).forEach { dao.insertReplace(peer("alice", "d$it", lastInteraction = it.toLong())) }
-        dao.insertReplace(peer("bob", "d1", lastInteraction = 1))
+        (1..5).forEach { dao.upsert(peer("alice", "d$it", lastInteraction = it.toLong())) }
+        dao.upsert(peer("bob", "d1", lastInteraction = 1))
 
         assertEquals(3, dao.pruneForOwner("alice", 2))
 

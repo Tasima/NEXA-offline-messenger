@@ -110,7 +110,7 @@ class Migration8To9Test {
         }
 
         // The same device can now be stored for a second owner.
-        dao.insertReplace(trusted.copy(ownerUserId = V8Fixtures.OTHER_USER_ID))
+        dao.upsert(trusted.copy(ownerUserId = V8Fixtures.OTHER_USER_ID))
         assertNotNull(dao.get(V8Fixtures.OTHER_USER_ID, "p-trusted"))
         assertNotNull(dao.get(owner, "p-trusted"))
 

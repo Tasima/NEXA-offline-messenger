@@ -125,44 +125,35 @@ class DatabaseRepository internal constructor(
         AuthenticationResult.Success(updated)
     }
 
-    // upsertPeerProfile: merges peer attributes from discovery and persists them for owner.
+    // upsertPeerProfile: merges what this caller knows about a peer into the stored row and
+    // returns the merged row. Arguments left null (or visibility left unset) keep the stored value,
+    // so a partial write can't wipe a peer's key, handshake time, service id or trust level.
     suspend fun upsertPeerProfile(
         deviceId: String,
         displayName: String?,
         lastEndpointId: String?,
         lastSeen: Long = System.currentTimeMillis(),
-        visibility: PeerVisibility = PeerVisibility.OPEN,
+        visibility: PeerVisibility? = null,
         publicKey: ByteArray? = null,
         handshakeTimestamp: Long? = null,
         serviceId: String? = null,
         identityHash: String? = null,
         ownerUserId: String,
         lastRelayAttempt: Long? = null
-    ) = withContext(Dispatchers.IO) {
-        val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (owner ids are stored trimmed).
-        val resolvedInteraction = handshakeTimestamp?.let { maxOf(lastSeen, it) } ?: lastSeen
-        val resolvedRelay = lastRelayAttempt ?: 0L
-        val fingerprint = identityHash ?: when {
-            publicKey != null || !serviceId.isNullOrBlank() || !displayName.isNullOrBlank() ->
-                PeerProfile.computeIdentityFingerprint(displayName, serviceId, publicKey)
-            else -> null
-        }
-
-        peerDao.insertReplace(
-            PeerProfile(
+    ): PeerProfile = withContext(Dispatchers.IO) {
+        peerDao.mergeUpsert(
+            PeerPatch(
+                ownerUserId = normalizeOwnerId(ownerUserId),
                 deviceId = deviceId,
                 displayName = displayName,
                 lastEndpointId = lastEndpointId,
                 lastSeen = lastSeen,
                 visibility = visibility,
-                handshakeTimestamp = handshakeTimestamp,
                 publicKey = publicKey,
+                handshakeTimestamp = handshakeTimestamp,
                 serviceId = serviceId,
-                identityHash = fingerprint,
-                ownerUserId = resolvedOwnerId,
-                lastInteraction = resolvedInteraction,
-                lastRelayAttempt = resolvedRelay
+                identityHash = identityHash,
+                lastRelayAttempt = lastRelayAttempt
             )
         )
     }
@@ -177,40 +168,20 @@ class DatabaseRepository internal constructor(
         ownerUserId: String
     ): PeerProfile = withContext(Dispatchers.IO) {
         val timestamp = System.currentTimeMillis()
-        val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (owner ids are stored trimmed).
-        val fingerprint = PeerProfile.computeIdentityFingerprint(displayName, serviceId, publicKey)
-
-        peerDao.insertReplace(
-            PeerProfile(
+        peerDao.mergeUpsert(
+            PeerPatch(
+                ownerUserId = normalizeOwnerId(ownerUserId),
                 deviceId = deviceId,
                 displayName = displayName,
                 lastEndpointId = lastEndpointId,
                 lastSeen = timestamp,
                 visibility = PeerVisibility.TRUSTED,
-                handshakeTimestamp = timestamp,
                 publicKey = publicKey,
+                handshakeTimestamp = timestamp,
                 serviceId = serviceId,
-                identityHash = fingerprint,
-                ownerUserId = resolvedOwnerId,
-                lastInteraction = timestamp,
+                identityHash = PeerProfile.computeIdentityFingerprint(displayName, serviceId, publicKey),
                 lastRelayAttempt = 0L
             )
-        )
-
-        peerDao.get(resolvedOwnerId, deviceId) ?: PeerProfile(
-            deviceId = deviceId,
-            displayName = displayName,
-            lastEndpointId = lastEndpointId,
-            lastSeen = timestamp,
-            visibility = PeerVisibility.TRUSTED,
-            handshakeTimestamp = timestamp,
-            publicKey = publicKey,
-            serviceId = serviceId,
-            identityHash = fingerprint,
-            ownerUserId = resolvedOwnerId,
-            lastInteraction = timestamp,
-            lastRelayAttempt = 0L
         )
     }
 

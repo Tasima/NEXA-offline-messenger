@@ -99,6 +99,36 @@ class DatabaseRepositoryTest {
     }
 
     @Test
+    fun handshakeUpsertDoesNotDowngradeTrustedPeer() = runBlocking {
+        val alice = register("alice")
+        repo.markPeerTrusted("dev", "Phone", "ep-1", byteArrayOf(1), "svc", alice.id)
+
+        // NearbyService handshake write: no visibility argument.
+        repo.upsertPeerProfile(
+            deviceId = "dev", displayName = "Phone", lastEndpointId = "ep-2",
+            publicKey = byteArrayOf(1), handshakeTimestamp = 500, serviceId = "svc", ownerUserId = alice.id
+        )
+
+        assertEquals(DataLayer.models.PeerVisibility.TRUSTED, repo.getPeerProfile("dev", alice.id)!!.visibility)
+    }
+
+    @Test
+    fun homeScreenUpsertDoesNotWipeThePublicKey() = runBlocking {
+        val alice = register("alice")
+        repo.upsertPeerProfile(
+            deviceId = "dev", displayName = "Phone", lastEndpointId = "ep-1",
+            publicKey = byteArrayOf(7, 7), handshakeTimestamp = 500, serviceId = "svc", ownerUserId = alice.id
+        )
+
+        val saved = repo.upsertPeerProfile(deviceId = "dev", displayName = "Phone", lastEndpointId = "ep-9", ownerUserId = alice.id)
+
+        org.junit.Assert.assertArrayEquals(byteArrayOf(7, 7), saved.publicKey)
+        assertEquals(500L, saved.handshakeTimestamp)
+        assertEquals("svc", saved.serviceId)
+        assertEquals("ep-9", saved.lastEndpointId)
+    }
+
+    @Test
     fun conversationWithNullLimitReturnsEverything() = runBlocking {
         val alice = register("alice")
         (1..3).forEach {

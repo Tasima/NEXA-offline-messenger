@@ -641,11 +641,11 @@ class HomeScreen : AppCompatActivity(), NearbyPeersAdapter.OnPeerClickListener {
 
         val deviceId = awaitDeviceId(nearbyService, endpointId)
         if (deviceId != null) {
+            // Only what this screen actually knows; the handshake owns key/visibility/service id.
             databaseRepository.upsertPeerProfile(
                 deviceId = deviceId,
                 displayName = peer.displayName,
                 lastEndpointId = endpointId,
-                visibility = peer.visibility,
                 ownerUserId = ownerUserId
             )
         }
