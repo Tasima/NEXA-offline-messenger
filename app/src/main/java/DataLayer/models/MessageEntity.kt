@@ -1,4 +1,4 @@
-﻿// MessageEntity - Room entity storing individual chat messages.
+﻿// MessageEntity - In-memory transport/UI model of a chat message (not persisted; see StoredMessageEntity).
 // Created by Thanyani Nemukumbini.
 // Date: 2025-08-17
 package com.asylo.nexa.data

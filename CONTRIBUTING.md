@@ -153,7 +153,7 @@ UI Layer (Activities, Screens, ViewModels)
     ↓
 Logic Layer (MessageCenter, EnhancedMsgHandler)
     ↓
-DataLayer (Database, Repositories)
+DataLayer (Room database, DAOs, Repository)
     ↓
 CommsLayer (NearbyService, DTN)
     ↓
@@ -172,7 +172,7 @@ When adding new code:
 
 All new code **must** include tests. We use:
 - **JUnit 4** for unit tests
-- **Mockito** or built-in Kotlin test doubles for mocking
+- Built-in Kotlin test doubles (no mocking library is set up)
 - **Instrumented tests** for Android-specific features
 
 ### Writing Unit Tests
@@ -181,6 +181,17 @@ All new code **must** include tests. We use:
 2. Place tests in `app/src/androidTest/` for Android code
 3. Follow the naming convention: `FeatureTest.kt` or `FeatureTestCase.kt`
 4. Aim for >70% code coverage on new logic
+
+### Database changes
+
+The local database is Room (`DataLayer/NexaDatabase.kt`). DAO functions must be `suspend` (or return
+a reactive type) so they never run on the main thread. Any change to an entity is a schema change and
+needs all of the following in the same pull request:
+
+1. Bump `NexaDatabase.VERSION` and add a `Migration` next to `DataLayer/migrations/Migration8To9.kt`.
+2. Commit the regenerated schema JSON under `app/schemas/`.
+3. Add a migration test in `app/src/androidTest/java/DataLayer/` (DAO tests use
+   `Room.inMemoryDatabaseBuilder`).
 
 Example unit test structure:
 ```kotlin
@@ -218,8 +229,8 @@ class MessageCenterTest {
 # Instrumented tests (requires a connected device)
 ./gradlew connectedAndroidTest
 
-# Both
-./gradlew testDebug
+# Unit tests only (debug variant); instrumented tests need connectedAndroidTest
+./gradlew testDebugUnitTest
 ```
 
 Review test results in: `app/build/reports/tests/`

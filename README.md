@@ -44,9 +44,9 @@ NEXA lets nearby Android devices discover each other and exchange encrypted mess
 │         bootstrap · device ID · crypto init          │
 ├───────────────┬──────────────────┬────────────────────┤
 │  CommsLayer/  │    DataLayer/    │      logic/        │
-│  ├ NearbyService   ├ AppDatabase      ├ MessageCenter  │
+│  ├ NearbyService   ├ NexaDatabase     ├ MessageCenter  │
 │  └ DTN/            ├ DatabaseRepo     └ EnhancedMsg    │
-│    ├ DTNMessageMgr │ └ models/           Handler       │
+│    ├ DTNMessageMgr ├ dao/ (Room)         Handler       │
 │    ├ DTNMessage     └──────────────────────────────────│
 │    └ DTNConfig                                        │
 ├───────────────────────────────────────────────────────┤
@@ -88,11 +88,15 @@ Nexa-Final-main/
 │       │   │   │       ├── DTNMessageManager.kt
 │       │   │   │       ├── DTNMessage.kt
 │       │   │   │       └── DTNConfig.kt
-│       │   │   ├── DataLayer/                    # Database + repositories
-│       │   │   │   ├── AppDatabase.kt
-│       │   │   │   ├── DatabaseRepository.kt
-│       │   │   │   ├── StorageManager.kt
-│       │   │   │   └── models/                   # Entity data classes
+│       │   │   ├── DataLayer/                    # Room database + repository
+│       │   │   │   ├── NexaDatabase.kt           # Room database (nexa_local.db, schema v9)
+│       │   │   │   ├── DatabaseRepository.kt     # Facade used by screens and services
+│       │   │   │   ├── OwnerSession.kt           # Shared signed-in account cache
+│       │   │   │   ├── PeerMerge.kt              # Partial peer updates
+│       │   │   │   ├── NexaTypeConverters.kt
+│       │   │   │   ├── dao/                      # UserDao, PeerDao, MessageDao, PendingBundleDao
+│       │   │   │   ├── migrations/               # Migration8To9 (SQLiteOpenHelper v8 -> Room v9)
+│       │   │   │   └── models/                   # Room entities + in-memory models
 │       │   │   ├── logic/                        # Business logic & message coordination
 │       │   │   │   ├── MessageCenter.kt
 │       │   │   │   └── EnhancedMsgHandler.kt
@@ -193,9 +197,12 @@ NEXA requires the following runtime permissions on the device — the app will p
 ./gradlew test                            # Linux/macOS
 gradlew.bat test                          # Windows
 
-# Instrumented tests (requires a connected device)
+# Instrumented tests (requires a connected device or emulator):
+# Room DAO, repository and schema-migration tests
 ./gradlew connectedAndroidTest
 ```
+
+Room schemas are exported to `app/schemas/` and committed; the migration tests validate against them.
 
 ### Current Test Coverage
 
@@ -209,6 +216,11 @@ gradlew.bat test                          # Windows
 | `QRCodeGeneratorTest.kt` | QR code generation & verification |
 | `MessagingSecurityModeTest.kt` | Security mode enum logic |
 | `ProfileUtilsTest.kt` | Profile formatting utilities |
+| `NexaTypeConvertersTest.kt` | Room converter for peer visibility |
+| `PeerMergeTest.kt` | Partial peer updates (no field wiping, trust bound to key) |
+| `OwnerSessionTest.kt` | Shared signed-in account cache |
+| `Migration8To9Test.kt` *(instrumented)* | SQLiteOpenHelper v8 → Room v9 migration, destructive fallback below v8 |
+| `*DaoTest.kt`, `DatabaseRepositoryTest.kt` *(instrumented)* | Room DAOs and repository behaviour |
 
 Test results are also logged to `app/build/reports/tests/unit-test-details.txt` after each run.
 
@@ -224,6 +236,7 @@ Test results are also logged to `app/build/reports/tests/unit-test-details.txt` 
 | [AndroidX Lifecycle](https://developer.android.com/jetpack/androidx/releases/lifecycle) | ViewModel, LifecycleService, coroutine integration |
 | [Kotlin Coroutines](https://kotlinlang.org/docs/coroutines-overview.html) | Asynchronous programming (StateFlow, SharedFlow) |
 | [CircleImageView](https://github.com/hdodenhof/CircleImageView) | Circular profile images in the UI |
+| [Room](https://developer.android.com/jetpack/androidx/releases/room) 2.8 + [KSP](https://github.com/google/ksp) | Local database (users, peers, messages, DTN pending bundles) |
 
 ---
 
@@ -242,9 +255,7 @@ Test results are also logged to `app/build/reports/tests/unit-test-details.txt` 
 ## Known Gaps / TODOs
 
 - Group chat screen is a placeholder stub
-- Some Room-style comments remain but the database uses `SQLiteOpenHelper`
 - Full attachment handling is not yet implemented
-- `StorageManager.kt` is entirely commented out (out of scope for now)
 
 ---
 

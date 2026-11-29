@@ -38,7 +38,7 @@
 ## High‑Level File Map
 - `app/src/main/java/Nexa.kt` — application bootstrap
 - `app/src/main/java/CommsLayer/` — Nearby + DTN logic
-- `app/src/main/java/DataLayer/` — storage & repository
+- `app/src/main/java/DataLayer/` — Room database, DAOs, migrations & repository
 - `app/src/main/java/logic/` — message processing
 - `app/src/main/java/ui/` — activities
 - `app/src/main/java/utils/` — permissions, sessions, crypto helpers
@@ -57,10 +57,9 @@
 - QR scan and connect
 
 ### Automated (Potential)
-- Repository logic tests for auth + storage
+- Repository logic tests for auth + storage (instrumented, see `app/src/androidTest/java/DataLayer/`)
 - DTN routing unit tests (bundle creation, TTL)
 
 ## Known Gaps / TODOs
 - Group chat screen is a stub
-- Some Room‑style comments remain but DB is SQLiteOpenHelper
 - Full attachment handling not implemented

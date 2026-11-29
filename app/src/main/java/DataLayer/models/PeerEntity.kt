@@ -1,4 +1,4 @@
-﻿// PeerEntity - Room entity for discovered peer devices.
+﻿// PeerEntity - In-memory model of a discovered Nearby endpoint (not persisted; see PeerProfile).
 // Created by Thanyani Nemukumbini.
 // Date: 2025-08-18
 package DataLayer

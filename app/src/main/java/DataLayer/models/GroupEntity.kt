@@ -1,4 +1,4 @@
-﻿// GroupEntity - Room entity capturing group conversation metadata.
+﻿// GroupEntity - In-memory model of group conversation metadata (not persisted).
 // Created by Thanyani Nemukumbini.
 // Date: 2025-08-17
 package com.asylo.nexa.data

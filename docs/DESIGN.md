@@ -22,5 +22,23 @@ NEXA is an Android peer‑to‑peer messaging app designed to operate without ce
 - Initializes crypto keys.
 - Initializes Nearby services **after** permissions are granted.
 - Provides access to the DTN manager and Nearby service.
+- Seeds the signed-in account from the session prefs and checks it against the database in the
+  background (`ownerReconciled`), so no database work blocks app start.
 
-### 4.2 Comms Layer
+### 4.2 Data Layer
+Local storage is a Room database, `NexaDatabase` (file `nexa_local.db`, schema version 9), with
+four tables: `users`, `peers`, `messages` and `dtn_pending`.
+
+- **Access:** screens and services use `DatabaseRepository`, a facade over suspend-only DAOs
+  (`UserDao`, `PeerDao`, `MessageDao`, `PendingBundleDao`). Room never runs queries on the main thread.
+- **Owner scoping:** each local account only sees its own peers and messages. `peers` is keyed by
+  `(owner_user_id, device_id)`. The signed-in account id is cached in `OwnerSession.shared`, shared
+  by every repository instance.
+- **Peer updates** are partial merges (`PeerMerge`): fields a caller doesn't know are kept, and
+  trust is dropped if a peer presents a different public key.
+- **Migrations:** v8 (the old SQLiteOpenHelper schema) → v9 is a data-preserving table rebuild
+  (`Migration8To9`). Databases older than v8 are recreated. Downgrades fail rather than drop data.
+  Schemas are exported to `app/schemas/`.
+- **Journal mode:** not WAL, because `allowBackup` has no backup rules for `-wal` files.
+
+### 4.3 Comms Layer
