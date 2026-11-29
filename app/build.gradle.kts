@@ -1,6 +1,13 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("com.google.devtools.ksp")
+    id("androidx.room")
+}
+
+room {
+    // Exported Room schemas are committed and also fed to androidTest by the Room plugin.
+    schemaDirectory("$projectDir/schemas")
 }
 
 android {
@@ -76,10 +83,18 @@ dependencies {
     implementation("net.java.dev.jna:jna:5.17.0")
     implementation("com.github.joshjdevl.libsodiumjni:libsodium-jni-aar:2.0.2")
 
+    // Room (room-ktx is an empty artifact since 2.7; coroutine support lives in room-runtime)
+    val roomVersion = "2.8.5"
+    implementation("androidx.room:room-runtime:$roomVersion")
+    ksp("androidx.room:room-compiler:$roomVersion")
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
+    androidTestImplementation("androidx.room:room-testing:$roomVersion")
+    androidTestImplementation("androidx.test:core-ktx:1.5.0")
+    androidTestImplementation("androidx.test:runner:1.5.2")
 }
 
 // Emit a plain-text log for Gradle test runs
