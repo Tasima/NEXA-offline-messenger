@@ -21,6 +21,12 @@ class ProfileUtilsTest {
     }
 
     @Test
+    fun buildDisplayNameFromColumnsMatchesEntityOverload() {
+        assertEquals("Grace", ProfileUtils.buildDisplayName("grace", """{"firstName":"Grace"}"""))
+        assertEquals("grace", ProfileUtils.buildDisplayName("grace", null))
+    }
+
+    @Test
     fun extractProfileNamesParsesJson() {
         val json = """{"firstName":"Grace","lastName":"Hopper"}"""
         val (first, last) = ProfileUtils.extractProfileNames(json)

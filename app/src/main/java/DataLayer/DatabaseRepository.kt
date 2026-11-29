@@ -11,35 +11,51 @@ import DataLayer.models.PeerVisibility
 import DataLayer.models.StoredMessageEntity
 import DataLayer.models.PendingBundleEntity
 import org.json.JSONObject
+import utils.ProfileUtils
 
-class DatabaseRepository internal constructor(db: NexaDatabase) {
+class DatabaseRepository internal constructor(
+    db: NexaDatabase,
+    private val owners: OwnerSession
+) {
 
-    constructor(context: Context) : this(NexaDatabase.getInstance(context))
+    constructor(context: Context) : this(NexaDatabase.getInstance(context), OwnerSession.shared)
 
     private val userDao = db.userDao()
     private val peerDao = db.peerDao()
     private val messageDao = db.messageDao()
     private val pendingDao = db.pendingBundleDao()
 
-
-    @Volatile
-    private var activeOwnerUserId: String? = null
-
-    // setActiveOwnerUserId: caches the trimmed owner id so lookups reuse latest session.
+    // setActiveOwnerUserId: updates the owner cache shared by every repository instance.
     fun setActiveOwnerUserId(userId: String?) {
-        activeOwnerUserId = userId?.trim()?.takeIf { it.isNotEmpty() }
+        owners.set(userId)
     }
 
-    // getActiveOwnerUserId: returns cached owner or falls back to current user from DB.
+    // getActiveOwnerUserId: returns the shared cached owner or falls back to the current user row.
+    // The fallback reads only the id (never the profile picture) and is discarded if a login or
+    // logout happened while it was reading.
     suspend fun getActiveOwnerUserId(): String? = withContext(Dispatchers.IO) {
-        activeOwnerUserId ?: userDao.getCurrent()?.id?.also { activeOwnerUserId = it }
+        owners.get() ?: run {
+            val generation = owners.snapshotGeneration()
+            userDao.getCurrentUserId()?.trim()?.takeIf { it.isNotEmpty() }
+                ?.also { owners.fillIfUnchanged(generation, it) }
+        }
     }
 
-    // normalizeOwnerId: trims the owner id, ensures it is non-blank, and updates cache.
+    // getCurrentUserId: reads the current user's id straight from the database (bypasses the cache).
+    suspend fun getCurrentUserId(): String? = withContext(Dispatchers.IO) {
+        userDao.getCurrentUserId()?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    // getCurrentUserDisplayName: display name of the current user without loading the picture BLOB.
+    suspend fun getCurrentUserDisplayName(): String? = withContext(Dispatchers.IO) {
+        userDao.getCurrentUserDisplayRow()?.let { ProfileUtils.buildDisplayName(it.username, it.deviceInfo) }
+    }
+
+    // normalizeOwnerId: trims the owner id and ensures it is non-blank. It deliberately does not
+    // write the shared cache: a long-lived caller holding a stale owner must not undo a logout.
     private fun normalizeOwnerId(ownerUserId: String): String {
         val trimmed = ownerUserId.trim()
         require(trimmed.isNotEmpty()) { "ownerUserId must not be blank" }
-        activeOwnerUserId = trimmed
         return trimmed
     }
 
@@ -80,7 +96,7 @@ class DatabaseRepository internal constructor(db: NexaDatabase) {
 
         userDao.markCurrent(user.id, user.lastSeen)
         // Thanyani: mark before emitting success so session manager sees consistent state.
-        activeOwnerUserId = user.id
+        owners.set(user.id)
         RegistrationResult.Success(user)
     }
     // authenticateUser: verifies credentials, stamps last seen, and marks account current.
@@ -105,7 +121,7 @@ class DatabaseRepository internal constructor(db: NexaDatabase) {
         )
         // Thanyani: mark before emitting success so session manager sees consistent state.
         userDao.markCurrent(user.id, updated.lastSeen)
-        activeOwnerUserId = updated.id
+        owners.set(updated.id)
         AuthenticationResult.Success(updated)
     }
 
@@ -276,14 +292,14 @@ class DatabaseRepository internal constructor(db: NexaDatabase) {
         )
         // Thanyani: mark before emitting success so session manager sees consistent state.
         userDao.markCurrent(user.id, refreshed.lastSeen)
-        activeOwnerUserId = refreshed.id
+        owners.set(refreshed.id)
         refreshed
     }
 
     // logoutCurrentUser: clears active flag and cached owner to fully sign out.
     suspend fun logoutCurrentUser() = withContext(Dispatchers.IO) {
         userDao.clearCurrent()
-        activeOwnerUserId = null
+        owners.set(null)
     }
 
     // updateCurrentUserProfile: applies profile edits to active user row and returns updated entity.

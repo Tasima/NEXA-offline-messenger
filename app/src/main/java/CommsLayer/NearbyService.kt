@@ -36,7 +36,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import utils.KeyManager
-import utils.ProfileUtils
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
@@ -809,7 +808,7 @@ class NearbyService(
         cachedLocalDisplayName?.let { return it }
 
         val resolved = try {
-            databaseRepository.getCurrentUser()?.let { ProfileUtils.buildDisplayName(it) }
+            databaseRepository.getCurrentUserDisplayName()
         } catch (t: Throwable) {
             Log.e(TAG, "Unable to load local display name", t)
             null

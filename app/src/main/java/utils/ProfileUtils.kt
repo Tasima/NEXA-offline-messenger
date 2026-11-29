@@ -16,14 +16,19 @@ object ProfileUtils {
      * First tries the profile names in deviceInfo, then falls back to the username.
      */
     // buildDisplayName: constructs a user-friendly display name from stored profile data.
-fun buildDisplayName(user: UserEntity): String {
+fun buildDisplayName(user: UserEntity): String = buildDisplayName(user.username, user.deviceInfo)
+
+    /**
+     * Same as [buildDisplayName] for callers that only loaded the username and deviceInfo columns.
+     */
+    fun buildDisplayName(username: String, deviceInfo: String?): String {
         // Siyabonga: prefer full name but fall back to username to avoid blank labels.
-        val (firstName, lastName) = extractProfileNames(user.deviceInfo)
+        val (firstName, lastName) = extractProfileNames(deviceInfo)
         val combined = listOfNotNull(firstName, lastName)
             .joinToString(separator = " ")
             .trim()
 
-        return if (combined.isNotEmpty()) combined else user.username
+        return if (combined.isNotEmpty()) combined else username
     }
 
     /**

@@ -59,7 +59,7 @@ class SettingsScreen : AppCompatActivity() {
     private fun initializeAutoLoginState() {
         switchAutoLogin.isChecked = sessionManager.isRememberMeEnabled()
         lifecycleScope.launch {
-            currentUserId = repository.getCurrentUser()?.id
+            currentUserId = repository.getCurrentUserId()
             if (switchAutoLogin.isChecked && currentUserId != null) {
                 sessionManager.rememberUser(currentUserId!!)
             }
@@ -130,7 +130,7 @@ class SettingsScreen : AppCompatActivity() {
             lifecycleScope.launch {
                 sessionManager.setRememberMeEnabled(isChecked)
                 if (isChecked) {
-                    val userId = currentUserId ?: repository.getCurrentUser()?.id
+                    val userId = currentUserId ?: repository.getCurrentUserId()
                     if (userId != null) {
                         currentUserId = userId
                         sessionManager.rememberUser(userId)
