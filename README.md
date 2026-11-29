@@ -39,81 +39,69 @@ NEXA lets nearby Android devices discover each other and exchange encrypted mess
 ## Architecture at a Glance
 
 ```
-┌──────────────────────────────────────────────────────┐
-│                   Nexa.kt (Application)              │
-│         bootstrap · device ID · crypto init          │
-├───────────────┬──────────────────┬────────────────────┤
-│  CommsLayer/  │    DataLayer/    │      logic/        │
-│  ├ NearbyService   ├ AppDatabase      ├ MessageCenter  │
-│  └ DTN/            ├ DatabaseRepo     └ EnhancedMsg    │
-│    ├ DTNMessageMgr │ └ models/           Handler       │
-│    ├ DTNMessage     └──────────────────────────────────│
-│    └ DTNConfig                                        │
-├───────────────────────────────────────────────────────┤
-│  ui/                           │   utils/             │
-│  ├ HomeScreen, ChatsScreen     │   ├ KeyManager       │
-│  ├ InChatsActivity             │   ├ EncryptionService │
-│  ├ LoginScreen, SignUpScreen   │   ├ SessionManager   │
-│  ├ DiscoveryScreen, GroupScreen│   ├ QRCodeGenerator  │
-│  ├ ProfileScreen, Settings     │   ├ PermissionUtils  │
-│  ├ QRCodeActivity              │   └ ProfileUtils     │
-│  └ components/ (adapters,      │                      │
-│    models)                     │                      │
-├───────────────────────────────────────────────────────┤
-│  viewModels/                   │   service/           │
-│  └ NearbyViewModel             │   └ NexaMessaging    │
-│                                │     Service          │
-└──────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│  NexaApp (Application) · service/NexaMessagingService        │
+│  bootstrap · device ID · Nearby start/stop · foreground svc  │
+├──────────────────────────────────────────────────────────────┤
+│  feature/  (UI only: Activities, adapters, UI models)        │
+│  onboarding · networking · conversations · chat ·            │
+│  identity · groups · settings                                │
+├──────────────────────────────┬───────────────────────────────┤
+│  di/AppModule                │  core/                        │
+│  manual DI: owns singletons, │  ├ domain/model      models   │
+│  hands features interfaces   │  ├ domain/repository contracts│
+│                              │  ├ navigation · permissions   │
+├──────────────────────────────┴───────────────────────────────┤
+│  data/  (implements core/domain/repository)                  │
+│  ├ repository/  DatabaseRepository                           │
+│  ├ local/       AppDatabase (SQLite) · SessionManager        │
+│  ├ crypto/      EncryptionService · KeyManager               │
+│  ├ network/     nearby/NearbyService · dtn/DTNMessageManager │
+│  └ messaging/   MessageCenter · EnhancedMsgHandler           │
+└──────────────────────────────────────────────────────────────┘
 ```
 
-**Design philosophy:** Offline-first, no cloud dependency, modular layers with clear separation of concerns. See [`docs/DESIGN.md`](docs/DESIGN.md) for in-depth architecture details and design decisions.
+**Design philosophy:** Offline-first, no cloud dependency. Features depend only on domain interfaces, and `data/` implements them. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the package layout and dependency rules, and [`docs/DESIGN.md`](docs/DESIGN.md) for design decisions.
 
 ---
 
 ## Project Structure
 
 ```
-Nexa-Final-main/
+NEXA-offline-messenger/
 ├── app/
 │   ├── build.gradle.kts          # Module-level build config (dependencies, SDK targets)
 │   ├── proguard-rules.pro        # ProGuard / R8 rules
 │   └── src/
 │       ├── main/
 │       │   ├── AndroidManifest.xml
-│       │   ├── java/
-│       │   │   ├── Nexa.kt                      # Application entry point
-│       │   │   ├── CommsLayer/                   # Nearby Connections + DTN networking
-│       │   │   │   ├── NearbyService.kt
-│       │   │   │   └── DTN/
-│       │   │   │       ├── DTNMessageManager.kt
-│       │   │   │       ├── DTNMessage.kt
-│       │   │   │       └── DTNConfig.kt
-│       │   │   ├── DataLayer/                    # Database + repositories
-│       │   │   │   ├── AppDatabase.kt
-│       │   │   │   ├── DatabaseRepository.kt
-│       │   │   │   ├── StorageManager.kt
-│       │   │   │   └── models/                   # Entity data classes
-│       │   │   ├── logic/                        # Business logic & message coordination
-│       │   │   │   ├── MessageCenter.kt
-│       │   │   │   └── EnhancedMsgHandler.kt
-│       │   │   ├── ui/                           # Activities & UI components
-│       │   │   │   ├── HomeScreen.kt
-│       │   │   │   ├── ChatsScreen.kt
-│       │   │   │   ├── InChatsActivity.kt
-│       │   │   │   ├── LoginScreen.kt / SignUpScreen.kt
-│       │   │   │   ├── DiscoveryScreen.kt / GroupScreen.kt
-│       │   │   │   ├── ProfileScreen.kt / SettingsScreen.kt
-│       │   │   │   ├── QRCodeActivity.kt
-│       │   │   │   └── components/
-│       │   │   │       ├── adapters/             # RecyclerView & list adapters
-│       │   │   │       └── models/               # UI-specific data models
-│       │   │   ├── viewModels/
-│       │   │   │   └── NearbyViewModel.kt
-│       │   │   ├── utils/                        # Crypto, sessions, permissions, QR
-│       │   │   └── com/.../service/
-│       │   │       └── NexaMessagingService.kt   # Foreground messaging service
+│       │   ├── java/com/asylo/nexa/
+│       │   │   ├── NexaApp.kt                    # Application entry point
+│       │   │   ├── service/                      # NexaMessagingService (foreground messaging)
+│       │   │   ├── di/                           # AppModule: manual dependency wiring
+│       │   │   ├── core/
+│       │   │   │   ├── domain/model/             # Shared data models
+│       │   │   │   ├── domain/repository/        # Repository interfaces
+│       │   │   │   ├── domain/util/              # ProfileUtils
+│       │   │   │   ├── navigation/               # Activity transitions
+│       │   │   │   └── permissions/              # Runtime permission sets
+│       │   │   ├── data/
+│       │   │   │   ├── repository/               # DatabaseRepository
+│       │   │   │   ├── local/                    # AppDatabase, SessionManager, entities
+│       │   │   │   ├── crypto/                   # EncryptionService, KeyManager
+│       │   │   │   ├── network/nearby/           # NearbyService (Nearby Connections)
+│       │   │   │   ├── network/dtn/              # DTNMessageManager, DTNBundle, DTNConfig
+│       │   │   │   └── messaging/                # MessageCenter, EnhancedMsgHandler
+│       │   │   └── feature/                      # One folder per feature (UI only)
+│       │   │       ├── onboarding/               # LoginActivity, SignUpActivity
+│       │   │       ├── networking/               # HomeActivity, NearbyPeersAdapter
+│       │   │       ├── conversations/            # ChatsActivity, ChatListAdapter
+│       │   │       ├── chat/                     # ChatActivity, MessageAdapter
+│       │   │       ├── identity/                 # ProfileActivity, QRCodeActivity, QRCodeGenerator
+│       │   │       ├── groups/                   # GroupActivity (stub)
+│       │   │       └── settings/                 # SettingsActivity
 │       │   └── res/                              # Android resources (layouts, drawables, etc.)
-│       ├── test/                                 # Unit tests
+│       ├── test/java/com/asylo/nexa/             # Unit tests (mirror main packages)
 │       └── androidTest/                          # Instrumented tests
 ├── docs/                                         # 📖 Project documentation (see below)
 ├── build.gradle.kts                              # Root build file
@@ -130,6 +118,7 @@ All detailed documentation lives in the [`docs/`](docs/) directory. Start here i
 
 | Document | What You'll Find | Start Here If… |
 |---|---|---|
+| [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Package layout (`core` / `data` / `di` / `feature`), dependency rules, repository interfaces, and how to wire a new implementation | You are adding or moving code and need to know where it goes |
 | [`DESIGN.md`](docs/DESIGN.md) | High-level architecture overview, project goals & non-goals, application lifecycle, and comms-layer design decisions | You want to understand **why** the code is structured the way it is and what trade-offs were made |
 | [`PROJECT_BREAKDOWN.md`](docs/PROJECT_BREAKDOWN.md) | Current scope of all implemented features, a high-level file map, suggested roadmap for future work, testing strategies, and known gaps | You want a **quick map** of what's built, what's missing, and what to work on next |
 | [`design-patterns-used.md`](docs/design-patterns-used.md) | Comprehensive GoF (Gang of Four) design pattern catalog — every pattern mapped to specific files with explanations, plus multi-pattern and file-by-file classifications | You want to understand the **design patterns** at play before reading or modifying any source file |
@@ -137,9 +126,10 @@ All detailed documentation lives in the [`docs/`](docs/) directory. Start here i
 ### Recommended Reading Order for New Developers
 
 1. **This README** — get the big picture and set up your environment
-2. **[`docs/DESIGN.md`](docs/DESIGN.md)** — understand the architecture and design rationale
-3. **[`docs/PROJECT_BREAKDOWN.md`](docs/PROJECT_BREAKDOWN.md)** — see the feature scope, file map, and roadmap
-4. **[`docs/design-patterns-used.md`](docs/design-patterns-used.md)** — reference this when diving into specific source files
+2. **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** — learn where code lives and which way dependencies point
+3. **[`docs/DESIGN.md`](docs/DESIGN.md)** — understand the architecture and design rationale
+4. **[`docs/PROJECT_BREAKDOWN.md`](docs/PROJECT_BREAKDOWN.md)** — see the feature scope, file map, and roadmap
+5. **[`docs/design-patterns-used.md`](docs/design-patterns-used.md)** — reference this when diving into specific source files
 
 ---
 
@@ -244,7 +234,6 @@ Test results are also logged to `app/build/reports/tests/unit-test-details.txt` 
 - Group chat screen is a placeholder stub
 - Some Room-style comments remain but the database uses `SQLiteOpenHelper`
 - Full attachment handling is not yet implemented
-- `StorageManager.kt` is entirely commented out (out of scope for now)
 
 ---
 

@@ -8,7 +8,7 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@color/background_primary"
-    tools:context="ui.QRCodeActivity">
+    tools:context="com.asylo.nexa.feature.identity.QRCodeActivity">
 
     <!-- Toolbar -->
     <androidx.appcompat.widget.Toolbar

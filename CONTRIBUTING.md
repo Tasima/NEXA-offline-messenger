@@ -146,24 +146,22 @@ git rebase origin/main  # or the default branch
 
 ### Architecture Reminders
 
-NEXA follows a **layered architecture** with clear separation of concerns:
+NEXA follows a **layered architecture** (full guide: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)):
 
 ```
-UI Layer (Activities, Screens, ViewModels)
-    ↓
-Logic Layer (MessageCenter, EnhancedMsgHandler)
-    ↓
-DataLayer (Database, Repositories)
-    ↓
-CommsLayer (NearbyService, DTN)
-    ↓
-Utils Layer (Crypto, Permissions, QR)
+feature/      (Activities, adapters, UI models: UI only)
+    ↓ uses interfaces from
+core/domain/  (models + repository interfaces, no Android APIs)
+    ↑ implemented by
+data/         (repository, local, crypto, network, messaging)
+
+di/AppModule wires data/ implementations to the interfaces features use.
 ```
 
 When adding new code:
-- Place business logic in the appropriate layer
-- Avoid tight coupling between layers
-- Use abstractions (interfaces) for cross-layer dependencies
+- Put the code in the layer and feature folder it belongs to
+- Features get dependencies from `AppModule`, never by constructing `data/` classes
+- Add or extend an interface in `core/domain/repository/` for any new cross-layer dependency
 - Refer to [`docs/design-patterns-used.md`](docs/design-patterns-used.md) before modifying existing modules
 
 ---

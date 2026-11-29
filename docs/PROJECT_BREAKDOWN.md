@@ -36,12 +36,15 @@
 - Encrypted payloads (secretbox)
 
 ## High‑Level File Map
-- `app/src/main/java/Nexa.kt` — application bootstrap
-- `app/src/main/java/CommsLayer/` — Nearby + DTN logic
-- `app/src/main/java/DataLayer/` — storage & repository
-- `app/src/main/java/logic/` — message processing
-- `app/src/main/java/ui/` — activities
-- `app/src/main/java/utils/` — permissions, sessions, crypto helpers
+- `app/src/main/java/com/asylo/nexa/NexaApp.kt` — application bootstrap
+- `.../di/AppModule.kt` — manual dependency wiring
+- `.../core/domain/` — shared models and repository interfaces
+- `.../data/network/` — Nearby transport + DTN routing
+- `.../data/local/`, `.../data/repository/` — storage & repository
+- `.../data/messaging/` — message processing
+- `.../data/crypto/` — keys and encryption
+- `.../feature/` — activities, one folder per feature
+- See `docs/ARCHITECTURE.md` for the full layout
 
 ## Roadmap (Suggested Next Steps)
 1. **Group chat UI + flows**

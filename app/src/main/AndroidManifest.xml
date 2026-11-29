@@ -52,7 +52,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
-        android:name="com.example.nexausingnearby.Nexa"
+        android:name=".NexaApp"
         android:allowBackup="true"
         tools:replace="android:allowBackup"
         android:icon="@mipmap/ic_launcher"
@@ -63,59 +63,60 @@
 
         <!-- Launcher -->
         <activity
+            android:name=".feature.onboarding.LoginActivity"
+            android:exported="true" />
+        <!-- Keeps the pre-refactor launcher component name (ui.LoginScreen) so
+             existing launcher icons and pinned shortcuts survive upgrades. -->
+        <activity-alias
             android:name="ui.LoginScreen"
-            android:exported="true">
+            android:exported="true"
+            android:targetActivity=".feature.onboarding.LoginActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
         <!-- Signup -->
         <activity
-            android:name="ui.SignUpScreen"
+            android:name=".feature.onboarding.SignUpActivity"
             android:exported="true" />
 
         <!-- Home screen -->
         <activity
-            android:name="ui.HomeScreen"
-            android:exported="true" />
-
-        <!-- Discovery screen -->
-        <activity
-            android:name="ui.DiscoveryScreen"
+            android:name=".feature.networking.HomeActivity"
             android:exported="true" />
 
         <!-- Chat screens -->
         <activity
-            android:name="ui.ChatsScreen"
+            android:name=".feature.conversations.ChatsActivity"
             android:exported="true" />
         <activity
-            android:name="ui.InChatsActivity"
+            android:name=".feature.chat.ChatActivity"
             android:exported="true" />
         <activity
-            android:name="ui.GroupScreen"
+            android:name=".feature.groups.GroupActivity"
             android:exported="true" />
 
         <!-- QR Code screen -->
         <activity
-            android:name="ui.QRCodeActivity"
+            android:name=".feature.identity.QRCodeActivity"
             android:exported="false"
             android:screenOrientation="fullSensor"
             android:theme="@style/Theme.LoginScreen" />
 
         <!-- Profile screen -->
         <activity
-            android:name="ui.ProfileScreen"
+            android:name=".feature.identity.ProfileActivity"
             android:exported="true" />
 
         <!-- Settings screen -->
         <activity
-            android:name="ui.SettingsScreen"
+            android:name=".feature.settings.SettingsActivity"
             android:exported="true" />
 
         <service
-            android:name="com.example.nexausingnearby.service.NexaMessagingService"
+            android:name=".service.NexaMessagingService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
         <provider

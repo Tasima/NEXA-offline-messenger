@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.nexausingnearby"
+    namespace = "com.asylo.nexa"
     compileSdk = 35
 
     defaultConfig {
