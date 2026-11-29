@@ -562,7 +562,7 @@ class AppDatabase private constructor(context: Context) : SQLiteOpenHelper(
                 LIMIT ?
               )
         """.trimIndent()
-        db.execSQL(sql, arrayOf(ownerUserId, ownerUserId, maxCount))
+        db.execSQL(sql, arrayOf<Any>(ownerUserId, ownerUserId, maxCount))
     }
     // endregion
 

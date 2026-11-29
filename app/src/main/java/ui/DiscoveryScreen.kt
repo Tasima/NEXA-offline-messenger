@@ -9,6 +9,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.example.nexausingnearby.R
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import utils.startActivityWithAnimation
 
 class DiscoveryScreen : AppCompatActivity() {
 
@@ -59,8 +60,7 @@ class DiscoveryScreen : AppCompatActivity() {
     private fun navigateToActivity(activityClass: Class<*>) {
         if (this::class.java != activityClass) {
             val intent = Intent(this, activityClass)
-            startActivity(intent)
-            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+            startActivityWithAnimation(intent, android.R.anim.fade_in, android.R.anim.fade_out)
         }
     }
 }

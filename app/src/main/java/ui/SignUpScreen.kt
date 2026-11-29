@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.example.nexausingnearby.Nexa
@@ -16,6 +17,8 @@ import com.google.android.material.button.MaterialButton
 import DataLayer.DatabaseRepository
 import kotlinx.coroutines.launch
 import utils.SessionManager
+import utils.finishWithAnimation
+import utils.startActivityWithAnimation
 
 class SignUpScreen : AppCompatActivity() {
 
@@ -35,6 +38,7 @@ class SignUpScreen : AppCompatActivity() {
         setContentView(R.layout.activity_sign_up)
         initViews()
         setupClickListeners()
+        setupBackNavigation()
     }
 
     private fun initViews() {
@@ -137,23 +141,22 @@ class SignUpScreen : AppCompatActivity() {
         val intent = Intent(this, ChatsScreen::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK
         }
-        startActivity(intent)
-        overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left)
+        startActivityWithAnimation(intent, R.anim.slide_in_right, R.anim.slide_out_left)
         finish()
     }
 
     private fun navigateToLogin() {
         val intent = Intent(this, LoginScreen::class.java)
-        startActivity(intent)
-        overridePendingTransition(R.anim.slide_in_left, R.anim.slide_out_right)
+        startActivityWithAnimation(intent, R.anim.slide_in_left, R.anim.slide_out_right)
         finish()
     }
 
-    // onBackPressed: defers to default behavior then applies slide transition.
+    // Back navigation: closes the screen with a slide transition.
 
-    override fun onBackPressed() {
-        super.onBackPressed()
-        overridePendingTransition(R.anim.slide_in_left, R.anim.slide_out_right)
+    private fun setupBackNavigation() {
+        onBackPressedDispatcher.addCallback(this) {
+            finishWithAnimation(R.anim.slide_in_left, R.anim.slide_out_right)
+        }
     }
 }
 

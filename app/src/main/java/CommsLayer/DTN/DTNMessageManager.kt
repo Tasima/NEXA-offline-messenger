@@ -741,7 +741,7 @@ class DTNMessageManager(
         val trimmed = serialized.trimStart()
         if (trimmed.startsWith("{")) {
             val json = JSONObject(trimmed)
-            val base64Content = json.optString("content", null)
+            val base64Content = json.optString("content").takeIf { it.isNotBlank() }
             val content = base64Content?.takeIf { it.isNotBlank() }?.let {
                 android.util.Base64.decode(it, android.util.Base64.DEFAULT)
             }

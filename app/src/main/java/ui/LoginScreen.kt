@@ -19,6 +19,7 @@ import DataLayer.DatabaseRepository
 import kotlinx.coroutines.launch
 import utils.PermissionUtils
 import utils.SessionManager
+import utils.startActivityWithAnimation
 
 class LoginScreen : AppCompatActivity() {
 
@@ -193,15 +194,13 @@ class LoginScreen : AppCompatActivity() {
         val intent = Intent(this, ChatsScreen::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK
         }
-        startActivity(intent)
-        overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left)
+        startActivityWithAnimation(intent, R.anim.slide_in_right, R.anim.slide_out_left)
         finish()
     }
 
     private fun navigateToSignUp() {
         val intent = Intent(this, SignUpScreen::class.java)
-        startActivity(intent)
-        overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left)
+        startActivityWithAnimation(intent, R.anim.slide_in_right, R.anim.slide_out_left)
     }
 
     private fun showForgotPasswordDialog() {

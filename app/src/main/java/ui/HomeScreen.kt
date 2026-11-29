@@ -40,6 +40,7 @@ import ui.components.models.NearbyPeerItem
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import utils.startActivityWithAnimation
 
 class HomeScreen : AppCompatActivity(), NearbyPeersAdapter.OnPeerClickListener {
 
@@ -547,8 +548,7 @@ class HomeScreen : AppCompatActivity(), NearbyPeersAdapter.OnPeerClickListener {
         try {
             if (this::class.java != activityClass) {
                 val intent = Intent(this, activityClass)
-                startActivity(intent)
-                overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+                startActivityWithAnimation(intent, android.R.anim.fade_in, android.R.anim.fade_out)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error navigating to activity", e)

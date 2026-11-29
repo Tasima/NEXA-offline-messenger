@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import utils.PermissionUtils
 import utils.MessagingSecurityMode
 import utils.SessionManager
+import utils.startActivityWithAnimation
 
 class SettingsScreen : AppCompatActivity() {
 
@@ -119,8 +120,7 @@ class SettingsScreen : AppCompatActivity() {
     private fun navigateToActivity(activityClass: Class<*>) {
         if (this::class.java != activityClass) {
             val intent = Intent(this, activityClass)
-            startActivity(intent)
-            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+            startActivityWithAnimation(intent, android.R.anim.fade_in, android.R.anim.fade_out)
         }
     }
 

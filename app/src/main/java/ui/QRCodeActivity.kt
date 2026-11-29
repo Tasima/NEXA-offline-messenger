@@ -21,8 +21,8 @@ import com.example.nexausingnearby.R
 import com.example.nexausingnearby.databinding.ActivityQrcodeBinding
 import utils.PermissionUtils
 import com.example.nexausingnearby.utils.QRCodeGenerator
-import com.google.zxing.integration.android.IntentIntegrator
-import com.google.zxing.integration.android.IntentResult
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -39,6 +39,18 @@ class QRCodeActivity : AppCompatActivity() {
     private var connectingDialog: AlertDialog? = null
 
     private val TAG = "QRCodeActivity"
+
+    // Receives ZXing scan results and routes the outcome accordingly.
+    private val scanLauncher = registerForActivityResult(ScanContract()) { result ->
+        val contents = result.contents
+        if (contents == null) {
+            Log.d(TAG, "QR scan cancelled")
+            Toast.makeText(this, "Scan cancelled", Toast.LENGTH_SHORT).show()
+        } else {
+            Log.d(TAG, "QR scan result: $contents")
+            handleScannedQRCode(contents)
+        }
+    }
 
     // onCreate: inflates layout, sets up tabs, and prepares QR generator + scanner UI.
 
@@ -185,38 +197,20 @@ class QRCodeActivity : AppCompatActivity() {
     }
     private fun startQRScanner() {
         try {
-            val integrator = IntentIntegrator(this)
-            integrator.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+            val options = ScanOptions()
+            options.setDesiredBarcodeFormats(ScanOptions.QR_CODE)
         // Tasima: limit formats for speed—scanning multi-format slowed down older devices.
-            integrator.setPrompt("Scan a user's QR code to connect")
-            integrator.setCameraId(0) // Use rear camera
-            integrator.setBeepEnabled(true)
-            integrator.setBarcodeImageEnabled(true)
-            integrator.setOrientationLocked(false)
-            integrator.initiateScan()
+            options.setPrompt("Scan a user's QR code to connect")
+            options.setCameraId(0) // Use rear camera
+            options.setBeepEnabled(true)
+            options.setBarcodeImageEnabled(true)
+            options.setOrientationLocked(false)
+            scanLauncher.launch(options)
 
             Log.d(TAG, "QR scanner started")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start QR scanner", e)
             Toast.makeText(this, "Failed to start QR scanner: ${e.message}", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    // onActivityResult: handles ZXing scan results and routes outcome accordingly.
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        val result: IntentResult = IntentIntegrator.parseActivityResult(requestCode, resultCode, data)
-
-        if (result != null) {
-            if (result.contents == null) {
-                Log.d(TAG, "QR scan cancelled")
-                Toast.makeText(this, "Scan cancelled", Toast.LENGTH_SHORT).show()
-            } else {
-                Log.d(TAG, "QR scan result: ${result.contents}")
-                handleScannedQRCode(result.contents)
-            }
-        } else {
-            super.onActivityResult(requestCode, resultCode, data)
         }
     }
 
@@ -496,7 +490,7 @@ class QRCodeActivity : AppCompatActivity() {
     }
     // onSupportNavigateUp: handles toolbar up navigation by delegating to onBackPressed.
     override fun onSupportNavigateUp(): Boolean {
-        onBackPressed()
+        onBackPressedDispatcher.onBackPressed()
         return true
     }
 

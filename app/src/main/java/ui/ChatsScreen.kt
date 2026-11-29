@@ -16,7 +16,9 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.ImageView
 import android.widget.LinearLayout
+import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -36,6 +38,7 @@ import ui.components.adapters.ChatListAdapter
 import ui.components.models.Chat
 import utils.SessionManager
 import java.util.Locale
+import utils.startActivityWithAnimation
 
 class ChatsScreen : AppCompatActivity(), ChatListAdapter.OnChatClickListener {
 
@@ -90,6 +93,7 @@ class ChatsScreen : AppCompatActivity(), ChatListAdapter.OnChatClickListener {
         chipChatAll.isChecked = true
 
         setupSearchFunctionality()
+        setupBackNavigation()
         setupChatFilters()
         ivSearch.setOnClickListener { etSearch.requestFocus() }
         setupBottomNavigation()
@@ -301,18 +305,19 @@ class ChatsScreen : AppCompatActivity(), ChatListAdapter.OnChatClickListener {
     private fun navigateToActivity(activityClass: Class<*>) {
         if (this::class.java != activityClass) {
             val intent = Intent(this, activityClass)
-            startActivity(intent)
-            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+            startActivityWithAnimation(intent, android.R.anim.fade_in, android.R.anim.fade_out)
         }
     }
 
-    // onBackPressed: clears search if active; otherwise falls back to default behavior.
+    // Back navigation: clears search if active; otherwise falls back to default behavior.
+    // The callback is only enabled while the search field has text.
 
-    override fun onBackPressed() {
-        if (etSearch.text?.isNotEmpty() == true) {
+    private fun setupBackNavigation() {
+        val clearSearchCallback = onBackPressedDispatcher.addCallback(this, enabled = false) {
             etSearch.text?.clear()
-        } else {
-            super.onBackPressed()
+        }
+        etSearch.doAfterTextChanged { text ->
+            clearSearchCallback.isEnabled = !text.isNullOrEmpty()
         }
     }
 

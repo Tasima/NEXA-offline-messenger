@@ -708,9 +708,9 @@ class NearbyService(
         try {
             val json = JSONObject(payload)
             val remoteDeviceId = json.getString("deviceId")
-            val remoteDisplayName = json.optString("displayName", null)?.takeIf { it.isNotBlank() }
-            val remoteServiceId = json.optString("serviceId", null)?.takeIf { it.isNotBlank() }
-            val publicKeyBase64 = json.optString("publicKey", null)
+            val remoteDisplayName = json.optString("displayName").takeIf { it.isNotBlank() }
+            val remoteServiceId = json.optString("serviceId").takeIf { it.isNotBlank() }
+            val publicKeyBase64 = json.optString("publicKey").takeIf { it.isNotBlank() }
             val publicKey = publicKeyBase64?.takeIf { it.isNotBlank() }?.let {
                 Base64.decode(it, Base64.DEFAULT)
             }
