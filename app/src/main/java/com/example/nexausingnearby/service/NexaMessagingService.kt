@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import logic.EnhancedMsgHandler
 import logic.MessageCenter
 import ui.ChatsScreen
@@ -70,8 +69,9 @@ class NexaMessagingService : LifecycleService() {
     private val dispatchFlow = MutableSharedFlow<MessageDispatch>(extraBufferCapacity = 64)
 
     private lateinit var databaseRepository: DatabaseRepository
-    private var messageCenter: MessageCenter? = null
-    private var enhancedMsgHandler: EnhancedMsgHandler? = null
+    @Volatile private var messageCenter: MessageCenter? = null
+    @Volatile private var enhancedMsgHandler: EnhancedMsgHandler? = null
+    private val centerLock = Any()
     private var messageEventsJob: Job? = null
     private var activeConversationId: String? = null
     private var foregroundStarted = false
@@ -79,14 +79,24 @@ class NexaMessagingService : LifecycleService() {
     override fun onCreate() {
         super.onCreate()
         databaseRepository = DatabaseRepository(applicationContext)
-        ensureMessageCenter()
+        ensureMessageCenterOrResolveAsync()
         startForegroundIfNeeded()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForegroundIfNeeded()
-        ensureMessageCenter()
+        ensureMessageCenterOrResolveAsync()
         return START_STICKY
+    }
+
+    private fun ensureMessageCenterOrResolveAsync() {
+        if (ensureMessageCenter() == null) {
+            serviceScope.launch {
+                if (ensureMessageCenterResolving() == null) {
+                    Log.w(TAG, "No active user ID available; messaging service idle")
+                }
+            }
+        }
     }
 
     override fun onBind(intent: Intent): IBinder {
@@ -152,14 +162,30 @@ class NexaMessagingService : LifecycleService() {
             .build()
     }
 
+    // ensureMessageCenter: non-blocking. Builds the center from the in-memory/session owner, but only
+    // once the app has checked that owner against the database; otherwise returns null and callers
+    // use ensureMessageCenterResolving().
     private fun ensureMessageCenter(): MessageCenter? {
         messageCenter?.let { return it }
-
-        val nexa = Nexa.getInstance()
-        val ownerId = resolveOwnerUserId() ?: run {
-            Log.w(TAG, "No active user ID available; messaging service idle")
+        if (!Nexa.getInstance().ownerReconciled.isCompleted) {
             return null
         }
+        val ownerId = resolveOwnerUserId() ?: return null
+        return buildMessageCenter(ownerId)
+    }
+
+    // ensureMessageCenterResolving: waits for the startup owner check, then falls back to the database.
+    private suspend fun ensureMessageCenterResolving(): MessageCenter? {
+        messageCenter?.let { return it }
+        Nexa.getInstance().ownerReconciled.await()
+        ensureMessageCenter()?.let { return it }
+        val ownerId = databaseRepository.getActiveOwnerUserId()?.takeIf { it.isNotBlank() } ?: return null
+        return buildMessageCenter(ownerId)
+    }
+
+    private fun buildMessageCenter(ownerId: String): MessageCenter = synchronized(centerLock) {
+        messageCenter?.let { return it }
+        val nexa = Nexa.getInstance()
 
         val handler = enhancedMsgHandler ?: EnhancedMsgHandler(
             dtnManager = nexa.dtnMessageManager,
@@ -178,7 +204,7 @@ class NexaMessagingService : LifecycleService() {
 
         messageCenter = center
         observeMessageEvents(center, nexa.deviceID)
-        return center
+        center
     }
 
     private fun observeMessageEvents(center: MessageCenter, deviceId: String) {
@@ -203,11 +229,11 @@ class NexaMessagingService : LifecycleService() {
         }
     }
 
+    // resolveOwnerUserId: in-memory/session lookup only; never blocks on the database.
     private fun resolveOwnerUserId(): String? {
         val nexa = Nexa.getInstance()
         nexa.getActiveUserId()?.let { return it }
-        nexa.obtainSessionManager().getActiveUserId()?.takeIf { it.isNotBlank() }?.let { return it }
-        return runBlocking { databaseRepository.getActiveOwnerUserId() }
+        return nexa.obtainSessionManager().getActiveUserId()?.takeIf { it.isNotBlank() }
     }
 
     fun messageStream(): SharedFlow<MessageDispatch> = dispatchFlow.asSharedFlow()
@@ -223,11 +249,14 @@ class NexaMessagingService : LifecycleService() {
 
     fun sendTextMessage(receiverId: String, message: String, requireTrusted: Boolean) {
         val payload = message.toByteArray(Charsets.UTF_8)
-        val center = ensureMessageCenter() ?: return
-        val handler = enhancedMsgHandler ?: return
-        val messageId = center.newLocalMessageId()
         val timestamp = System.currentTimeMillis()
         serviceScope.launch {
+            val center = ensureMessageCenterResolving() ?: run {
+                Log.w(TAG, "No active user; dropping message to $receiverId")
+                return@launch
+            }
+            val handler = enhancedMsgHandler ?: return@launch
+            val messageId = center.newLocalMessageId()
             val result = if (requireTrusted) {
                 // Tasima: signed messages go through sodium; fallback to open payload when trust not required.
                 handler.sendSignedMessage(receiverId, payload)
@@ -250,7 +279,7 @@ class NexaMessagingService : LifecycleService() {
     }
 
     suspend fun getConversationHistory(peerId: String): List<StoredMessageEntity> {
-        val center = ensureMessageCenter() ?: return emptyList()
+        val center = ensureMessageCenterResolving() ?: return emptyList()
         return center.getConversationHistory(peerId)
     }
 }

@@ -34,11 +34,11 @@ import utils.PermissionUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.delay
 import ui.components.models.NearbyPeerItem
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import utils.startActivityWithAnimation
 
@@ -67,6 +67,7 @@ class HomeScreen : AppCompatActivity(), NearbyPeersAdapter.OnPeerClickListener {
     private var servicesInitialized = false
     private val TAG = "HomeScreen"
     private lateinit var ownerUserId: String
+    private var resolvingOwner = false
 
     // Permissions we need
     private val requiredPermissions by lazy { PermissionUtils.getNearbyPermissions() }
@@ -83,23 +84,19 @@ class HomeScreen : AppCompatActivity(), NearbyPeersAdapter.OnPeerClickListener {
             // Initialize views
             initializeViews()
 
-            val resolvedOwner = resolveOwnerUserId()
-        // Thanyani: guard ensures we never start Nearby without an authenticated profile.
-            if (resolvedOwner.isNullOrEmpty()) {
-                Toast.makeText(this, getString(R.string.profile_not_logged_in), Toast.LENGTH_LONG).show()
-                finish()
-                return
+            // Thanyani: guard ensures we never start Nearby without an authenticated profile.
+            withResolvedOwner { owner ->
+                ownerUserId = owner
+
+                // Set up click listeners
+                setupClickListeners()
+
+                // Set up bottom navigation
+                setupBottomNavigation()
+
+                // Check and request permissions for nearby services
+                checkAndRequestPermissions()
             }
-            ownerUserId = resolvedOwner
-
-            // Set up click listeners
-            setupClickListeners()
-
-            // Set up bottom navigation
-            setupBottomNavigation()
-
-            // Check and request permissions for nearby services
-            checkAndRequestPermissions()
 
         } catch (e: Exception) {
             Log.e(TAG, "Error in onCreate", e)
@@ -110,26 +107,22 @@ class HomeScreen : AppCompatActivity(), NearbyPeersAdapter.OnPeerClickListener {
     // onResume: revalidates session, restarts services if permissions granted, and refreshes peers.
     override fun onResume() {
         super.onResume()
-        val resolvedOwner = resolveOwnerUserId()
         // Thanyani: guard ensures we never start Nearby without an authenticated profile.
-        if (resolvedOwner.isNullOrEmpty()) {
-            Toast.makeText(this, getString(R.string.profile_not_logged_in), Toast.LENGTH_LONG).show()
-            finish()
-            return
-        }
-        ownerUserId = resolvedOwner
+        withResolvedOwner { owner ->
+            ownerUserId = owner
 
-        if (hasAllRequiredPermissions()) {
-            val nexaInstance = Nexa.getInstance()
-            if (servicesInitialized) {
-                nexaInstance.startNearbyServices()
-                refreshConnections(showFeedback = false)
-                scheduleAutoRefresh()
+            if (hasAllRequiredPermissions()) {
+                val nexaInstance = Nexa.getInstance()
+                if (servicesInitialized) {
+                    nexaInstance.startNearbyServices()
+                    refreshConnections(showFeedback = false)
+                    scheduleAutoRefresh()
+                } else {
+                    initializeNearbyServices()
+                }
             } else {
-                initializeNearbyServices()
+                checkAndRequestPermissions()
             }
-        } else {
-            checkAndRequestPermissions()
         }
     }
 
@@ -564,13 +557,54 @@ class HomeScreen : AppCompatActivity(), NearbyPeersAdapter.OnPeerClickListener {
             Toast.makeText(this, getString(R.string.permissions_denied_warning), Toast.LENGTH_LONG).show()
         }
     }
-    private fun resolveOwnerUserId(): String? {
+    // resolveOwnerUserIdFast: in-memory/session lookup only, never touches the database.
+    private fun resolveOwnerUserIdFast(): String? {
         Nexa.getInstance().getActiveUserId()?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
         sessionManager.getActiveUserId()?.trim()?.takeIf { it.isNotEmpty() }?.let {
             Nexa.getInstance().setActiveUserId(it)
             return it
         }
-        return runBlocking { databaseRepository.getActiveOwnerUserId() }?.trim()?.takeIf { it.isNotEmpty() }
+        return null
+    }
+
+    // withResolvedOwner: runs [onResolved] with the signed-in owner. Uses the fast path when the
+    // owner is cached; otherwise looks it up in the database off the main thread (one lookup at a
+    // time) and closes the screen if nobody is signed in or the lookup fails.
+    private fun withResolvedOwner(onResolved: (String) -> Unit) {
+        resolveOwnerUserIdFast()?.let {
+            onResolved(it)
+            return
+        }
+        if (resolvingOwner) {
+            return
+        }
+        resolvingOwner = true
+        lifecycleScope.launch {
+            val dbOwner = try {
+                databaseRepository.getActiveOwnerUserId()?.trim()?.takeIf { it.isNotEmpty() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to load active user", e)
+                null
+            } finally {
+                resolvingOwner = false
+            }
+            if (dbOwner == null) {
+                Toast.makeText(this@HomeScreen, getString(R.string.profile_not_logged_in), Toast.LENGTH_LONG).show()
+                finish()
+                return@launch
+            }
+            Nexa.getInstance().setActiveUserId(dbOwner)
+            try {
+                onResolved(dbOwner)
+            } catch (e: Exception) {
+                // Same handling the synchronous path gets from onCreate's try/catch.
+                Log.e(TAG, "Error setting up HomeScreen", e)
+                Toast.makeText(this@HomeScreen, "Failed to initialize HomeScreen: ${e.message}", Toast.LENGTH_LONG).show()
+                finish()
+            }
+        }
     }
 
     private fun openCamera() {
@@ -640,7 +674,7 @@ class HomeScreen : AppCompatActivity(), NearbyPeersAdapter.OnPeerClickListener {
         }
 
         val deviceId = awaitDeviceId(nearbyService, endpointId)
-        if (deviceId != null) {
+        if (deviceId != null && ::ownerUserId.isInitialized) {
             // Only what this screen actually knows; the handshake owns key/visibility/service id.
             databaseRepository.upsertPeerProfile(
                 deviceId = deviceId,

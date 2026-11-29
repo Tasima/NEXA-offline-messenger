@@ -11,17 +11,19 @@ import CommsLayer.DTN.DTNMessageManager
 import CommsLayer.NearbyService
 import DataLayer.DatabaseRepository
 import DataLayer.models.PeerVisibility
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.runBlocking
 import org.libsodium.jni.NaCl
 import com.example.nexausingnearby.service.NexaMessagingService
 import utils.EncryptionServcice
 import utils.KeyManager
-import utils.ProfileUtils
 import utils.SessionManager
 import utils.MessagingSecurityMode
 import java.util.UUID
@@ -50,6 +52,18 @@ class Nexa : Application() {
     @Volatile private var messagingServiceStarted = false
 
     @Volatile private var activeUserId: String? = null
+
+    // Guards activeUserId writes; ownerGeneration lets the startup reconcile detect a newer login/logout.
+    private val ownerLock = Any()
+    private var ownerGeneration = 0L
+
+    private val ownerReconciledSignal = CompletableDeferred<Unit>()
+
+    /**
+     * Completes once the startup check of the signed-in account against the database has finished
+     * (or failed). Until then the owner comes from the session prefs.
+     */
+    val ownerReconciled: Deferred<Unit> get() = ownerReconciledSignal
 
     val deviceID: String by lazy {
         getSharedPreferences("NexaPrefs", MODE_PRIVATE).getString("DEVICE_ID", null)
@@ -83,6 +97,10 @@ class Nexa : Application() {
     }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    // Pending "look up display name, then start radios" job; only touched on the main thread.
+    private var advertiseJob: Job? = null
 
     val dtnMessageManager: DTNMessageManager by lazy {
         DTNMessageManager(applicationContext, nearbyService, databaseRepository, deviceID).also {
@@ -96,8 +114,31 @@ class Nexa : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        val initialOwnerId = runBlocking { databaseRepository.getActiveOwnerUserId() }
-        setActiveUserId(initialOwnerId)
+        // Seed the owner from the session prefs synchronously, then check it against the database
+        // off the main thread. The first database access also runs any pending schema migration,
+        // which must not block Application.onCreate.
+        val seededOwner = sessionManager.getActiveUserId()?.trim()?.takeIf { it.isNotEmpty() }
+        val seededGeneration = synchronized(ownerLock) {
+            setActiveUserIdLocked(seededOwner)
+            ownerGeneration
+        }
+        appScope.launch {
+            try {
+                val dbOwner = databaseRepository.getCurrentUserId()
+                synchronized(ownerLock) {
+                    // users.is_current wins at startup, unless a login/logout already happened.
+                    if (ownerGeneration == seededGeneration && dbOwner != seededOwner) {
+                        setActiveUserIdLocked(dbOwner)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.e(TAG, "Unable to reconcile the active user with the database", t)
+            } finally {
+                ownerReconciledSignal.complete(Unit)
+            }
+        }
         Log.d(TAG, "Nexa Application created with device ID: $deviceID")
         Log.d(TAG, "Services will be initialized after permissions are granted")
     }
@@ -125,17 +166,20 @@ class Nexa : Application() {
 
     fun getActiveUserId(): String? {
         activeUserId?.let { return it }
-        val sessionUser = sessionManager.getActiveUserId()?.takeIf { it.isNotBlank() }
-        if (sessionUser != null) {
-            activeUserId = sessionUser
-            return sessionUser
+        return synchronized(ownerLock) {
+            activeUserId ?: sessionManager.getActiveUserId()?.takeIf { it.isNotBlank() }
+                ?.also { activeUserId = it }
         }
-        return null
     }
 
     fun setActiveUserId(userId: String?) {
-        val normalized = userId?.takeIf { it.isNotBlank() }
+        synchronized(ownerLock) { setActiveUserIdLocked(userId) }
+    }
+
+    private fun setActiveUserIdLocked(userId: String?) {
+        val normalized = userId?.trim()?.takeIf { it.isNotEmpty() }
         activeUserId = normalized
+        ownerGeneration++
         sessionManager.setActiveUserId(normalized)
         databaseRepository.setActiveOwnerUserId(normalized)
     }
@@ -207,19 +251,31 @@ class Nexa : Application() {
             return
         }
 
-        val advertisingName = if (deviceName == Build.MODEL) {
-            runBlocking {
-                try {
-                    databaseRepository.getCurrentUser()?.let { ProfileUtils.buildDisplayName(it) }
-                } catch (t: Throwable) {
-                    Log.e(TAG, "Unable to determine local display name", t)
-                    null
-                }
-            }?.takeIf { it.isNotBlank() } ?: deviceName
-        } else {
-            deviceName
+        if (deviceName != Build.MODEL) {
+            startRadios(deviceName)
+            return
         }
 
+        // Look the display name up off the main thread, then start the radios. A start already in
+        // flight covers this call; stopNearbyServices() cancels it so it can't start radios later.
+        if (advertiseJob?.isActive == true) {
+            return
+        }
+        advertiseJob = mainScope.launch {
+            val displayName = try {
+                databaseRepository.getCurrentUserDisplayName()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.e(TAG, "Unable to determine local display name", t)
+                null
+            }
+            ensureActive()
+            startRadios(displayName?.takeIf { it.isNotBlank() } ?: deviceName)
+        }
+    }
+
+    private fun startRadios(advertisingName: String) {
         try {
             nearbyService.startAdvertising(
                 advertisingName,
@@ -236,6 +292,8 @@ class Nexa : Application() {
         }
     }
     fun stopNearbyServices() {
+        advertiseJob?.cancel()
+        advertiseJob = null
         if (!nearbyServiceStarted) {
             // Tasima: bail early if radios are not initialised yet; start() will run after initialiseServicesAfterPermissions.
             return

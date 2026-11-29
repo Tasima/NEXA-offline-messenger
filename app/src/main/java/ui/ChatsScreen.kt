@@ -20,6 +20,7 @@ import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.nexausingnearby.Nexa
@@ -31,8 +32,8 @@ import com.google.android.material.chip.ChipGroup
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import ui.components.adapters.ChatListAdapter
 import ui.components.models.Chat
@@ -98,21 +99,52 @@ class ChatsScreen : AppCompatActivity(), ChatListAdapter.OnChatClickListener {
         ivSearch.setOnClickListener { etSearch.requestFocus() }
         setupBottomNavigation()
 
-        val resolvedOwner = resolveOwnerUserId()
-        if (resolvedOwner.isNullOrEmpty()) {
-            Log.e(TAG, "Unable to resolve active user")
-            finish()
-            return
+        val fastOwner = resolveOwnerUserIdFast()
+        if (fastOwner != null) {
+            onOwnerResolved(fastOwner)
+        } else {
+            // No session owner cached: fall back to the database off the main thread.
+            lifecycleScope.launch {
+                val dbOwner = try {
+                    databaseRepository.getActiveOwnerUserId()?.trim()?.takeIf { it.isNotEmpty() }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to load active user", e)
+                    null
+                }
+                if (dbOwner == null) {
+                    Log.e(TAG, "Unable to resolve active user")
+                    finish()
+                    return@launch
+                }
+                Nexa.getInstance().setActiveUserId(dbOwner)
+                onOwnerResolved(dbOwner)
+            }
         }
-        ownerUserId = resolvedOwner
+    }
 
+    private fun onOwnerResolved(owner: String) {
+        ownerUserId = owner
         observeChatRoster()
+        // onResume skipped the service start while the owner was unknown.
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            keepNearbyServicesActive()
+        }
     }
 
     // onResume: ensures Nearby services stay active whenever the screen is visible.
 
     override fun onResume() {
         super.onResume()
+        if (!::ownerUserId.isInitialized) {
+            // Owner is still being resolved; onOwnerResolved starts the services.
+            return
+        }
+        keepNearbyServicesActive()
+    }
+
+    private fun keepNearbyServicesActive() {
         try {
             val nexa = Nexa.getInstance()
             if (!nexa.isSystemReady()) {
@@ -263,13 +295,14 @@ class ChatsScreen : AppCompatActivity(), ChatListAdapter.OnChatClickListener {
         rvChats.visibility = if (showEmpty) View.GONE else View.VISIBLE
     }
 
-    private fun resolveOwnerUserId(): String? {
+    // resolveOwnerUserIdFast: in-memory/session lookup only; the database fallback runs async in onCreate.
+    private fun resolveOwnerUserIdFast(): String? {
         Nexa.getInstance().getActiveUserId()?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
         sessionManager.getActiveUserId()?.trim()?.takeIf { it.isNotEmpty() }?.let {
             Nexa.getInstance().setActiveUserId(it)
             return it
         }
-        return runBlocking { databaseRepository.getActiveOwnerUserId() }?.trim()?.takeIf { it.isNotEmpty() }
+        return null
     }
 
     private fun decodeMessage(raw: ByteArray): String? = try {
