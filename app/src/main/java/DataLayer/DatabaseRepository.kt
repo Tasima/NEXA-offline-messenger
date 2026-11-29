@@ -1,4 +1,4 @@
-﻿// DatabaseRepository - Provides data access operations across Room DAOs.
+﻿// DatabaseRepository - Facade over the Room DAOs used by screens and services.
 // Created by Thanyani Nemukumbini.
 // Date: 2025-08-18
 package DataLayer
@@ -12,9 +12,14 @@ import DataLayer.models.StoredMessageEntity
 import DataLayer.models.PendingBundleEntity
 import org.json.JSONObject
 
-class DatabaseRepository(context: Context) {
+class DatabaseRepository internal constructor(db: NexaDatabase) {
 
-    private val database = AppDatabase.getDatabase(context)
+    constructor(context: Context) : this(NexaDatabase.getInstance(context))
+
+    private val userDao = db.userDao()
+    private val peerDao = db.peerDao()
+    private val messageDao = db.messageDao()
+    private val pendingDao = db.pendingBundleDao()
 
 
     @Volatile
@@ -27,7 +32,7 @@ class DatabaseRepository(context: Context) {
 
     // getActiveOwnerUserId: returns cached owner or falls back to current user from DB.
     suspend fun getActiveOwnerUserId(): String? = withContext(Dispatchers.IO) {
-        activeOwnerUserId ?: database.getCurrentUser()?.id?.also { activeOwnerUserId = it }
+        activeOwnerUserId ?: userDao.getCurrent()?.id?.also { activeOwnerUserId = it }
     }
 
     // normalizeOwnerId: trims the owner id, ensures it is non-blank, and updates cache.
@@ -40,7 +45,7 @@ class DatabaseRepository(context: Context) {
 
     // registerUser: validates uniqueness, hashes password, stores user, and marks them current.
     suspend fun registerUser(
-        // Thanyani: validation stays lightweight here—Room enforces uniqueness via DAO.
+        // Thanyani: validation stays lightweight here; the unique username index backs it up.
         username: String,
         rawPassword: String,
         deviceInfo: String? = null
@@ -51,7 +56,7 @@ class DatabaseRepository(context: Context) {
             return@withContext RegistrationResult.InvalidInput
         }
 
-        if (database.findUserByUsername(normalizedUsername) != null) {
+        if (userDao.findByUsername(normalizedUsername) != null) {
             return@withContext RegistrationResult.UsernameTaken
         }
 
@@ -67,13 +72,13 @@ class DatabaseRepository(context: Context) {
             isCurrentUser = true
         )
 
-        val inserted = database.insertUser(user)
+        val inserted = userDao.insert(user) != -1L
         if (!inserted) {
-            // Thanyani: bail gracefully if insert fails—Room likely rejected duplicate id.
+            // Thanyani: bail gracefully if insert fails (duplicate id or username was ignored).
             return@withContext RegistrationResult.Failure
         }
 
-        database.markCurrentUser(user.id)
+        userDao.markCurrent(user.id, user.lastSeen)
         // Thanyani: mark before emitting success so session manager sees consistent state.
         activeOwnerUserId = user.id
         RegistrationResult.Success(user)
@@ -83,7 +88,7 @@ class DatabaseRepository(context: Context) {
         username: String,
         rawPassword: String
     ): AuthenticationResult = withContext(Dispatchers.IO) {
-        val user = database.findUserByUsername(username.trim())
+        val user = userDao.findByUsername(username.trim())
             // Thanyani: username is normalized earlier so we skip extra formatting here.
             ?: return@withContext AuthenticationResult.UserNotFound
 
@@ -98,9 +103,8 @@ class DatabaseRepository(context: Context) {
             lastSeen = System.currentTimeMillis(),
             isCurrentUser = true
         )
-        database.markCurrentUser(user.id)
         // Thanyani: mark before emitting success so session manager sees consistent state.
-        database.updateLastSeen(user.id, updated.lastSeen)
+        userDao.markCurrent(user.id, updated.lastSeen)
         activeOwnerUserId = updated.id
         AuthenticationResult.Success(updated)
     }
@@ -120,7 +124,7 @@ class DatabaseRepository(context: Context) {
         lastRelayAttempt: Long? = null
     ) = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
+        // Thanyani: stash normalized owner for downstream queries (owner ids are stored trimmed).
         val resolvedInteraction = handshakeTimestamp?.let { maxOf(lastSeen, it) } ?: lastSeen
         val resolvedRelay = lastRelayAttempt ?: 0L
         val fingerprint = identityHash ?: when {
@@ -129,19 +133,21 @@ class DatabaseRepository(context: Context) {
             else -> null
         }
 
-        database.upsertPeer(
-            deviceId = deviceId,
-            displayName = displayName,
-            lastEndpoint = lastEndpointId,
-            lastSeen = lastSeen,
-            visibility = visibility,
-            handshakeTimestamp = handshakeTimestamp,
-            publicKey = publicKey,
-            serviceId = serviceId,
-            identityHash = fingerprint,
-            ownerUserId = resolvedOwnerId,
-            lastInteraction = resolvedInteraction,
-            lastRelayAttempt = resolvedRelay
+        peerDao.insertReplace(
+            PeerProfile(
+                deviceId = deviceId,
+                displayName = displayName,
+                lastEndpointId = lastEndpointId,
+                lastSeen = lastSeen,
+                visibility = visibility,
+                handshakeTimestamp = handshakeTimestamp,
+                publicKey = publicKey,
+                serviceId = serviceId,
+                identityHash = fingerprint,
+                ownerUserId = resolvedOwnerId,
+                lastInteraction = resolvedInteraction,
+                lastRelayAttempt = resolvedRelay
+            )
         )
     }
 
@@ -156,25 +162,27 @@ class DatabaseRepository(context: Context) {
     ): PeerProfile = withContext(Dispatchers.IO) {
         val timestamp = System.currentTimeMillis()
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
+        // Thanyani: stash normalized owner for downstream queries (owner ids are stored trimmed).
         val fingerprint = PeerProfile.computeIdentityFingerprint(displayName, serviceId, publicKey)
 
-        database.upsertPeer(
-            deviceId = deviceId,
-            displayName = displayName,
-            lastEndpoint = lastEndpointId,
-            lastSeen = timestamp,
-            visibility = PeerVisibility.TRUSTED,
-            handshakeTimestamp = timestamp,
-            publicKey = publicKey,
-            serviceId = serviceId,
-            identityHash = fingerprint,
-            ownerUserId = resolvedOwnerId,
-            lastInteraction = timestamp,
-            lastRelayAttempt = 0L
+        peerDao.insertReplace(
+            PeerProfile(
+                deviceId = deviceId,
+                displayName = displayName,
+                lastEndpointId = lastEndpointId,
+                lastSeen = timestamp,
+                visibility = PeerVisibility.TRUSTED,
+                handshakeTimestamp = timestamp,
+                publicKey = publicKey,
+                serviceId = serviceId,
+                identityHash = fingerprint,
+                ownerUserId = resolvedOwnerId,
+                lastInteraction = timestamp,
+                lastRelayAttempt = 0L
+            )
         )
 
-        database.getPeer(deviceId, resolvedOwnerId) ?: PeerProfile(
+        peerDao.get(resolvedOwnerId, deviceId) ?: PeerProfile(
             deviceId = deviceId,
             displayName = displayName,
             lastEndpointId = lastEndpointId,
@@ -193,13 +201,13 @@ class DatabaseRepository(context: Context) {
     // saveMessage: writes message to store, pruning oldest when thresholds exceed.
     suspend fun saveMessage(message: StoredMessageEntity, ownerUserId: String): Boolean = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
+        // Thanyani: stash normalized owner for downstream queries (owner ids are stored trimmed).
         val scopedMessage = if (resolvedOwnerId == message.ownerUserId.trim()) {
             message
         } else {
             message.copy(ownerUserId = resolvedOwnerId)
         }
-        database.insertMessage(scopedMessage)
+        messageDao.insert(scopedMessage) != -1L
     }
 
     // getConversationMessages: delegates to DB helper to gather history between devices.
@@ -210,29 +218,29 @@ class DatabaseRepository(context: Context) {
         limit: Int? = null
     ): List<StoredMessageEntity> = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
-        database.getConversationMessages(localDeviceId, peerDeviceId, resolvedOwnerId, limit)
+        // Thanyani: stash normalized owner for downstream queries (owner ids are stored trimmed).
+        messageDao.getConversation(localDeviceId, peerDeviceId, resolvedOwnerId, limit?.takeIf { it > 0 } ?: -1)
     }
 
     // getPeerProfile: fetches single peer profile for UI or routing decisions.
     suspend fun getPeerProfile(deviceId: String, ownerUserId: String): PeerProfile? = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
-        database.getPeer(deviceId, resolvedOwnerId)
+        // Thanyani: stash normalized owner for downstream queries (owner ids are stored trimmed).
+        peerDao.get(resolvedOwnerId, deviceId)
     }
 
     // getPeerProfiles: loads all peer records tied to owner for overview screens.
     suspend fun getPeerProfiles(ownerUserId: String): List<PeerProfile> = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
-        database.getPeers(resolvedOwnerId)
+        // Thanyani: stash normalized owner for downstream queries (owner ids are stored trimmed).
+        peerDao.getAllForOwner(resolvedOwnerId)
     }
 
     // getTrustedPeers: filters peer list to only trusted entries for secure messaging flows.
     suspend fun getTrustedPeers(ownerUserId: String): List<PeerProfile> = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
-        database.getPeers(resolvedOwnerId).filter { it.visibility == PeerVisibility.TRUSTED }
+        // Thanyani: stash normalized owner for downstream queries (owner ids are stored trimmed).
+        peerDao.getAllForOwner(resolvedOwnerId).filter { it.visibility == PeerVisibility.TRUSTED }
     }
 
     // cleanupOldPeers: trims peer table using database helper when exceeding cap.
@@ -241,39 +249,40 @@ class DatabaseRepository(context: Context) {
             return@withContext
         }
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
-        database.prunePeersForOwner(resolvedOwnerId, maxCount)
+        // Thanyani: stash normalized owner for downstream queries (owner ids are stored trimmed).
+        peerDao.pruneForOwner(resolvedOwnerId, maxCount)
+        Unit
     }
 
     // cleanupConversationCache: prunes stored messages for owner/local device pair.
     suspend fun cleanupConversationCache(ownerUserId: String, localDeviceId: String) = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
-        database.pruneMessagesForOwner(resolvedOwnerId, localDeviceId)
+        // Thanyani: stash normalized owner for downstream queries (owner ids are stored trimmed).
+        messageDao.pruneForOwner(resolvedOwnerId, localDeviceId, MAX_STORED_MESSAGES)
+        Unit
     }
 
     // getCurrentUser: retrieves currently marked user for session handoff.
     suspend fun getCurrentUser(): UserEntity? = withContext(Dispatchers.IO) {
-        database.getCurrentUser()
+        userDao.getCurrent()
     }
 
     // restoreRememberedUser: re-activates remembered account when auto-login kicks in.
     suspend fun restoreRememberedUser(userId: String): UserEntity? = withContext(Dispatchers.IO) {
-        val user = database.findUserById(userId) ?: return@withContext null
+        val user = userDao.findById(userId) ?: return@withContext null
         val refreshed = user.copy(
             lastSeen = System.currentTimeMillis(),
             isCurrentUser = true
         )
-        database.markCurrentUser(user.id)
         // Thanyani: mark before emitting success so session manager sees consistent state.
-        database.updateLastSeen(user.id, refreshed.lastSeen)
+        userDao.markCurrent(user.id, refreshed.lastSeen)
         activeOwnerUserId = refreshed.id
         refreshed
     }
 
     // logoutCurrentUser: clears active flag and cached owner to fully sign out.
     suspend fun logoutCurrentUser() = withContext(Dispatchers.IO) {
-        database.clearCurrentUser()
+        userDao.clearCurrent()
         activeOwnerUserId = null
     }
 
@@ -284,14 +293,14 @@ class DatabaseRepository(context: Context) {
         lastName: String?,
         profilePicture: ByteArray?
     ): ProfileUpdateResult = withContext(Dispatchers.IO) {
-        val current = database.getCurrentUser() ?: return@withContext ProfileUpdateResult.NotLoggedIn
+        val current = userDao.getCurrent() ?: return@withContext ProfileUpdateResult.NotLoggedIn
 
         val normalizedUsername = username.trim()
         if (normalizedUsername.isEmpty()) {
             return@withContext ProfileUpdateResult.InvalidInput
         }
 
-        database.findUserByUsername(normalizedUsername)?.let { existing ->
+        userDao.findByUsername(normalizedUsername)?.let { existing ->
             if (existing.id != current.id) {
                 return@withContext ProfileUpdateResult.UsernameTaken
             }
@@ -303,7 +312,7 @@ class DatabaseRepository(context: Context) {
             deviceInfo = buildDeviceInfoPayload(firstName, lastName)
         )
 
-        if (database.updateUser(updated)) {
+        if (userDao.update(updated) > 0) {
             ProfileUpdateResult.Success(updated)
         } else {
             ProfileUpdateResult.Failure
@@ -315,7 +324,7 @@ class DatabaseRepository(context: Context) {
         currentPassword: String,
         newPassword: String
     ): PasswordChangeResult = withContext(Dispatchers.IO) {
-        val current = database.getCurrentUser() ?: return@withContext PasswordChangeResult.NotLoggedIn
+        val current = userDao.getCurrent() ?: return@withContext PasswordChangeResult.NotLoggedIn
 
         if (newPassword.length < 6) {
             return@withContext PasswordChangeResult.TooShort
@@ -332,7 +341,7 @@ class DatabaseRepository(context: Context) {
             isCurrentUser = true
         )
 
-        if (database.updateUser(updated)) {
+        if (userDao.update(updated) > 0) {
             PasswordChangeResult.Success
         } else {
             PasswordChangeResult.Failure
@@ -341,17 +350,18 @@ class DatabaseRepository(context: Context) {
 
     // savePendingBundle: writes DTN pending entry using database helper.
     suspend fun savePendingBundle(entity: PendingBundleEntity) = withContext(Dispatchers.IO) {
-        database.upsertPendingBundle(entity)
+        pendingDao.upsert(entity)
     }
 
     // removePendingBundle: deletes DTN pending record once fulfilled.
     suspend fun removePendingBundle(bundleId: String) = withContext(Dispatchers.IO) {
-        database.deletePendingBundle(bundleId)
+        pendingDao.delete(bundleId)
+        Unit
     }
 
     // loadPendingBundles: fetches all pending bundles awaiting delivery.
     suspend fun loadPendingBundles(): List<PendingBundleEntity> = withContext(Dispatchers.IO) {
-        database.getPendingBundles()
+        pendingDao.getAll()
     }
 
     // updatePendingBundleAttempt: stores retry metadata after each attempt.
@@ -362,12 +372,13 @@ class DatabaseRepository(context: Context) {
         hopCount: Int
     ) = withContext(Dispatchers.IO) {
         val csv = attemptedPeers.joinToString(separator = ",")
-        database.updatePendingBundleAttempt(bundleId, csv, lastAttemptAt, hopCount)
+        pendingDao.updateAttempt(bundleId, csv, lastAttemptAt, hopCount)
+        Unit
     }
 
     // pruneExpiredPendingBundles: removes stale pending entries and returns count.
     suspend fun pruneExpiredPendingBundles(now: Long): Int = withContext(Dispatchers.IO) {
-        database.cleanupExpiredPendingBundles(now)
+        pendingDao.deleteExpired(now)
     }
 
     // buildDeviceInfoPayload: constructs small JSON payload for profile display names.
@@ -389,6 +400,11 @@ class DatabaseRepository(context: Context) {
         return hash.joinToString(separator = "") { byte ->
             ((byte.toInt() and 0xFF) + 0x100).toString(16).substring(1)
         }
+    }
+
+    companion object {
+        /** Per-owner cap applied by [cleanupConversationCache]. */
+        internal const val MAX_STORED_MESSAGES = 500
     }
 
     sealed class RegistrationResult {
@@ -420,20 +436,3 @@ class DatabaseRepository(context: Context) {
         data object Failure : PasswordChangeResult()
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
