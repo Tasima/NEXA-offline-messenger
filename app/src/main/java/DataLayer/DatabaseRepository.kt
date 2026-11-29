@@ -209,6 +209,15 @@ class DatabaseRepository internal constructor(
         messageDao.getConversation(localDeviceId, peerDeviceId, resolvedOwnerId, limit?.takeIf { it > 0 } ?: -1)
     }
 
+    // getLatestMessagesByPeer: newest stored message per conversation, keyed by the peer's device id.
+    suspend fun getLatestMessagesByPeer(
+        localDeviceId: String,
+        ownerUserId: String
+    ): Map<String, StoredMessageEntity> = withContext(Dispatchers.IO) {
+        messageDao.getLatestPerConversation(localDeviceId, normalizeOwnerId(ownerUserId))
+            .associateBy { if (it.senderId == localDeviceId) it.receiverId else it.senderId }
+    }
+
     // getPeerProfile: fetches single peer profile for UI or routing decisions.
     suspend fun getPeerProfile(deviceId: String, ownerUserId: String): PeerProfile? = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)

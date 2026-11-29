@@ -163,12 +163,12 @@ class ChatsScreen : AppCompatActivity(), ChatListAdapter.OnChatClickListener {
 
     private suspend fun buildChats(peers: Collection<PeerProfile>): List<Chat> = withContext(Dispatchers.IO) {
         val localDeviceId = Nexa.currentDeviceID
+        // One query for every conversation's newest message (was one oldest-first query per peer).
+        val latestByPeer = databaseRepository.getLatestMessagesByPeer(localDeviceId, ownerUserId)
         peers
             .filter { it.ownerUserId == ownerUserId }
             .map { profile ->
-                val lastStored = databaseRepository
-                    .getConversationMessages(localDeviceId, profile.deviceId, ownerUserId, limit = 1)
-                    .lastOrNull()
+                val lastStored = latestByPeer[profile.deviceId]
 
                 val lastMessageText = lastStored?.content?.let { decodeMessage(it) }
                 val lastTimestamp = lastStored?.timestamp
