@@ -16,6 +16,8 @@ data class UserDisplayNameRow(
     @ColumnInfo(name = "device_info") val deviceInfo: String?
 )
 
+enum class RegisterOutcome { CREATED, USERNAME_TAKEN, FAILED }
+
 @Dao
 abstract class UserDao {
 
@@ -39,6 +41,21 @@ abstract class UserDao {
         clearCurrent()
         return setCurrent(userId, timestamp) > 0
     }
+
+    /** Inserts [user] and makes it the current account in one transaction. */
+    @Transaction
+    open suspend fun registerAndMarkCurrent(user: UserEntity): RegisterOutcome {
+        if (findByUsername(user.username) != null) return RegisterOutcome.USERNAME_TAKEN
+        if (insert(user) == -1L) {
+            return if (findByUsername(user.username) != null) RegisterOutcome.USERNAME_TAKEN else RegisterOutcome.FAILED
+        }
+        markCurrent(user.id, user.lastSeen)
+        return RegisterOutcome.CREATED
+    }
+
+    /** Changes only the password hash (doesn't rewrite the profile picture). */
+    @Query("UPDATE users SET password_hash = :passwordHash, last_seen = :timestamp WHERE id = :userId")
+    abstract suspend fun updatePassword(userId: String, passwordHash: String, timestamp: Long): Int
 
     @Query("SELECT * FROM users WHERE username = :username LIMIT 1")
     abstract suspend fun findByUsername(username: String): UserEntity?

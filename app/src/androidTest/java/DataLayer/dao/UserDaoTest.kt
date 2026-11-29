@@ -52,6 +52,32 @@ class UserDaoTest : DaoTestBase() {
     }
 
     @Test
+    fun registerAndMarkCurrent_createsThenReportsUsernameTaken() = runBlocking {
+        dao.insert(UserEntity(id = "old", username = "old", passwordHash = "h", isCurrentUser = true))
+
+        val alice = UserEntity(username = "alice", passwordHash = "h", lastSeen = 42)
+        assertEquals(RegisterOutcome.CREATED, dao.registerAndMarkCurrent(alice))
+        assertEquals(alice.id, dao.getCurrentUserId())
+        assertFalse(dao.findById("old")!!.isCurrentUser)
+
+        assertEquals(RegisterOutcome.USERNAME_TAKEN, dao.registerAndMarkCurrent(UserEntity(username = "alice", passwordHash = "x")))
+        assertEquals(alice.id, dao.getCurrentUserId())
+    }
+
+    @Test
+    fun updatePassword_onlyTouchesHashAndLastSeen() = runBlocking {
+        val picture = byteArrayOf(1, 2, 3)
+        dao.insert(UserEntity(id = "a", username = "alice", passwordHash = "old", profilePicture = picture))
+
+        assertEquals(1, dao.updatePassword("a", "new", 99L))
+
+        val updated = dao.findById("a")!!
+        assertEquals("new", updated.passwordHash)
+        assertEquals(99L, updated.lastSeen)
+        org.junit.Assert.assertArrayEquals(picture, updated.profilePicture)
+    }
+
+    @Test
     fun projections_workWhenFullRowIsTooLargeToRead() = runBlocking {
         val huge = ByteArray(3_000_000) { 1 }
         dao.insert(

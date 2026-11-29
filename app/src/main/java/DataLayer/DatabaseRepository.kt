@@ -4,6 +4,8 @@
 package DataLayer
 
 import android.content.Context
+import android.database.sqlite.SQLiteConstraintException
+import DataLayer.dao.RegisterOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
@@ -88,13 +90,14 @@ class DatabaseRepository internal constructor(
             isCurrentUser = true
         )
 
-        val inserted = userDao.insert(user) != -1L
-        if (!inserted) {
-            // Thanyani: bail gracefully if insert fails (duplicate id or username was ignored).
-            return@withContext RegistrationResult.Failure
+        // Insert + mark current in one transaction; a concurrent registration of the same
+        // username now reports UsernameTaken instead of a generic Failure.
+        when (userDao.registerAndMarkCurrent(user)) {
+            RegisterOutcome.USERNAME_TAKEN -> return@withContext RegistrationResult.UsernameTaken
+            // Thanyani: bail gracefully if insert fails.
+            RegisterOutcome.FAILED -> return@withContext RegistrationResult.Failure
+            RegisterOutcome.CREATED -> Unit
         }
-
-        userDao.markCurrent(user.id, user.lastSeen)
         // Thanyani: mark before emitting success so session manager sees consistent state.
         owners.set(user.id)
         RegistrationResult.Success(user)
@@ -308,10 +311,15 @@ class DatabaseRepository internal constructor(
             deviceInfo = buildDeviceInfoPayload(firstName, lastName)
         )
 
-        if (userDao.update(updated) > 0) {
-            ProfileUpdateResult.Success(updated)
-        } else {
-            ProfileUpdateResult.Failure
+        try {
+            if (userDao.update(updated) > 0) {
+                ProfileUpdateResult.Success(updated)
+            } else {
+                ProfileUpdateResult.Failure
+            }
+        } catch (e: SQLiteConstraintException) {
+            // Another account took the username between the check above and this write.
+            ProfileUpdateResult.UsernameTaken
         }
     }
 
@@ -331,13 +339,7 @@ class DatabaseRepository internal constructor(
             return@withContext PasswordChangeResult.IncorrectPassword
         }
 
-        val updated = current.copy(
-            passwordHash = hashPassword(newPassword),
-            lastSeen = System.currentTimeMillis(),
-            isCurrentUser = true
-        )
-
-        if (userDao.update(updated) > 0) {
+        if (userDao.updatePassword(current.id, hashPassword(newPassword), System.currentTimeMillis()) > 0) {
             PasswordChangeResult.Success
         } else {
             PasswordChangeResult.Failure
