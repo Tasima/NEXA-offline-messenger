@@ -570,7 +570,7 @@ class DTNMessageManager(
         )
     }
 
-    // schedulePendingRemoval: delays cleanup so acknowledgements can land before deleting from storage.
+    // schedulePendingRemoval: deletes the persisted pending record in the background (no delay).
     private fun schedulePendingRemoval(bundleId: String) {
         coroutineScope.launch {
             databaseRepository.removePendingBundle(bundleId)
@@ -641,12 +641,20 @@ class DTNMessageManager(
         return pending
     }
 
-    // markPendingDelivered: updates pending table so duplicate retries stop once ACK observed.
-    private fun markPendingDelivered(bundleId: String) {
+    // markPendingDelivered: drops a delivered bundle from memory and from the persisted dtn_pending
+    // table, so it isn't reloaded and re-sent on the next start.
+    private suspend fun markPendingDelivered(bundleId: String) {
         synchronized(pendingMessages) {
             pendingMessages.removeAll { it.bundle.bundleID == bundleId }
         }
         updateDeliveryStatus(bundleId, DTNMessageState.DELIVERED)
+        try {
+            databaseRepository.removePendingBundle(bundleId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to remove delivered bundle $bundleId from storage", e)
+        }
     }
 
     // cleanupOldMessages: purges delivered/expired records to keep storage lean.
