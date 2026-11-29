@@ -32,6 +32,14 @@ object PeerMerge {
         val displayName = patch.displayName?.takeIf { it.isNotBlank() } ?: existing?.displayName
         val serviceId = patch.serviceId?.takeIf { it.isNotBlank() } ?: existing?.serviceId
         val publicKey = patch.publicKey ?: existing?.publicKey
+        // Trust is bound to the key it was granted for. A different key for the same device id
+        // (re-install, or someone impersonating the device) must not inherit TRUSTED.
+        val keyChanged = patch.publicKey != null && existing?.publicKey != null &&
+            !patch.publicKey.contentEquals(existing.publicKey)
+        val visibility = patch.visibility ?: when {
+            keyChanged && existing?.visibility == PeerVisibility.TRUSTED -> PeerVisibility.OPEN
+            else -> existing?.visibility ?: PeerVisibility.OPEN
+        }
         val patchInteraction = patch.handshakeTimestamp?.let { maxOf(patch.lastSeen, it) } ?: patch.lastSeen
 
         val identityHash = when {
@@ -49,7 +57,7 @@ object PeerMerge {
             displayName = displayName,
             lastEndpointId = patch.lastEndpointId ?: existing?.lastEndpointId,
             lastSeen = maxOf(existing?.lastSeen ?: 0L, patch.lastSeen),
-            visibility = patch.visibility ?: existing?.visibility ?: PeerVisibility.OPEN,
+            visibility = visibility,
             handshakeTimestamp = patch.handshakeTimestamp ?: existing?.handshakeTimestamp,
             publicKey = publicKey,
             serviceId = serviceId,

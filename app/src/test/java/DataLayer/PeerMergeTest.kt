@@ -51,6 +51,20 @@ class PeerMergeTest {
     }
 
     @Test
+    fun differentKeyDropsTrustButSameKeyKeepsIt() {
+        val trusted = PeerMerge.merge(null, handshake.copy(visibility = PeerVisibility.TRUSTED))
+
+        assertEquals(PeerVisibility.TRUSTED, PeerMerge.merge(trusted, handshake.copy(publicKey = key.copyOf())).visibility)
+        assertEquals(PeerVisibility.OPEN, PeerMerge.merge(trusted, handshake.copy(publicKey = byteArrayOf(6, 6))).visibility)
+    }
+
+    @Test
+    fun blockedStaysBlockedEvenWithANewKey() {
+        val blocked = PeerMerge.merge(null, handshake.copy(visibility = PeerVisibility.BLOCKED))
+        assertEquals(PeerVisibility.BLOCKED, PeerMerge.merge(blocked, handshake.copy(publicKey = byteArrayOf(6, 6))).visibility)
+    }
+
+    @Test
     fun explicitVisibilityOverrides() {
         val stored = PeerMerge.merge(null, handshake)
         assertEquals(PeerVisibility.BLOCKED, PeerMerge.merge(stored, homeTap.copy(visibility = PeerVisibility.BLOCKED)).visibility)
