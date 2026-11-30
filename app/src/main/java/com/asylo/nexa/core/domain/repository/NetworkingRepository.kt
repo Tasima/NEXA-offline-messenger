@@ -1,8 +1,12 @@
 // NetworkingRepository - Peer discovery and connectivity, independent of the transport (Nearby today).
 package com.asylo.nexa.core.domain.repository
 
+import com.asylo.nexa.core.domain.model.ConnectivityState
+import com.asylo.nexa.core.domain.model.NetworkingEvent
 import com.asylo.nexa.core.domain.model.PeerEntity
 import com.asylo.nexa.core.domain.model.PeerProfile
+import com.asylo.nexa.core.domain.model.PeerVisibility
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
 interface NetworkingRepository {
@@ -11,6 +15,15 @@ interface NetworkingRepository {
 
     /** Transport endpoints currently in range, keyed by endpoint id. */
     val discoveredPeers: StateFlow<Map<String, PeerEntity>>
+
+    /** Advertising, discovery and connection state, published at every transition. */
+    val connectivity: StateFlow<ConnectivityState>
+
+    /** One-shot transport events (failures, rejected connections, key changes). */
+    val events: SharedFlow<NetworkingEvent>
+
+    /** Device ids whose public key changed since they were last verified (in memory only). */
+    val keyChangedPeers: StateFlow<Set<String>>
 
     fun startAdvertising(
         deviceName: String,
@@ -39,5 +52,15 @@ interface NetworkingRepository {
     fun resolveDeviceId(endpointId: String): String?
     fun resolveEndpoint(deviceId: String): String?
 
+    /** Persists [visibility] for the active owner's peer, keeping every other stored field. */
+    suspend fun setPeerVisibility(deviceId: String, visibility: PeerVisibility): PeerProfile?
+
+    /** Drops every connection but keeps the service usable (unlike [shutdown]). */
+    fun disconnectAll()
+
+    /** Swaps the peer catalog to [ownerId]'s peers (empty when signed out). */
+    suspend fun onActiveOwnerChanged(ownerId: String?)
+
+    /** Permanent teardown for process exit: the instance cannot be restarted afterwards. */
     fun shutdown()
 }

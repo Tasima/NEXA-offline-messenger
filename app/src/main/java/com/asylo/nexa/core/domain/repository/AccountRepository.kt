@@ -19,6 +19,9 @@ interface AccountRepository {
 
     suspend fun authenticateUser(username: String, rawPassword: String): AuthenticationResult
     suspend fun getCurrentUser(): UserEntity?
+
+    /** True when no other account uses [username]; [excludeUserId]'s own row does not count. */
+    suspend fun isUsernameAvailable(username: String, excludeUserId: String? = null): Boolean
     suspend fun restoreRememberedUser(userId: String): UserEntity?
     suspend fun logoutCurrentUser()
 

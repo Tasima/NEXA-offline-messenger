@@ -599,6 +599,8 @@ class AppDatabase private constructor(context: Context) : SQLiteOpenHelper(
         val selection = "((${COLUMN_MESSAGE_SENDER_ID} = ? AND ${COLUMN_MESSAGE_RECEIVER_ID} = ?) OR (${COLUMN_MESSAGE_SENDER_ID} = ? AND ${COLUMN_MESSAGE_RECEIVER_ID} = ?)) AND $COLUMN_MESSAGE_OWNER_USER_ID = ?"
         val args = arrayOf(localDeviceId, peerDeviceId, peerDeviceId, localDeviceId, ownerUserId)
         val limitClause = limit?.takeIf { it > 0 }?.toString()
+        // With a limit, take the newest N (DESC) and flip them back to ascending order.
+        val order = if (limitClause != null) "DESC" else "ASC"
 
         val cursor = readableDatabase.query(
             TABLE_MESSAGES,
@@ -607,7 +609,7 @@ class AppDatabase private constructor(context: Context) : SQLiteOpenHelper(
             args,
             null,
             null,
-            "$COLUMN_MESSAGE_TIMESTAMP ASC",
+            "$COLUMN_MESSAGE_TIMESTAMP $order",
             limitClause
         )
 
@@ -616,7 +618,7 @@ class AppDatabase private constructor(context: Context) : SQLiteOpenHelper(
             while (it.moveToNext()) {
                 messages.add(cursorToStoredMessage(it))
             }
-            return messages
+            return if (limitClause != null) messages.asReversed().toList() else messages
         }
     }
 

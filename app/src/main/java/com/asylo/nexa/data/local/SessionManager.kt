@@ -7,6 +7,9 @@ import com.asylo.nexa.core.domain.repository.SettingsRepository
 import com.asylo.nexa.core.domain.model.MessagingSecurityMode
 import android.content.Context
 import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlin.jvm.Volatile
 
 /**
@@ -16,6 +19,8 @@ class SessionManager(context: Context) : SettingsRepository {
 
     private val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
     @Volatile private var activeUserIdCache: String? = prefs.getString(KEY_ACTIVE_USER_ID, null)
+    private val securityMode = MutableStateFlow(readMessagingSecurityMode())
+    override val messagingSecurityModeFlow: StateFlow<MessagingSecurityMode> = securityMode.asStateFlow()
 
     // isRememberMeEnabled: returns whether remember-me preference is currently enabled.
     override fun isRememberMeEnabled(): Boolean = prefs.getBoolean(KEY_REMEMBER_ME, true)
@@ -75,10 +80,13 @@ class SessionManager(context: Context) : SettingsRepository {
             remove(KEY_MESSAGING_SECURITY_MODE)
             putBoolean(KEY_REMEMBER_ME, false)
         }
+        securityMode.value = MessagingSecurityMode.OPEN
     }
 
     // getMessagingSecurityMode: reads the saved messaging security mode.
-    override fun getMessagingSecurityMode(): MessagingSecurityMode {
+    override fun getMessagingSecurityMode(): MessagingSecurityMode = readMessagingSecurityMode()
+
+    private fun readMessagingSecurityMode(): MessagingSecurityMode {
         val raw = prefs.getString(KEY_MESSAGING_SECURITY_MODE, MessagingSecurityMode.OPEN.name)
         return MessagingSecurityMode.fromPreference(raw)
     }
@@ -86,6 +94,7 @@ class SessionManager(context: Context) : SettingsRepository {
     // setMessagingSecurityMode: writes messaging mode preference for later use.
     override fun setMessagingSecurityMode(mode: MessagingSecurityMode) {
         prefs.edit { putString(KEY_MESSAGING_SECURITY_MODE, mode.name) }
+        securityMode.value = mode
     }
 
     // isTrustedMessagingRequired: returns true when trusted messaging mode is active.

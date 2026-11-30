@@ -15,6 +15,9 @@ import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.model.StoredMessageEntity
 import com.asylo.nexa.core.domain.model.UserEntity
 import com.asylo.nexa.data.local.AppDatabase
+import com.asylo.nexa.data.local.getLatestMessagePerPeer
+import com.asylo.nexa.data.local.resetLegacyTrust
+import com.asylo.nexa.data.local.updatePeerVisibility
 import com.asylo.nexa.data.local.entity.PendingBundleEntity
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
@@ -261,6 +264,28 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
         // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
         database.pruneMessagesForOwner(resolvedOwnerId, localDeviceId)
     }
+
+    // --- Redesign additions: these never write the owner cache (see requireOwner). ---
+
+    override suspend fun isUsernameAvailable(username: String, excludeUserId: String?): Boolean =
+        withContext(Dispatchers.IO) {
+            val existing = database.findUserByUsername(username.trim()) ?: return@withContext true
+            excludeUserId != null && existing.id == excludeUserId
+        }
+
+    override suspend fun getLatestMessagesByPeer(localDeviceId: String, ownerUserId: String): List<StoredMessageEntity> =
+        withContext(Dispatchers.IO) { database.getLatestMessagePerPeer(requireOwner(ownerUserId), localDeviceId) }
+
+    /** Sets only the visibility of [deviceId]; every other stored field is preserved. */
+    suspend fun updatePeerVisibility(deviceId: String, ownerUserId: String, visibility: PeerVisibility): PeerProfile? =
+        withContext(Dispatchers.IO) { database.updatePeerVisibility(deviceId, requireOwner(ownerUserId), visibility) }
+
+    /** One-time data fix: legacy TRUSTED rows were never verified, so they become OPEN. */
+    suspend fun resetLegacyTrust(): Int = withContext(Dispatchers.IO) { database.resetLegacyTrust() }
+
+    // requireOwner: like normalizeOwnerId, but without caching the id as the active owner.
+    private fun requireOwner(ownerUserId: String): String =
+        ownerUserId.trim().also { require(it.isNotEmpty()) { "ownerUserId must not be blank" } }
 
     // getCurrentUser: retrieves currently marked user for session handoff.
     override suspend fun getCurrentUser(): UserEntity? = withContext(Dispatchers.IO) {

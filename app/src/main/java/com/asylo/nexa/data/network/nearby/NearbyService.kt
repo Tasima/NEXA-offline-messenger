@@ -4,15 +4,17 @@
 package com.asylo.nexa.data.network.nearby
 
 import com.asylo.nexa.core.domain.repository.NetworkingRepository
+import com.asylo.nexa.core.domain.model.ConnectivityState
+import com.asylo.nexa.core.domain.model.NetworkingEvent
 import com.asylo.nexa.core.domain.model.PeerEntity
 import com.asylo.nexa.core.domain.model.PeerProfile
 import com.asylo.nexa.core.domain.model.PeerVisibility
+import com.asylo.nexa.core.domain.util.HandshakeVisibilityRule
 import com.asylo.nexa.core.domain.util.ProfileUtils
 import com.asylo.nexa.data.crypto.KeyManager
 import com.asylo.nexa.data.network.dtn.DTNMessageManager
 import com.asylo.nexa.data.repository.DatabaseRepository
 import android.content.Context
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
@@ -31,6 +33,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -52,7 +55,10 @@ class NearbyService(
     /** Supplies this device's stable id (owned by the app shell). */
     private val deviceIdProvider: () -> String,
     /** Supplies the signed-in user id, or null when signed out. */
-    private val activeUserIdProvider: () -> String?
+    private val activeUserIdProvider: () -> String?,
+    /** AppModule passes its shared instances so key and owner caches never split (N1). */
+    private val keyManager: KeyManager = KeyManager(context),
+    private val databaseRepository: DatabaseRepository = DatabaseRepository(context)
 ) : NetworkingRepository {
 
     private companion object {
@@ -62,6 +68,8 @@ class NearbyService(
         private const val KEEP_PEER_MS = 5 * 60_000L
         private const val HEARTBEAT_INTERVAL_MS = 60_000L
         private const val MIN_TOUCH_UPDATE_MS = 1_000L
+        /** Advertised and requester name when nobody is signed in (never the phone model). */
+        private const val FALLBACK_NAME = "NEXA"
     }
 
     private val connectionsClient: ConnectionsClient = Nearby.getConnectionsClient(context)
@@ -69,13 +77,15 @@ class NearbyService(
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val keyManager = KeyManager(context)
-    private val databaseRepository by lazy { DatabaseRepository(context) }
+    private val endpointPeers = ConcurrentHashMap<String, PeerEntity>()
+    private val endpointToDevice = ConcurrentHashMap<String, String>()
+    private val deviceToEndpoint = ConcurrentHashMap<String, String>()
+    private val connectedEndpoints: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    private val endpointPeers = mutableMapOf<String, PeerEntity>()
-    private val endpointToDevice = mutableMapOf<String, String>()
-    private val deviceToEndpoint = mutableMapOf<String, String>()
-    private val connectedEndpoints = mutableSetOf<String>()
+    private val state = NearbyStateHolder()
+    override val connectivity: StateFlow<ConnectivityState> get() = state.connectivity
+    override val events: SharedFlow<NetworkingEvent> get() = state.events
+    override val keyChangedPeers: StateFlow<Set<String>> get() = state.keyChangedPeers
 
     @Volatile private var cachedLocalDisplayName: String? = null
     @Volatile private var currentAdvertisingName: String? = null
@@ -134,7 +144,7 @@ class NearbyService(
 
     private val deviceId: String get() = deviceIdProvider()
 
-    private val deviceDisplayName: String get() = cachedLocalDisplayName ?: Build.MODEL
+    private val deviceDisplayName: String get() = cachedLocalDisplayName ?: FALLBACK_NAME
 
     /** Attach the DTN manager so payloads can be delegated once the service is ready. */
     // attachDTNManager: wires DTN bridge so routing callbacks can leverage Nearby events.
@@ -174,15 +184,18 @@ class NearbyService(
                 ConnectionsStatusCodes.STATUS_OK -> {
                     Log.d(TAG, "Connected: $endpointId")
                     connectedEndpoints.add(endpointId)
+                    publishConnectivity()
                     touchPeer(endpointId)
                     ensureHeartbeatLoop()
                     sendHandshake(endpointId)
                 }
                 ConnectionsStatusCodes.STATUS_CONNECTION_REJECTED -> {
                     Log.w(TAG, "Connection rejected: $endpointId")
+                    state.emit(NetworkingEvent.ConnectionRejected(endpointId))
                 }
                 ConnectionsStatusCodes.STATUS_ERROR -> {
                     Log.e(TAG, "Connection error: $endpointId -> ${result.status}")
+                    state.emit(NetworkingEvent.ConnectionError(endpointId))
                 }
             }
         }
@@ -267,6 +280,7 @@ class NearbyService(
                 Log.d(TAG, "Advertising started as $deviceName")
                 isAdvertising = true
                 currentAdvertisingName = deviceName
+                publishConnectivity()
                 onSuccess?.invoke()
             }
             .addOnFailureListener(executor) { e ->
@@ -275,11 +289,14 @@ class NearbyService(
                     Log.w(TAG, "Already advertising; updating cached name to $deviceName")
                     isAdvertising = true
                     currentAdvertisingName = deviceName
+                    publishConnectivity()
                     onSuccess?.invoke()
                 } else {
                     Log.e(TAG, "Advertising failed", e)
                     isAdvertising = false
                     currentAdvertisingName = null
+                    publishConnectivity()
+                    state.emit(NetworkingEvent.AdvertisingFailed(e.localizedMessage))
                     onFailure?.invoke(Exception(e))
                 }
             }
@@ -294,6 +311,7 @@ class NearbyService(
         connectionsClient.stopAdvertising()
         isAdvertising = false
         currentAdvertisingName = null
+        publishConnectivity()
         Log.d(TAG, "Stopped advertising")
     }
 
@@ -331,6 +349,7 @@ class NearbyService(
             .addOnSuccessListener(executor) {
                 Log.d(TAG, "Discovery started")
                 isDiscovering = true
+                publishConnectivity()
                 onSuccess?.invoke()
             }
             .addOnFailureListener(executor) { e ->
@@ -338,10 +357,13 @@ class NearbyService(
                 if (apiException?.statusCode == ConnectionsStatusCodes.STATUS_ALREADY_DISCOVERING) {
                     Log.w(TAG, "Already discovering; treating as success")
                     isDiscovering = true
+                    publishConnectivity()
                     onSuccess?.invoke()
                 } else {
                     Log.e(TAG, "Discovery failed", e)
                     isDiscovering = false
+                    publishConnectivity()
+                    state.emit(NetworkingEvent.DiscoveryFailed(e.localizedMessage))
                     onFailure?.invoke(Exception(e))
                     showToast("Discovery failed: ${e.localizedMessage ?: e::class.java.simpleName}", Toast.LENGTH_LONG)
                 }
@@ -357,11 +379,12 @@ class NearbyService(
         }
         connectionsClient.stopDiscovery()
         isDiscovering = false
+        publishConnectivity()
         Log.d(TAG, "Stopped discovery")
     }
 
     @MainThread
-    override fun requestConnection(endpointId: String) = requestConnection(endpointId, Build.MODEL)
+    override fun requestConnection(endpointId: String) = requestConnection(endpointId, deviceDisplayName)
 
     @MainThread
     // requestConnection: sends Nearby connection request with friendly local name.
@@ -370,10 +393,12 @@ class NearbyService(
         connectionsClient.requestConnection(localEndpointName, endpointId, lifecycleCallback)
             .addOnSuccessListener(executor) {
                 Log.d(TAG, "Connection request sent to $endpointId")
+                state.emit(NetworkingEvent.ConnectionRequestSent(endpointId, endpointLabel(endpointId)))
                 showToast("Connection request sent to ${endpointLabel(endpointId)}")
             }
             .addOnFailureListener(executor) { e ->
                 Log.e(TAG, "Failed to request connection to $endpointId", e)
+                state.emit(NetworkingEvent.ConnectionRequestFailed(endpointId, endpointLabel(endpointId), e.localizedMessage))
                 showToast("Connection request to ${endpointLabel(endpointId)} failed: ${e.localizedMessage ?: e::class.java.simpleName}", Toast.LENGTH_LONG)
             }
     }
@@ -396,8 +421,47 @@ class NearbyService(
         endpointToDevice.clear()
         deviceToEndpoint.clear()
         _discoveredPeers.value = emptyMap()
+        publishConnectivity()
         scope.cancel()
         executor.shutdown()
+    }
+
+    override fun disconnectAll() {
+        // Subset of shutdown(): the scope and executor stay alive so the mesh can restart.
+        heartbeatJob?.cancel()
+        heartbeatJob = null
+        connectedEndpoints.toList().forEach { endpoint ->
+            runCatching { connectionsClient.disconnectFromEndpoint(endpoint) }
+                .onFailure { Log.w(TAG, "Failed to disconnect $endpoint", it) }
+        }
+        connectedEndpoints.clear()
+        endpointPeers.clear()
+        endpointToDevice.clear()
+        deviceToEndpoint.clear()
+        pushPeerUpdate()
+    }
+
+    override suspend fun onActiveOwnerChanged(ownerId: String?) {
+        cachedOwnerUserId = ownerId
+        peerCatalog.clear()
+        refreshPeerContactsState()
+        dtnMessageManager?.replacePeerVisibilities(emptyMap())
+        cachedLocalDisplayName = null
+        state.resetForOwnerChange()
+        if (ownerId != null) {
+            runCatching { loadPeersForOwner(ownerId) }.onFailure { Log.e(TAG, "Failed to load peers", it) }
+            refreshLocalDisplayName()
+        }
+    }
+
+    override suspend fun setPeerVisibility(deviceId: String, visibility: PeerVisibility): PeerProfile? {
+        val ownerId = resolveOwnerUserId() ?: return null
+        val updated = databaseRepository.updatePeerVisibility(deviceId, ownerId, visibility) ?: return null
+        upsertPeerCatalog(updated)
+        if (visibility == PeerVisibility.TRUSTED) {
+            state.clearKeyChanged(deviceId)
+        }
+        return updated
     }
 
     // ---------- Device/endpoint helpers ----------
@@ -512,6 +576,7 @@ class NearbyService(
         if (timestamp - peer.lastSeenMillis < MIN_TOUCH_UPDATE_MS) {
             return
         }
+        state.markPeerContact(timestamp)
         endpointPeers[endpointId] = peer.touch(timestamp)
         pushPeerUpdate()
     }
@@ -550,6 +615,18 @@ class NearbyService(
     // pushPeerUpdate: emits current peer snapshot through state flow for UI consumption.
     private fun pushPeerUpdate() {
         _discoveredPeers.value = endpointPeers.toMap()
+        publishConnectivity()
+    }
+
+    private fun publishConnectivity() {
+        state.publish(
+            isAdvertising = isAdvertising,
+            isDiscovering = isDiscovering,
+            advertisedName = currentAdvertisingName,
+            connectedEndpointIds = connectedEndpoints.toSet(),
+            connectedDeviceIds = getConnectedDeviceIds().toSet(),
+            discoveredEndpointCount = endpointPeers.size
+        )
     }
 
     private suspend fun preloadPersistedPeers() {
@@ -745,12 +822,14 @@ class NearbyService(
             pushPeerUpdate()
             schedulePurge()
 
-            val identityFingerprint = PeerProfile.computeIdentityFingerprint(
-                effectiveDisplayName,
-                remoteServiceId,
-                publicKey
-            )
-
+            // Key-change invalidation (S1/F4): a different key for a known device revokes every
+            // cached secret before the new key is stored.
+            val storedKey = keyManager.getPeerPublicKey(remoteDeviceId)
+            val keyReplaced = publicKey != null && storedKey != null && !publicKey.contentEquals(storedKey)
+            if (keyReplaced) {
+                Log.w(TAG, "Public key changed for $remoteDeviceId; revoking cached keys")
+                keyManager.removePeerKey(remoteDeviceId)
+            }
             if (publicKey != null) {
                 keyManager.storePeerPublicKey(remoteDeviceId, publicKey)
                 keyManager.getDevicePrivateKey()?.let { privateKey ->
@@ -760,23 +839,39 @@ class NearbyService(
             }
 
             val now = System.currentTimeMillis()
+            state.markPeerContact(now)
+            publishConnectivity()
             keyManager.markHandshakeComplete(remoteDeviceId, now)
             onHandshakeCompleted?.invoke(remoteDeviceId, now)
 
             scope.launch {
                 try {
                     val ownerId = this@NearbyService.resolveOwnerUserId() ?: return@launch
+                    val existing = databaseRepository.getPeerProfile(remoteDeviceId, ownerId)
+                    val decision = HandshakeVisibilityRule.decide(
+                        existing = existing?.visibility,
+                        storedKey = storedKey ?: existing?.publicKey,
+                        incomingKey = publicKey
+                    )
+                    if (keyReplaced || decision.keyChanged) {
+                        state.markKeyChanged(remoteDeviceId)
+                    }
                     databaseRepository.upsertPeerProfile(
                         deviceId = remoteDeviceId,
                         displayName = effectiveDisplayName,
                         lastEndpointId = endpointId,
                         lastSeen = now,
-                        visibility = PeerVisibility.OPEN,
-                        publicKey = publicKey,
+                        visibility = decision.visibility,
+                        publicKey = decision.keyToPersist,
                         handshakeTimestamp = now,
                         serviceId = remoteServiceId,
-                        identityHash = identityFingerprint,
-                        ownerUserId = ownerId
+                        identityHash = PeerProfile.computeIdentityFingerprint(
+                            effectiveDisplayName,
+                            remoteServiceId,
+                            decision.keyToPersist
+                        ),
+                        ownerUserId = ownerId,
+                        lastRelayAttempt = existing?.lastRelayAttempt
                     )
                     databaseRepository.getPeerProfile(remoteDeviceId, ownerId)?.let { upsertPeerCatalog(it) }
                     databaseRepository.cleanupOldPeers(ownerUserId = ownerId)
@@ -822,7 +917,7 @@ class NearbyService(
             null
         }
 
-        val finalName = resolved?.takeIf { it.isNotBlank() } ?: Build.MODEL
+        val finalName = resolved?.takeIf { it.isNotBlank() } ?: FALLBACK_NAME
         cachedLocalDisplayName = finalName
         return finalName
     }
