@@ -5,7 +5,6 @@ package com.asylo.nexa.feature.onboarding
 
 import com.asylo.nexa.di.AppModule
 import com.asylo.nexa.core.domain.model.RegistrationResult
-import com.asylo.nexa.NexaApp
 import com.asylo.nexa.core.navigation.finishWithAnimation
 import com.asylo.nexa.core.navigation.startActivityWithAnimation
 import com.asylo.nexa.feature.conversations.ChatsActivity
@@ -29,8 +28,7 @@ class SignUpActivity : AppCompatActivity() {
     private lateinit var btnSignUp: MaterialButton
     private lateinit var tvLogin: TextView
 
-    private val accountRepository = AppModule.accountRepository
-    private val sessionManager = AppModule.settingsRepository
+    private val sessionRepository = AppModule.sessionRepository
 
     // onCreate: sets up layout, binds views, and attaches interaction handlers.
 
@@ -92,23 +90,14 @@ class SignUpActivity : AppCompatActivity() {
         lifecycleScope.launch {
             // Thanyani: wrap repository call so Room writes happen off the main thread.
             setLoading(true)
-            when (val result = accountRepository.registerUser(username, password)) {
+            // SessionController initialises keys, remembers the user and switches the owner.
+            when (sessionRepository.registerStandard(username, password, rememberMe = true)) {
                 is RegistrationResult.Success -> {
-                    try {
-                        AppModule.identityRepository.initializeDeviceKeys()
-                    } catch (_: Exception) {
-                        // Key initialization will be retried the next time services start.
-                    }
-                    NexaApp.getInstance().setActiveUserId(result.user.id)
-                    sessionManager.setActiveUserId(result.user.id)
-
                     Toast.makeText(
                         this@SignUpActivity,
                         "Account created successfully!",
                         Toast.LENGTH_SHORT
                     ).show()
-                    sessionManager.setRememberMeEnabled(true)
-                    sessionManager.rememberUser(result.user.id)
                     navigateToChats()
                 }
                 RegistrationResult.UsernameTaken -> {

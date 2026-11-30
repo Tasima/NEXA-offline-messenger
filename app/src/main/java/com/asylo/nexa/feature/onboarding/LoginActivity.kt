@@ -5,7 +5,7 @@ package com.asylo.nexa.feature.onboarding
 
 import com.asylo.nexa.di.AppModule
 import com.asylo.nexa.core.domain.model.AuthenticationResult
-import com.asylo.nexa.NexaApp
+import com.asylo.nexa.core.domain.model.SessionState
 import com.asylo.nexa.core.navigation.startActivityWithAnimation
 import com.asylo.nexa.core.permissions.PermissionUtils
 import com.asylo.nexa.feature.conversations.ChatsActivity
@@ -31,7 +31,7 @@ class LoginActivity : AppCompatActivity() {
     private lateinit var tvForgotPassword: TextView
     private lateinit var chkRememberMe: MaterialCheckBox
 
-    private val accountRepository = AppModule.accountRepository
+    private val sessionRepository = AppModule.sessionRepository
     private val sessionManager = AppModule.settingsRepository
     private val requestAllPermissionsLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
@@ -81,12 +81,6 @@ class LoginActivity : AppCompatActivity() {
         tvSignUp.setOnClickListener { navigateToSignUp() }
         tvForgotPassword.setOnClickListener { showForgotPasswordDialog() }
 
-        chkRememberMe.setOnCheckedChangeListener { _, isChecked ->
-            sessionManager.setRememberMeEnabled(isChecked)
-            if (!isChecked) {
-                sessionManager.clearRememberedUser()
-            }
-        }
     }
 
     private fun ensureRuntimePermissions() {
@@ -100,29 +94,11 @@ class LoginActivity : AppCompatActivity() {
         if (autoLoginAttempted) {
             return
         }
-
-        val rememberedId = sessionManager.getRememberedUserId()
-        if (!sessionManager.isRememberMeEnabled() || rememberedId.isNullOrEmpty()) {
-            return
-        }
-
         autoLoginAttempted = true
         lifecycleScope.launch {
-            // Thanyani: run off main thread so hashing + DB do not block UI.
-            val currentUser = accountRepository.getCurrentUser()
-            val activeUser = when {
-                currentUser?.id == rememberedId -> currentUser
-                else -> accountRepository.restoreRememberedUser(rememberedId)
-            }
-
-            if (activeUser != null) {
-                NexaApp.getInstance().setActiveUserId(activeUser.id)
-                sessionManager.setActiveUserId(activeUser.id)
+            // SessionController checks the remembered id against the DB (F17) and switches the owner.
+            if (sessionRepository.restore() is SessionState.SignedIn) {
                 navigateToChatsScreen()
-            } else {
-                autoLoginAttempted = false
-                sessionManager.clearRememberedUser()
-                sessionManager.setActiveUserId(null)
             }
         }
     }
@@ -151,20 +127,10 @@ class LoginActivity : AppCompatActivity() {
 
     private fun performLogin(username: String, password: String) {
         lifecycleScope.launch {
-            // Thanyani: run off main thread so hashing + DB do not block UI.
             setLoading(true)
-            when (val result = accountRepository.authenticateUser(username, password)) {
-                is AuthenticationResult.Success -> {
-                    try {
-                        AppModule.identityRepository.initializeDeviceKeys()
-                    } catch (_: Exception) {
-                        // Nearby init will retry later.
-                    }
-                    NexaApp.getInstance().setActiveUserId(result.user.id)
-                    sessionManager.setActiveUserId(result.user.id)
-                    handleRememberMe(result.user.id)
-                    navigateToChatsScreen()
-                }
+            // Remember-me is persisted by SessionController only after the credentials were accepted.
+            when (sessionRepository.signIn(username, password, chkRememberMe.isChecked)) {
+                is AuthenticationResult.Success -> navigateToChatsScreen()
                 AuthenticationResult.UserNotFound -> {
                     Toast.makeText(this@LoginActivity, "Account not found", Toast.LENGTH_SHORT).show()
                 }
@@ -173,16 +139,6 @@ class LoginActivity : AppCompatActivity() {
                 }
             }
             setLoading(false)
-        }
-    }
-
-    private fun handleRememberMe(userId: String) {
-        val remember = chkRememberMe.isChecked
-        sessionManager.setRememberMeEnabled(remember)
-        if (remember) {
-            sessionManager.rememberUser(userId)
-        } else {
-            sessionManager.clearRememberedUser()
         }
     }
 

@@ -6,7 +6,7 @@ package com.asylo.nexa.feature.identity
 import com.asylo.nexa.di.AppModule
 import com.asylo.nexa.core.domain.model.ProfileUpdateResult
 import com.asylo.nexa.core.domain.model.PasswordChangeResult
-import com.asylo.nexa.NexaApp
+import com.asylo.nexa.core.domain.model.SignOutMode
 import com.asylo.nexa.core.domain.model.UserEntity
 import com.asylo.nexa.feature.onboarding.LoginActivity
 import android.app.Activity
@@ -14,7 +14,6 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
-import android.util.Log
 import android.provider.MediaStore
 import android.widget.ImageView
 import android.widget.Toast
@@ -26,6 +25,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import de.hdodenhof.circleimageview.CircleImageView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -49,9 +49,6 @@ class ProfileActivity : AppCompatActivity() {
     private var currentProfileImage: ByteArray? = null
 
     private val accountRepository = AppModule.accountRepository
-    private val peerRepository = AppModule.peerRepository
-    private val messageRepository = AppModule.messageRepository
-    private val sessionManager = AppModule.settingsRepository
 
     private val galleryLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -232,37 +229,9 @@ class ProfileActivity : AppCompatActivity() {
 
     private fun performLogout() {
         lifecycleScope.launch {
-            // Thanyani: fetch from Room asynchronously so toolbar animations stay smooth.
-            val ownerId = NexaApp.getInstance().getActiveUserId()
-            val localDeviceId = NexaApp.currentDeviceID
-            if (!ownerId.isNullOrBlank()) {
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        messageRepository.cleanupConversationCache(ownerId, localDeviceId)
-                        peerRepository.cleanupOldPeers(ownerId)
-                    }.onFailure { Log.w(TAG, "Failed to prune cached data", it) }
-                }
-            }
-
-            accountRepository.logoutCurrentUser()
-            sessionManager.clearSession()
-            sessionManager.setActiveUserId(null)
-
-            val nexa = NexaApp.getInstance()
-            nexa.setActiveUserId(null)
-
-            runCatching {
-                nexa.stopNearbyServices()
-                AppModule.networkingRepository.shutdown()
-            }.onFailure { Log.w(TAG, "Failed to stop Nearby services", it) }
-            runCatching { NexaApp.getInstance().stopDtnMessageManager() }
-                .onFailure { Log.w(TAG, "Failed to stop DTN manager", it) }
-
-            withContext(Dispatchers.IO) {
-                runCatching { AppModule.identityRepository.clearKeyCache() }
-                    .onFailure { Log.w(TAG, "Failed to clear key cache", it) }
-            }
-
+            // SessionController stops the radios without tearing down Nearby/DTN, so the next
+            // account in this process still gets a working mesh (F1).
+            withContext(NonCancellable) { AppModule.sessionRepository.signOut(SignOutMode.NORMAL) }
             val intent = Intent(this@ProfileActivity, LoginActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             }

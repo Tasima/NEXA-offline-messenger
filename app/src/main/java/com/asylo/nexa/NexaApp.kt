@@ -9,15 +9,11 @@ import com.asylo.nexa.core.domain.util.ProfileUtils
 import com.asylo.nexa.di.AppModule
 import com.asylo.nexa.service.NexaMessagingService
 import android.app.Application
-import android.os.Build
 import android.util.Log
 import androidx.core.content.edit
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.libsodium.jni.NaCl
 import java.util.UUID
 
@@ -25,6 +21,8 @@ class NexaApp : Application() {
 
     companion object {
         private const val TAG = "NexaApplication"
+        /** Advertised name when no profile name is available (never the phone model). */
+        private const val FALLBACK_ADVERTISING_NAME = "NEXA"
         private lateinit var instance: NexaApp
 
         fun getInstance(): NexaApp = instance
@@ -33,12 +31,9 @@ class NexaApp : Application() {
             get() = instance.deviceID
     }
 
-    private var nearbyServiceStarted = false
-    private var dtnMessageManagerStarted = false
-    private var encryptionInitialized = false
+    private val coreLock = Any()
+    @Volatile private var coreInitialized = false
     @Volatile private var messagingServiceStarted = false
-
-    @Volatile private var activeUserId: String? = null
 
     val deviceID: String by lazy {
         getSharedPreferences("NexaPrefs", MODE_PRIVATE).getString("DEVICE_ID", null)
@@ -56,8 +51,7 @@ class NexaApp : Application() {
     private val sessionManager get() = AppModule.sessionManager
     private val nearbyService get() = AppModule.nearbyService
     private val dtnMessageManager get() = AppModule.dtnMessageManager
-
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val appScope get() = AppModule.appScope
 
     init {
         instance = this
@@ -65,20 +59,20 @@ class NexaApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        val initialOwnerId = runBlocking { databaseRepository.getActiveOwnerUserId() }
-        setActiveUserId(initialOwnerId)
+        try {
+            NaCl.sodium()
+        } catch (t: Throwable) {
+            Log.e(TAG, "libsodium failed to load", t)
+        }
+        // Non-blocking: verifying the account against the DB is SessionController.restore()'s job.
+        runCatching { setActiveUserId(sessionManager.getActiveUserId()) }
+            .onFailure { Log.e(TAG, "Unable to adopt the persisted owner", it) }
         Log.d(TAG, "Nexa Application created with device ID: $deviceID")
-        Log.d(TAG, "Services will be initialized after permissions are granted")
     }
 
     private fun initializeEncryption() {
         try {
-            NaCl.sodium()
             AppModule.encryptionService
-            if (!encryptionInitialized) {
-                encryptionInitialized = true
-                Log.d(TAG, "Encryption service initialized")
-            }
             keyManager.initializeDeviceKeys()
             Log.d(TAG, "Encryption stack ready")
         } catch (e: Exception) {
@@ -86,29 +80,11 @@ class NexaApp : Application() {
         }
     }
 
-    fun getActiveUserId(): String? {
-        activeUserId?.let { return it }
-        val sessionUser = sessionManager.getActiveUserId()?.takeIf { it.isNotBlank() }
-        if (sessionUser != null) {
-            activeUserId = sessionUser
-            return sessionUser
-        }
-        return null
-    }
+    /** The signed-in owner; [com.asylo.nexa.data.session.SessionController] is the source of truth. */
+    fun getActiveUserId(): String? = AppModule.sessionController.activeUserId.value
 
     fun setActiveUserId(userId: String?) {
-        val normalized = userId?.takeIf { it.isNotBlank() }
-        activeUserId = normalized
-        sessionManager.setActiveUserId(normalized)
-        databaseRepository.setActiveOwnerUserId(normalized)
-    }
-
-    private fun resolveDefaultVisibilityRequirement(): PeerVisibility {
-        return if (sessionManager.isTrustedMessagingRequired()) {
-            PeerVisibility.TRUSTED
-        } else {
-            PeerVisibility.OPEN
-        }
+        AppModule.sessionController.adoptActiveUserId(userId)
     }
 
     fun getMessagingSecurityMode(): MessagingSecurityMode = sessionManager.getMessagingSecurityMode()
@@ -127,12 +103,7 @@ class NexaApp : Application() {
         applyMessagingSecurityMode(mode)
     }
 
-    /** Stops DTN relaying, e.g. on logout. Does not reset the started flag (pre-refactor behaviour). */
-    fun stopDtnMessageManager() {
-        dtnMessageManager.stop()
-    }
-
-    private fun ensureMessagingServiceStarted() {
+    fun ensureMessagingServiceStarted() {
         // Tasima: centralised guard so every caller can safely assume the foreground service is running.
         if (!messagingServiceStarted) {
             NexaMessagingService.start(this)
@@ -140,72 +111,93 @@ class NexaApp : Application() {
         }
     }
 
-    fun initializeServicesAfterPermissions() {
-        // Thanyani: permissions gate the expensive Nearby spin-up; keep this queue short to avoid blocking UI threads.
-        initializeEncryption()
-        if (nearbyServiceStarted) {
-            Log.d(TAG, "NearbyService already initialized")
-            return
-        }
+    fun stopMessagingService() {
+        NexaMessagingService.stop(this)
+        messagingServiceStarted = false
+    }
 
-        try {
-            // Tasima: attach DTN manager before discovery starts to keep callbacks in sync.
-            nearbyService.attachDTNManager(dtnMessageManager)
-            nearbyServiceStarted = true
-            Log.d(TAG, "NearbyService initialized after permissions granted")
+    /** Called from the service's onDestroy so the next start is not skipped (C-A2.14). */
+    fun onMessagingServiceDestroyed() {
+        messagingServiceStarted = false
+    }
 
-            if (!dtnMessageManagerStarted) {
+    /**
+     * One-time core setup, in this order: encryption, DTN attached to Nearby, the messaging engine
+     * (which creates the single EnhancedMsgHandler) and only then `dtn.start()`, so no early bundle
+     * reaches an unset callback. The persisted security mode is applied and then followed.
+     */
+    fun ensureCoreInitialized() {
+        if (coreInitialized) return
+        synchronized(coreLock) {
+            if (coreInitialized) return
+            initializeEncryption()
+            try {
+                nearbyService.attachDTNManager(dtnMessageManager)
+                AppModule.messagingEngine
                 dtnMessageManager.start()
-                dtnMessageManagerStarted = true
-                Log.d(TAG, "DTNMessageManager started after permissions granted")
+                applyMessagingSecurityMode(sessionManager.getMessagingSecurityMode())
+                appScope.launch {
+                    sessionManager.messagingSecurityModeFlow.collect { applyMessagingSecurityMode(it) }
+                }
+                coreInitialized = true
+                Log.d(TAG, "Core messaging stack initialized")
+            } catch (e: Exception) {
+                Log.e(TAG, "Error initializing core services", e)
             }
-
-            startNearbyServices()
-            ensureMessagingServiceStarted()
-        } catch (e: Exception) {
-            Log.e(TAG, "Error initializing services after permissions", e)
         }
     }
 
-    fun startNearbyServices(deviceName: String = Build.MODEL) {
+    /** Starts advertising, discovery and the foreground service. Requires [ensureCoreInitialized]. */
+    fun startMesh() {
+        startNearbyServices()
+        ensureMessagingServiceStarted()
+    }
+
+    /** Legacy entry point: always initialises the core and (re)starts the mesh (F1). */
+    fun initializeServicesAfterPermissions() {
+        ensureCoreInitialized()
+        startMesh()
+    }
+
+    fun startNearbyServices(deviceName: String? = null, advertise: Boolean = true, discover: Boolean = true) {
         // Siyabonga: wraps every entry point that needs active advertising; avoids duplicate start when activity resumes.
-        if (!nearbyServiceStarted) {
-            // Tasima: bail early if radios are not initialised yet; start() will run after initialiseServicesAfterPermissions.
+        if (!coreInitialized) {
             Log.w(TAG, "Services not initialized yet. Call initializeServicesAfterPermissions() first.")
             return
         }
-
-        val advertisingName = if (deviceName == Build.MODEL) {
-            runBlocking {
+        appScope.launch {
+            val advertisingName = deviceName ?: resolveAdvertisingName()
+            withContext(Dispatchers.Main) {
                 try {
-                    databaseRepository.getCurrentUser()?.let { ProfileUtils.buildDisplayName(it) }
-                } catch (t: Throwable) {
-                    Log.e(TAG, "Unable to determine local display name", t)
-                    null
+                    if (advertise) {
+                        nearbyService.startAdvertising(
+                            advertisingName,
+                            onSuccess = { Log.d(TAG, "Nearby advertising started successfully") },
+                            onFailure = { exception -> Log.e(TAG, "Failed to start nearby advertising", exception) }
+                        )
+                    }
+                    if (discover) {
+                        nearbyService.startDiscovery(
+                            onSuccess = { Log.d(TAG, "Nearby discovery started successfully") },
+                            onFailure = { exception -> Log.e(TAG, "Failed to start nearby discovery", exception) }
+                        )
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error starting nearby services", e)
                 }
-            }?.takeIf { it.isNotBlank() } ?: deviceName
-        } else {
-            deviceName
-        }
-
-        try {
-            nearbyService.startAdvertising(
-                advertisingName,
-                onSuccess = { Log.d(TAG, "Nearby advertising started successfully") },
-                onFailure = { exception -> Log.e(TAG, "Failed to start nearby advertising", exception) }
-            )
-
-            nearbyService.startDiscovery(
-                onSuccess = { Log.d(TAG, "Nearby discovery started successfully") },
-                onFailure = { exception -> Log.e(TAG, "Failed to start nearby discovery", exception) }
-            )
-        } catch (e: Exception) {
-            Log.e(TAG, "Error starting nearby services", e)
+            }
         }
     }
+
+    private suspend fun resolveAdvertisingName(): String = try {
+        databaseRepository.getCurrentUser()?.let { ProfileUtils.buildDisplayName(it) }
+    } catch (t: Throwable) {
+        Log.e(TAG, "Unable to determine local display name", t)
+        null
+    }?.takeIf { it.isNotBlank() } ?: FALLBACK_ADVERTISING_NAME
+
     fun stopNearbyServices() {
-        if (!nearbyServiceStarted) {
-            // Tasima: bail early if radios are not initialised yet; start() will run after initialiseServicesAfterPermissions.
+        if (!coreInitialized) {
             return
         }
         try {
@@ -217,23 +209,17 @@ class NexaApp : Application() {
         }
     }
 
-    fun isSystemReady(): Boolean = encryptionInitialized && nearbyServiceStarted && dtnMessageManagerStarted
+    fun isSystemReady(): Boolean = coreInitialized
 
     override fun onTerminate() {
         super.onTerminate()
+        // Process exit only (never on sign-out): both calls cancel their scopes permanently.
         try {
-            if (dtnMessageManagerStarted) {
+            if (coreInitialized) {
                 dtnMessageManager.stop()
-                dtnMessageManagerStarted = false
-                Log.d(TAG, "DTNMessageManager stopped")
-            }
-
-            if (nearbyServiceStarted) {
                 nearbyService.shutdown()
-                nearbyServiceStarted = false
-                Log.d(TAG, "NearbyService shutdown")
+                coreInitialized = false
             }
-
             Log.d(TAG, "Nexa Application terminated")
         } catch (e: Exception) {
             Log.e(TAG, "Error during application termination", e)
@@ -248,9 +234,9 @@ class NexaApp : Application() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         Log.w(TAG, "Memory trim requested, level: $level")
-        val ownerId = activeUserId
+        val ownerId = getActiveUserId()
         if (!ownerId.isNullOrBlank()) {
-            appScope.launch {
+            appScope.launch(Dispatchers.IO) {
                 runCatching {
                     databaseRepository.cleanupConversationCache(ownerId, deviceID)
                     databaseRepository.cleanupOldPeers(ownerId)
@@ -259,20 +245,3 @@ class NexaApp : Application() {
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

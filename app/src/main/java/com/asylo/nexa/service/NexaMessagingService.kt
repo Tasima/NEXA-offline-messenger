@@ -1,4 +1,4 @@
-﻿// NexaMessagingService - Foreground service orchestrating messaging notifications and lifecycle callbacks.
+﻿// NexaMessagingService - Foreground service keeping the mesh alive; messaging itself lives in MessagingEngine.
 // Created by Tasima Hapazari. Edited by Thanyani Nemukumbini.
 // Date: 2025-08-21
 package com.asylo.nexa.service
@@ -7,36 +7,35 @@ import com.asylo.nexa.di.AppModule
 import com.asylo.nexa.NexaApp
 import com.asylo.nexa.core.domain.model.MessageEntity
 import com.asylo.nexa.core.domain.model.MessagingSecurityMode
+import com.asylo.nexa.core.domain.model.SendResult
 import com.asylo.nexa.core.domain.model.StoredMessageEntity
-import com.asylo.nexa.data.messaging.EnhancedMsgHandler
-import com.asylo.nexa.data.messaging.MessageCenter
-import com.asylo.nexa.data.repository.DatabaseRepository
+import com.asylo.nexa.core.permissions.PermissionUtils
 import com.asylo.nexa.feature.conversations.ChatsActivity
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import com.asylo.nexa.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import java.util.UUID
-import android.os.Binder
 
 class NexaMessagingService : LifecycleService() {
 
@@ -48,12 +47,16 @@ class NexaMessagingService : LifecycleService() {
         fun start(context: Context) {
             // Tasima: expose a single entry point so activities do not accidentally spin multiple services.
             val intent = Intent(context.applicationContext, NexaMessagingService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // Tasima: channel creation lives here so every cold start stays compliant with O+ foreground rules.
+            try {
                 ContextCompat.startForegroundService(context.applicationContext, intent)
-            } else {
-                context.applicationContext.startService(intent)
+            } catch (e: IllegalStateException) {
+                // Includes ForegroundServiceStartNotAllowedException (API 31+) from the background.
+                Log.w(TAG, "Foreground service start not allowed right now", e)
             }
+        }
+
+        fun stop(context: Context) {
+            context.applicationContext.stopService(Intent(context.applicationContext, NexaMessagingService::class.java))
         }
     }
 
@@ -69,24 +72,32 @@ class NexaMessagingService : LifecycleService() {
     private val binder = MessagingBinder()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val dispatchFlow = MutableSharedFlow<MessageDispatch>(extraBufferCapacity = 64)
-
-    private lateinit var databaseRepository: DatabaseRepository
-    private var messageCenter: MessageCenter? = null
-    private var enhancedMsgHandler: EnhancedMsgHandler? = null
-    private var messageEventsJob: Job? = null
+    private val engine get() = AppModule.messagingEngine
     private var activeConversationId: String? = null
     private var foregroundStarted = false
 
     override fun onCreate() {
         super.onCreate()
-        databaseRepository = DatabaseRepository(applicationContext)
-        ensureMessageCenter()
+        val messaging = engine
+        serviceScope.launch {
+            // Legacy binder stream (ChatActivity) until the Compose cutover.
+            messaging.messageEvents.collect { entity ->
+                dispatchFlow.emit(MessageDispatch(deriveConversationId(NexaApp.currentDeviceID, entity), entity))
+            }
+        }
         startForegroundIfNeeded()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForegroundIfNeeded()
-        ensureMessageCenter()
+        super.onStartCommand(intent, flags, startId)
+        if (!startForegroundIfNeeded()) {
+            return START_NOT_STICKY
+        }
+        // Sticky restart without any UI (C-A2.4): bring the mesh back for a signed-in user.
+        val signedIn = AppModule.sessionController.activeUserId.value != null
+        if (signedIn && PermissionUtils.hasAllPermissions(this, PermissionUtils.getNearbyPermissions())) {
+            AppModule.meshController.ensureStarted()
+        }
         return START_STICKY
     }
 
@@ -95,57 +106,66 @@ class NexaMessagingService : LifecycleService() {
         return binder
     }
 
+    /** Android 15 dataSync time limit reached: stop cleanly instead of being killed. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Log.w(TAG, "Foreground service timeout (type $fgsType); stopping")
+        stopSelf()
+    }
+
     override fun onDestroy() {
         // Siyabonga: drop collectors when service dies so UI stops observing stale flows.
-        messageEventsJob?.cancel()
         serviceScope.cancel()
+        NexaApp.getInstance().onMessagingServiceDestroyed()
         super.onDestroy()
     }
 
-    private fun startForegroundIfNeeded() {
+    /** Returns false when Android refused the foreground start; the service then stops itself. */
+    private fun startForegroundIfNeeded(): Boolean {
         if (foregroundStarted) {
-            return
+            return true
         }
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // Tasima: channel creation lives here so every cold start stays compliant with O+ foreground rules.
-            val notificationManager = getSystemService(NotificationManager::class.java)
-            if (notificationManager.getNotificationChannel(CHANNEL_ID) == null) {
-                val channel = NotificationChannel(
-                    CHANNEL_ID,
-                    getString(R.string.app_name),
-                    NotificationManager.IMPORTANCE_LOW
-                ).apply {
-                    description = "Background messaging service"
-                }
-                notificationManager.createNotificationChannel(channel)
+            // Created on every start so name and description follow the current resources.
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                getString(R.string.notification_channel_messaging_name),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = getString(R.string.notification_channel_messaging_description)
             }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
 
-        val notification = buildNotification()
-        startForeground(NOTIFICATION_ID, notification)
-        foregroundStarted = true
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
+        return try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), type)
+            foregroundStarted = true
+            true
+        } catch (e: Exception) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is ForegroundServiceStartNotAllowedException) {
+                Log.w(TAG, "Foreground start not allowed; stopping service", e)
+            } else {
+                Log.e(TAG, "Unable to enter the foreground", e)
+            }
+            stopSelf()
+            false
+        }
     }
 
     private fun buildNotification(): Notification {
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
-        }
-
+        // Retargeted to the Compose conversations route at the cutover phase.
         val pendingIntent = PendingIntent.getActivity(
             this,
             0,
             Intent(this, ChatsActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             },
-            flags
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText("Messaging service active")
+            .setContentTitle(getString(R.string.notification_foreground_title))
+            .setContentText(getString(R.string.notification_foreground_body_idle))
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setSmallIcon(R.drawable.ic_chat)
@@ -153,63 +173,17 @@ class NexaMessagingService : LifecycleService() {
             .build()
     }
 
-    private fun ensureMessageCenter(): MessageCenter? {
-        messageCenter?.let { return it }
-
-        val nexa = NexaApp.getInstance()
-        val ownerId = resolveOwnerUserId() ?: run {
-            Log.w(TAG, "No active user ID available; messaging service idle")
-            return null
-        }
-
-        val handler = enhancedMsgHandler ?: EnhancedMsgHandler(
-            dtnManager = AppModule.dtnMessageManager,
-            deviceId = nexa.deviceID,
-            keyManager = AppModule.keyManager,
-            encryptionService = AppModule.encryptionService
-        ).also { enhancedMsgHandler = it }
-
-        val center = MessageCenter.create(
-            // Thanyani: repository + handler build the bridge from DTN to Room; keep this centralized.
-            deviceId = nexa.deviceID,
-            ownerUserId = ownerId,
-            repository = databaseRepository,
-            enhancedMsgHandler = handler
-        )
-
-        messageCenter = center
-        observeMessageEvents(center, nexa.deviceID)
-        return center
-    }
-
-    private fun observeMessageEvents(center: MessageCenter, deviceId: String) {
-        // Siyabonga: drop collectors when service dies so UI stops observing stale flows.
-        messageEventsJob?.cancel()
-        messageEventsJob = serviceScope.launch {
-            // Thanyani: hot shared flow so every consumer sees the update even if they bind later.
-            center.messageEvents.collect { entity ->
-                val conversationId = deriveConversationId(deviceId, entity)
-                dispatchFlow.emit(MessageDispatch(conversationId, entity))
-            }
-        }
-    }
-
     private fun deriveConversationId(deviceId: String, entity: MessageEntity): String {
-        val sender = entity.senderID.orEmpty()
-        val receiver = entity.receiverID.orEmpty()
+        val sender = entity.senderID
+        val receiver = entity.receiverID
         return when (deviceId) {
             sender -> receiver
             receiver -> sender
-            else -> sender.ifBlank { receiver.ifBlank { UUID.randomUUID().toString() } }
+            else -> sender.ifBlank { receiver }
         }
     }
 
-    private fun resolveOwnerUserId(): String? {
-        val nexa = NexaApp.getInstance()
-        nexa.getActiveUserId()?.let { return it }
-        AppModule.sessionManager.getActiveUserId()?.takeIf { it.isNotBlank() }?.let { return it }
-        return runBlocking { databaseRepository.getActiveOwnerUserId() }
-    }
+    // --- Legacy binder API (ChatActivity), delegating to MessagingEngine until the cutover ---
 
     fun messageStream(): SharedFlow<MessageDispatch> = dispatchFlow.asSharedFlow()
 
@@ -222,36 +196,18 @@ class NexaMessagingService : LifecycleService() {
         return mode == MessagingSecurityMode.REQUIRE_TRUSTED
     }
 
+    /** [requireTrusted] is ignored: the engine always follows the persisted security mode. */
+    @Suppress("UNUSED_PARAMETER")
     fun sendTextMessage(receiverId: String, message: String, requireTrusted: Boolean) {
-        val payload = message.toByteArray(Charsets.UTF_8)
-        val center = ensureMessageCenter() ?: return
-        val handler = enhancedMsgHandler ?: return
-        val messageId = center.newLocalMessageId()
-        val timestamp = System.currentTimeMillis()
-        serviceScope.launch {
-            val result = if (requireTrusted) {
-                // Tasima: signed messages go through sodium; fallback to open payload when trust not required.
-                handler.sendSignedMessage(receiverId, payload)
-            } else {
-                handler.sendOpenMessage(receiverId, payload)
-            }
-
-            if (result != null) {
-                center.recordOutgoingMessage(
-                    messageId = messageId,
-                    receiverId = receiverId,
-                    payloadType = 0,
-                    content = payload,
-                    timestamp = timestamp
-                )
-            } else {
-                Log.w(TAG, "Failed to dispatch message to $receiverId")
+        val messaging = engine
+        AppModule.appScope.launch {
+            val result = messaging.sendText(receiverId, message)
+            if (result is SendResult.Failed) {
+                Log.w(TAG, "Message to $receiverId not sent: ${result.reason}")
             }
         }
     }
 
-    suspend fun getConversationHistory(peerId: String): List<StoredMessageEntity> {
-        val center = ensureMessageCenter() ?: return emptyList()
-        return center.getConversationHistory(peerId)
-    }
+    suspend fun getConversationHistory(peerId: String): List<StoredMessageEntity> =
+        engine.conversationHistory(peerId)
 }
