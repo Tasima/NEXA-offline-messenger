@@ -21,7 +21,7 @@ class MessageCenter private constructor(
     private val ownerUserId: String,
     private val repository: DatabaseRepository,
     private val enhancedMsgHandler: EnhancedMsgHandler
-) {
+) : OwnerMessageCenter {
     companion object {
         private const val TAG = "MessageCenter"
 
@@ -42,13 +42,58 @@ class MessageCenter private constructor(
 
     private val _messageEvents = MutableSharedFlow<MessageEntity>(extraBufferCapacity = 32)
     // Thanyani: buffer allows quick UI bursts without blocking the DTN receive thread.
-    val messageEvents: SharedFlow<MessageEntity> = _messageEvents.asSharedFlow()
+    override val messageEvents: SharedFlow<MessageEntity> = _messageEvents.asSharedFlow()
+
+    private val receiveCallback: (MessageEntity) -> Unit = { messageEntity ->
+        // Tasima: hook DTN callbacks straight into repository pipeline so nothing gets dropped.
+        handleIncomingMessage(messageEntity)
+    }
 
     init {
-        enhancedMsgHandler.onMessageReceiveCallback = { messageEntity ->
-            // Tasima: hook DTN callbacks straight into repository pipeline so nothing gets dropped.
-            handleIncomingMessage(messageEntity)
+        enhancedMsgHandler.onMessageReceiveCallback = receiveCallback
+    }
+
+    /**
+     * Releases the shared handler's callback (sign-out). Only clears it while it is still ours,
+     * so a newer centre for the next account is never unhooked by a late detach.
+     */
+    override fun detach() {
+        if (enhancedMsgHandler.onMessageReceiveCallback === receiveCallback) {
+            enhancedMsgHandler.onMessageReceiveCallback = null
         }
+    }
+
+    override suspend fun saveOutgoingMessage(
+        messageId: String,
+        receiverId: String,
+        payloadType: Int,
+        content: ByteArray,
+        timestamp: Long
+    ): Boolean {
+        val stored = StoredMessageEntity(
+            messageId = messageId,
+            senderId = deviceId,
+            receiverId = receiverId,
+            payloadType = payloadType,
+            content = content,
+            timestamp = timestamp,
+            isSentByLocalDevice = true,
+            ownerUserId = ownerUserId
+        )
+        val saved = repository.saveMessage(stored, ownerUserId)
+        if (saved) {
+            _messageEvents.emit(
+                MessageEntity(
+                    messageID = messageId,
+                    senderID = deviceId,
+                    receiverID = receiverId,
+                    payloadType = payloadType,
+                    content = content,
+                    timestamp = timestamp
+                )
+            )
+        }
+        return saved
     }
 
     fun newLocalMessageId(): String = UUID.randomUUID().toString()

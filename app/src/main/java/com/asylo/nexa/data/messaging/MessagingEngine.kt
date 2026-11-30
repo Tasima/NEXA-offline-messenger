@@ -1,0 +1,200 @@
+// MessagingEngine - MessagingRepository over the single EnhancedMsgHandler, DTN and the message store.
+package com.asylo.nexa.data.messaging
+
+import com.asylo.nexa.core.domain.model.ConversationMessage
+import com.asylo.nexa.core.domain.model.ConversationSummary
+import com.asylo.nexa.core.domain.model.MessageEntity
+import com.asylo.nexa.core.domain.model.MessagingSecurityMode
+import com.asylo.nexa.core.domain.model.PeerVisibility
+import com.asylo.nexa.core.domain.model.RelayQueueSnapshot
+import com.asylo.nexa.core.domain.model.SendFailure
+import com.asylo.nexa.core.domain.model.SendResult
+import com.asylo.nexa.core.domain.model.StoredMessageEntity
+import com.asylo.nexa.core.domain.repository.MessagingRepository
+import com.asylo.nexa.data.DataLog
+import com.asylo.nexa.data.network.dtn.DTNMessageState
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.launch
+
+/**
+ * Owns messaging for whoever is signed in.
+ *
+ * - One [OwnerMessageCenter] per active owner, created from [centerFactory] and detached from the
+ *   shared handler when the owner changes or signs out. Incoming messages while signed out are
+ *   dropped (there is no centre to persist them).
+ * - Outgoing messages are stored under the DTN bundle id, so both devices use the same id.
+ * - Sends run in [appScope], so leaving a screen never cancels a half-finished send.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class MessagingEngine(
+    private val deviceId: () -> String,
+    private val activeOwner: StateFlow<String?>,
+    private val store: ConversationStore,
+    private val transport: OutboundTransport,
+    private val peerKeyPresent: (peerDeviceId: String) -> Boolean,
+    private val peerVisibility: suspend (peerDeviceId: String, ownerUserId: String) -> PeerVisibility?,
+    private val securityMode: StateFlow<MessagingSecurityMode>,
+    private val centerFactory: (ownerUserId: String) -> OwnerMessageCenter,
+    private val appScope: CoroutineScope,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : MessagingRepository {
+
+    private companion object {
+        const val TAG = "MessagingEngine"
+        const val SUMMARY_TRIGGER = ""
+        /** Payload type the app has always stored for outgoing text. */
+        const val OUTGOING_TEXT_PAYLOAD = 0
+    }
+
+    private val _conversationChanges = MutableSharedFlow<String>(extraBufferCapacity = 64)
+    override val conversationChanges: SharedFlow<String> = _conversationChanges.asSharedFlow()
+
+    private val centerLock = Any()
+    private var center: OwnerMessageCenter? = null
+    private var centerOwner: String? = null
+    private val currentCenter = MutableStateFlow<OwnerMessageCenter?>(null)
+
+    /** Every persisted message (incoming and outgoing); used by the legacy binder API. */
+    val messageEvents: Flow<MessageEntity> =
+        currentCenter.flatMapLatest { it?.messageEvents ?: emptyFlow() }
+
+    init {
+        appScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            activeOwner.collect { owner -> syncCenter(owner) }
+        }
+        appScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            currentCenter.collectLatest { active ->
+                active?.messageEvents?.collect { entity ->
+                    val local = deviceId()
+                    if (entity.senderID != local) {
+                        _conversationChanges.emit(if (entity.receiverID == local) entity.senderID else entity.receiverID)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Makes the attached centre match [owner]; detaches the previous one (F6). */
+    private fun syncCenter(owner: String?): OwnerMessageCenter? = synchronized(centerLock) {
+        if (owner == centerOwner) return center
+        center?.detach()
+        center = owner?.let { id ->
+            runCatching { centerFactory(id) }
+                .onFailure { DataLog.e(TAG, "Unable to create message centre", it) }
+                .getOrNull()
+        }
+        centerOwner = if (center != null) owner else null
+        currentCenter.value = center
+        center
+    }
+
+    override fun observeConversation(peerDeviceId: String, limit: Int): Flow<List<ConversationMessage>> =
+        activeOwner.flatMapLatest { owner ->
+            if (owner == null) return@flatMapLatest flowOf(emptyList())
+            val rows: Flow<List<StoredMessageEntity>> = _conversationChanges
+                .onSubscription { emit(peerDeviceId) }
+                .filter { it == peerDeviceId }
+                .conflate()
+                .mapLatest { queryConversation(peerDeviceId, owner, limit) }
+            combine(rows, transport.deliveryStatus) { stored, statuses ->
+                val local = deviceId()
+                stored.map { DeliveryMapper.toConversationMessage(it, local, statuses) }
+            }
+        }.flowOn(ioDispatcher)
+
+    override fun observeConversationSummaries(): Flow<List<ConversationSummary>> =
+        activeOwner.flatMapLatest { owner ->
+            if (owner == null) return@flatMapLatest flowOf(emptyList())
+            val rows: Flow<List<StoredMessageEntity>> = _conversationChanges
+                .onSubscription { emit(SUMMARY_TRIGGER) }
+                .conflate()
+                .mapLatest { queryLatest(owner) }
+            combine(rows, transport.deliveryStatus) { stored, statuses ->
+                val local = deviceId()
+                stored.map { DeliveryMapper.toSummary(it, local, statuses) }.sortedByDescending { it.lastAt }
+            }
+        }.flowOn(ioDispatcher)
+
+    override val relayQueue: Flow<RelayQueueSnapshot> =
+        transport.deliveryStatus
+            .map { DeliveryMapper.toRelayQueue(transport.relayQueueSnapshot()) }
+            .flowOn(ioDispatcher)
+
+    override suspend fun sendText(peerDeviceId: String, text: String): SendResult =
+        appScope.async(ioDispatcher) { send(peerDeviceId, text) }.await()
+
+    private suspend fun send(peerDeviceId: String, text: String): SendResult {
+        val owner = activeOwner.value ?: return SendResult.Failed(SendFailure.NO_SESSION)
+        val visibility = runCatching { peerVisibility(peerDeviceId, owner) }
+            .onFailure { DataLog.w(TAG, "Visibility lookup failed for $peerDeviceId", it) }
+            .getOrNull()
+        if (visibility == PeerVisibility.BLOCKED) return SendResult.Failed(SendFailure.PEER_BLOCKED)
+
+        val trustedOnly = securityMode.value == MessagingSecurityMode.REQUIRE_TRUSTED
+        if (trustedOnly) {
+            if (visibility != PeerVisibility.TRUSTED) return SendResult.Failed(SendFailure.RECIPIENT_NOT_TRUSTED)
+            // Without the peer's public key the handler would fall back to a random key (F5/S2).
+            if (!peerKeyPresent(peerDeviceId)) return SendResult.Failed(SendFailure.NO_PEER_KEY)
+        }
+
+        val center = syncCenter(owner) ?: return SendResult.Failed(SendFailure.NO_SESSION)
+        val startedAt = clock()
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        val bundleId = runCatching {
+            if (trustedOnly) transport.sendSigned(peerDeviceId, bytes) else transport.sendOpen(peerDeviceId, bytes)
+        }.onFailure { DataLog.e(TAG, "Transport failed for $peerDeviceId", it) }.getOrNull()
+            ?: return SendResult.Failed(if (trustedOnly) SendFailure.ENCRYPTION_UNAVAILABLE else SendFailure.UNKNOWN)
+
+        // Backstop: DTN's own visibility policy refused the bundle. Not persisted.
+        if (transport.deliveryStatus.value[bundleId] == DTNMessageState.FAILED) {
+            return SendResult.Failed(if (trustedOnly) SendFailure.RECIPIENT_NOT_TRUSTED else SendFailure.PEER_BLOCKED)
+        }
+
+        val saved = runCatching {
+            center.saveOutgoingMessage(bundleId, peerDeviceId, OUTGOING_TEXT_PAYLOAD, bytes, startedAt)
+        }.onFailure { DataLog.e(TAG, "Failed to persist outgoing message", it) }.getOrDefault(false)
+        if (!saved) DataLog.w(TAG, "Outgoing message $bundleId was sent but not stored")
+        _conversationChanges.emit(peerDeviceId)
+        return SendResult.Sent(bundleId)
+    }
+
+    private suspend fun queryConversation(peer: String, owner: String, limit: Int): List<StoredMessageEntity> =
+        runCatching { store.getConversationMessages(deviceId(), peer, owner, limit.takeIf { it > 0 }) }
+            .onFailure { DataLog.e(TAG, "Conversation query failed", it) }
+            .getOrDefault(emptyList())
+
+    private suspend fun queryLatest(owner: String): List<StoredMessageEntity> =
+        runCatching { store.getLatestMessagesByPeer(deviceId(), owner) }
+            .onFailure { DataLog.e(TAG, "Summary query failed", it) }
+            .getOrDefault(emptyList())
+
+    /** History for the legacy binder API (ChatActivity). */
+    suspend fun conversationHistory(peerDeviceId: String, limit: Int? = null): List<StoredMessageEntity> {
+        val owner = activeOwner.value ?: return emptyList()
+        return runCatching { store.getConversationMessages(deviceId(), peerDeviceId, owner, limit) }
+            .getOrDefault(emptyList())
+    }
+}
