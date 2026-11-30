@@ -25,6 +25,7 @@ import org.json.JSONObject
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 
@@ -263,11 +264,11 @@ class DTNMessageManager(
         val now = System.currentTimeMillis()
         if (pendingMsg.bundle.isExpired() || pendingMsg.bundle.hopCount >= DTNConfig.MAX_RELAY_HOPS) {
             Log.d(TAG, "Bundle ${pendingMsg.bundle.bundleID} expired or reached hop limit; dropping")
-            pendingMsg.state = DTNMessageState.FAILED
+            pendingMsg.state = DTNRelaySnapshots.stateOnExpiry(pendingMsg.state)
             synchronized(pendingMessages) {
                 pendingMessages.removeIf { it.bundle.bundleID == pendingMsg.bundle.bundleID }
             }
-            updateDeliveryStatus(pendingMsg.bundle.bundleID, DTNMessageState.FAILED)
+            updateDeliveryStatus(pendingMsg.bundle.bundleID, pendingMsg.state)
             schedulePendingRemoval(pendingMsg.bundle.bundleID)
             return
         }
@@ -652,19 +653,19 @@ class DTNMessageManager(
     // cleanupOldMessages: purges delivered/expired records to keep storage lean.
     private suspend fun cleanupOldMessages() {
         val cutoff = System.currentTimeMillis() - storeAndForwardTtlMs
-        val expiredIds = mutableListOf<String>()
+        val expired = mutableListOf<Pair<String, DTNMessageState>>()
         synchronized(pendingMessages) {
             val iterator = pendingMessages.iterator()
             while (iterator.hasNext()) {
                 val pending = iterator.next()
                 if (pending.bundle.timestamp < cutoff) {
                     iterator.remove()
-                    expiredIds.add(pending.bundle.bundleID)
+                    expired.add(pending.bundle.bundleID to DTNRelaySnapshots.stateOnExpiry(pending.state))
                 }
             }
         }
-        for (bundleId in expiredIds) {
-            updateDeliveryStatus(bundleId, DTNMessageState.FAILED)
+        for ((bundleId, finalState) in expired) {
+            updateDeliveryStatus(bundleId, finalState)
             schedulePendingRemoval(bundleId)
         }
 
@@ -678,9 +679,16 @@ class DTNMessageManager(
 
     // updateDeliveryStatus: persists latest delivery state to drive analytics and retries.
     private fun updateDeliveryStatus(bundleID: String, status: DTNMessageState) {
-        val current = _deliveryStatus.value.toMutableMap()
-        current[bundleID] = status
-        _deliveryStatus.value = current
+        // Atomic read-modify-write: concurrent senders and the retry loop no longer lose updates.
+        _deliveryStatus.update { DTNRelaySnapshots.withStatus(it, bundleID, status) }
+    }
+
+    /** Read-only view of the pending queue: this device's own bundles plus a count of others. */
+    fun relayQueueSnapshot(): RelayQueueSnapshotRaw {
+        val statuses = _deliveryStatus.value
+        return synchronized(pendingMessages) {
+            DTNRelaySnapshots.snapshot(pendingMessages, deviceID, statuses)
+        }
     }
 
     // getConnectedPeers: snapshot of direct connections used to seed forwarders.

@@ -8,5 +8,6 @@ enum class DTNMessageState {
     IN_TRANSIT,     // Actively being transmitted
     IN_MESH,        // Successfully injected into mesh
     DELIVERED,      // Confirmed delivery
-    FAILED          // All attempts failed
+    FAILED,         // All attempts failed or a policy check refused the bundle
+    EXPIRED         // Relay window or hop budget ran out before delivery (in memory only)
 }
