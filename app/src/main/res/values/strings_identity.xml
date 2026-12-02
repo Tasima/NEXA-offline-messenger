@@ -2,10 +2,6 @@
 <resources>
     <!-- Identity (You tab, Scanner, FindDevice, ProfileEdit, ChangePassword). Add screen copy here, not in strings.xml. -->
     <!-- P4 route stubs: delete each block when its real screen lands. -->
-    <string name="stub_title_scanner">Scan a NEXA code</string>
-
-    <string name="stub_title_find_device">Find device</string>
-
     <string name="stub_title_profile_edit">Edit profile</string>
 
     <string name="stub_title_change_password">Change password</string>
@@ -40,4 +36,41 @@
     <string name="identity_you_row_safety">Safety</string>
     <string name="identity_you_row_groups">Groups</string>
     <string name="identity_you_row_about">About</string>
+
+    <!-- Scanner (blueprint 5.11) -->
+    <string name="identity_scanner_title">Scan a NEXA code</string>
+    <string name="identity_scanner_torch_on">Turn on flashlight</string>
+    <string name="identity_scanner_torch_off">Turn off flashlight</string>
+    <string name="identity_scanner_hint">Point at the QR code on their phone</string>
+    <string name="identity_scanner_hint_verify">Point at the QR code on their phone to check their device ID</string>
+    <string name="identity_scanner_not_nexa">Not a NEXA code</string>
+    <string name="identity_scanner_own_code">That\'s your own code. Scan the code on their phone.</string>
+    <string name="identity_scanner_permission_title">Allow the camera to scan codes</string>
+    <string name="identity_scanner_permission_body">NEXA uses the camera only to read the QR code. No pictures are saved.</string>
+    <string name="identity_scanner_permission_blocked_body">Camera access is off for NEXA. Turn it on in Settings to scan codes.</string>
+    <string name="identity_scanner_allow">Allow camera</string>
+    <string name="identity_scanner_open_settings">Open settings</string>
+    <string name="identity_scanner_no_camera_title">No camera on this phone</string>
+    <string name="identity_scanner_no_camera_body">Ask them to scan your code instead.</string>
+    <string name="identity_scanner_show_my_code">Show my code</string>
+    <!-- FindDevice (blueprint 5.12) -->
+    <string name="identity_find_title">Find device</string>
+    <string name="identity_find_device_label">Device %1$s</string>
+    <string name="identity_find_device_note">Part of the device ID, not a security code</string>
+    <string name="identity_find_searching">Looking for this phone nearby…</string>
+    <string name="identity_find_blocked_title">You blocked this device</string>
+    <string name="identity_find_blocked_body">Unblock it to connect. While it\'s blocked, NEXA doesn\'t send to it or relay through it.</string>
+    <string name="identity_find_unblock">Unblock</string>
+    <string name="identity_find_unblock_failed">Couldn\'t unblock this device. Try again.</string>
+    <string name="identity_find_not_found_title">Not identified nearby</string>
+    <string name="identity_find_not_found_short">NEXA can only connect to a device it has already identified nearby.</string>
+    <string name="identity_find_not_found_body">NEXA can only connect to a device it has already identified. Make sure NEXA is open on their phone, then tap their name in Nearby.</string>
+    <string name="identity_find_try_again">Try again</string>
+    <string name="identity_find_options">Other options</string>
+    <string name="identity_find_open_nearby">Open Nearby</string>
+    <string name="identity_find_save_anyway">Save &amp; message anyway</string>
+    <string name="identity_find_message_anyway">Message anyway</string>
+    <string name="identity_find_save_warning">Not encrypted. Any device claiming this ID could receive it.</string>
+    <string name="identity_find_save_disabled_trusted">Trusted-only is on, so NEXA won\'t send to a device you haven\'t verified. Meet them in Nearby first.</string>
+    <string name="identity_find_save_failed">Couldn\'t save this device. Try again.</string>
 </resources>
