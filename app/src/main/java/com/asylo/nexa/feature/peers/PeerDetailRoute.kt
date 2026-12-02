@@ -1,27 +1,31 @@
 // PeerDetailRoute - Entry point of a contact's detail and trust screen.
 package com.asylo.nexa.feature.peers
 
+import android.os.Build
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.asylo.nexa.R
-import com.asylo.nexa.feature.stub.RouteStub
+import com.asylo.nexa.core.ui.ObserveAsEvents
+import com.asylo.nexa.core.ui.rememberNow
+import com.asylo.nexa.core.ui.rememberSensitiveClipboard
+import com.asylo.nexa.di.AppModule
+import kotlinx.coroutines.launch
 
 /**
- * Contact details for [peerId] (blueprint 5.7; `PeerDetailScreen.kt`).
- *
- * P5 builds:
- * - Top bar "Contact" with overflow (Copy device ID · Disconnect).
- * - Identicon 64, title + Short fingerprint [copy], PresenceLabel + TrustChip.
- * - Key-changed ErrorContainer banner "Their key changed, so trust was removed. Verify again."
- *   [Verify] -> [onVerify].
- * - [Message] -> [onOpenChat] (the shell pops back to an existing Chat(peerId) if stacked);
- *   [Verify] -> [onVerify] (disabled with "Meet nearby once to exchange keys" when no key).
- * - Security card (Not encrypted / Encrypted for their phone / Can't send until verified /
- *   Blocked) -> [onOpenSafety]; Details (keys exchanged, last seen, full fingerprint Grid).
- * - Remove trust · Block (confirm copy in blueprint 5.7) | Unblock, via
- *   `NetworkingRepository.setPeerVisibility` only (never `markPeerTrusted`).
- * - UiState Loading | NotFound | Content(...).
+ * Contact details for [peerId] (blueprint 5.7; [PeerDetailScreen]): identicon, name and Short
+ * fingerprint, presence + trust, the key-changed banner, Message / Verify, the security card,
+ * details, and Remove trust / Block / Unblock through `NetworkingRepository.setPeerVisibility`
+ * only (never `markPeerTrusted`).
  */
 @Composable
 fun PeerDetailRoute(
@@ -32,5 +36,57 @@ fun PeerDetailRoute(
     onOpenSafety: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    RouteStub(title = stringResource(R.string.stub_title_peer_detail), onBack = onBack, modifier = modifier)
+    val viewModel: PeerDetailViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                PeerDetailViewModel(
+                    peerId = peerId,
+                    networking = AppModule.networkingRepository,
+                    peers = AppModule.peerRepository,
+                    identity = AppModule.identityRepository,
+                    settings = AppModule.settingsRepository,
+                    session = AppModule.sessionRepository,
+                    mesh = AppModule.meshController,
+                )
+            }
+        },
+    )
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val now by rememberNow()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    ObserveAsEvents(viewModel.events) { event ->
+        when (event) {
+            is PeerDetailEvent.ShowMessage ->
+                scope.launch { snackbarHostState.showSnackbar(event.text.asString(context)) }
+        }
+    }
+
+    val clipboard = rememberSensitiveClipboard()
+    val clipLabel = stringResource(R.string.peer_detail_device_id_clip_label)
+    val copiedText = stringResource(R.string.peer_detail_copied)
+    val confirmCopy: () -> Unit = {
+        // Android 13+ confirms clipboard writes itself; avoid a duplicate message there.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            scope.launch { snackbarHostState.showSnackbar(copiedText) }
+        }
+    }
+
+    PeerDetailScreen(
+        state = state,
+        snackbarHostState = snackbarHostState,
+        nowMillis = now,
+        onAction = viewModel::onAction,
+        onBack = onBack,
+        onMessage = { onOpenChat(peerId) },
+        onVerify = onVerify,
+        onOpenSafety = onOpenSafety,
+        onCopyDeviceId = {
+            clipboard.copy(clipLabel, peerId)
+            confirmCopy()
+        },
+        onCopied = confirmCopy,
+        modifier = modifier,
+    )
 }

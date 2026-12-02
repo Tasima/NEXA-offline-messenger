@@ -1,6 +1,61 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Safety. Add screen copy here, not in strings.xml. -->
-    <!-- P4 route stub: delete when the real screen lands. -->
-    <string name="stub_title_safety">Safety</string>
+    <!-- Safety (blueprint 5.16). Add screen copy here, not in strings.xml. -->
+    <string name="safety_title">Safety</string>
+
+    <string name="safety_section_message_security">Message security</string>
+    <string name="safety_mode_open">Open</string>
+    <string name="safety_mode_open_body">Not encrypted. Relays can read your messages.</string>
+    <string name="safety_mode_trusted">Trusted only</string>
+    <plurals name="safety_mode_trusted_body">
+        <item quantity="one">Encrypted. Sends only to people you\'ve verified. You trust %1$d person.</item>
+        <item quantity="other">Encrypted. Sends only to people you\'ve verified. You trust %1$d people.</item>
+    </plurals>
+    <string name="safety_incoming_note">In both modes, messages you receive aren\'t checked: another device can send one that looks like it\'s from a contact.</string>
+
+    <string name="safety_guard_none_title">No trusted contacts yet</string>
+    <string name="safety_guard_none_body">NEXA will refuse to send to everyone until you verify someone.</string>
+    <string name="safety_guard_verify_someone">Verify someone</string>
+    <string name="safety_guard_turn_on_anyway">Turn on anyway</string>
+    <string name="safety_guard_some_title">Turn on Trusted only?</string>
+    <plurals name="safety_guard_some_trusted">
+        <item quantity="one">You can message %1$d trusted contact.</item>
+        <item quantity="other">You can message %1$d trusted contacts.</item>
+    </plurals>
+    <plurals name="safety_guard_some_paused">
+        <item quantity="one">Your chat with %1$d other person pauses until you verify them.</item>
+        <item quantity="other">Your chats with %1$d other people pause until you verify them.</item>
+    </plurals>
+    <string name="safety_guard_others_wait">Anyone else has to be verified before NEXA sends to them.</string>
+    <string name="safety_guard_turn_on">Turn on</string>
+    <string name="safety_guard_open_title">Switch to Open?</string>
+    <string name="safety_guard_open_body">Messages you send won\'t be encrypted and relays can read them.</string>
+    <string name="safety_guard_open_confirm">Switch to Open</string>
+
+    <string name="safety_section_screen">Screen</string>
+    <string name="safety_block_screenshots">Block screenshots</string>
+    <string name="safety_block_screenshots_body">Hides NEXA from screenshots, screen recording and the recent-apps preview. This also blocks screen sharing and assistive tools that read screenshots.</string>
+    <string name="safety_block_screenshots_ghost">Always on in Ghost mode</string>
+
+    <string name="safety_section_emergency">Emergency</string>
+    <string name="safety_panic_title">Panic sign-out</string>
+    <string name="safety_panic_intro">One action that:</string>
+    <string name="safety_panic_step_radios">Stops nearby radios and the background service</string>
+    <string name="safety_panic_step_sign_out">Signs you out</string>
+    <string name="safety_panic_step_auto_login">Turns off automatic sign-in</string>
+    <string name="safety_panic_limit">Doesn\'t erase messages; a full wipe isn\'t available yet.</string>
+    <string name="safety_panic_hold">Hold to sign out now</string>
+    <string name="safety_panic_ghost_resume">Ghost has no password: anyone with this phone can resume it from the welcome screen and read its messages.</string>
+    <string name="safety_panic_confirm_body">NEXA stops its radios, signs you out and turns off automatic sign-in. Your messages stay in NEXA on this phone.</string>
+    <string name="safety_panic_confirm_body_ghost">NEXA stops its radios, signs you out and turns off automatic sign-in. Your messages stay in NEXA on this phone. Ghost has no password: anyone with this phone can resume it from the welcome screen and read its messages.</string>
+    <string name="safety_panic_running">Signing out…</string>
+
+    <string name="safety_section_coming_soon">Coming soon</string>
+    <string name="safety_soon_wipe">Full wipe</string>
+    <string name="safety_soon_wipe_body">NEXA can\'t erase its messages yet. Signing out keeps them on this phone.</string>
+    <string name="safety_soon_app_lock">App lock and duress PIN</string>
+    <string name="safety_soon_app_lock_body">While you stay signed in, anyone who can unlock this phone can open NEXA.</string>
+    <string name="safety_soon_app_lock_body_ghost">Anyone who can unlock this phone can open NEXA. Signing out doesn\'t stop them: Ghost has no password, so they can resume it from the welcome screen.</string>
+    <string name="safety_soon_disappearing">Disappearing messages</string>
+    <string name="safety_soon_disappearing_body">Messages don\'t disappear. They stay in NEXA on this phone.</string>
 </resources>

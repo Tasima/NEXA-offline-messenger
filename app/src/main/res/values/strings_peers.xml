@@ -1,8 +1,86 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Peers (PeerDetail, VerifyPeer). Add screen copy here, not in strings.xml. -->
-    <!-- P4 route stubs: delete each block when its real screen lands. -->
-    <string name="stub_title_peer_detail">Contact</string>
 
-    <string name="stub_title_verify_peer">Verify contact</string>
+    <!-- PeerDetail (blueprint 5.7) -->
+    <string name="peer_detail_title">Contact</string>
+    <string name="peer_detail_device_label">Device %1$s</string>
+    <string name="peer_detail_ghost">Ghost</string>
+    <string name="peer_detail_no_key">No key yet</string>
+    <string name="peer_detail_copy_device_id">Copy device ID</string>
+    <string name="peer_detail_device_id_clip_label">NEXA device ID</string>
+    <string name="peer_detail_copied">Copied</string>
+    <string name="peer_detail_disconnect">Disconnect</string>
+    <string name="peer_detail_disconnected">Disconnected</string>
+    <string name="peer_detail_key_changed">Their key changed, so any trust was removed. Verify again.</string>
+    <string name="peer_detail_message">Message</string>
+    <string name="peer_detail_verify">Verify</string>
+    <string name="peer_detail_verify_needs_key">Meet nearby once to exchange keys</string>
+    <string name="peer_detail_security_heading">Security</string>
+    <string name="peer_detail_security_open_title">Not encrypted</string>
+    <string name="peer_detail_security_open_body">Message security is Open. Messages you send aren\'t encrypted and relays can read them. Messages you receive aren\'t checked: another device can pretend to be this one.</string>
+    <string name="peer_detail_security_encrypted_title">Encrypted for their phone</string>
+    <string name="peer_detail_security_encrypted_body">Messages you send are encrypted to their phone\'s key. Messages you receive aren\'t checked: another device can send one that looks like it\'s from them.</string>
+    <string name="peer_detail_security_unverified_title">Can\'t send until verified</string>
+    <string name="peer_detail_security_unverified_body">Trusted-only is on and you haven\'t verified this device, so NEXA won\'t send to it.</string>
+    <string name="peer_detail_security_no_key_body">Trusted-only is on. Meet nearby once to exchange keys, then compare codes.</string>
+    <string name="peer_detail_security_blocked_title">Blocked</string>
+    <string name="peer_detail_security_blocked_body">NEXA doesn\'t send to this device or relay through it.</string>
+    <string name="peer_detail_security_action">Security settings</string>
+    <string name="peer_detail_details_heading">Details</string>
+    <string name="peer_detail_keys_exchanged">Keys exchanged</string>
+    <string name="peer_detail_not_yet">Not yet</string>
+    <string name="peer_detail_last_seen">Last seen</string>
+    <string name="peer_detail_full_fingerprint">Full fingerprint</string>
+    <string name="peer_detail_show">Show</string>
+    <string name="peer_detail_hide">Hide</string>
+    <string name="peer_detail_show_full_fingerprint">Show full fingerprint</string>
+    <string name="peer_detail_hide_full_fingerprint">Hide full fingerprint</string>
+    <string name="peer_detail_remove_trust">Remove trust</string>
+    <string name="peer_detail_block">Block this device</string>
+    <string name="peer_detail_unblock">Unblock</string>
+    <string name="peer_detail_block_title">Block this device?</string>
+    <string name="peer_detail_block_body">NEXA stops sending to this device and stops relaying through it. It can still see you nearby and connect. Messages it sends are kept but hidden under Blocked.</string>
+    <string name="peer_detail_block_confirm">Block</string>
+    <string name="peer_detail_remove_trust_title">Remove trust?</string>
+    <string name="peer_detail_remove_trust_body">NEXA will treat this device as unverified. To trust it again, you\'ll need to compare codes again.</string>
+    <string name="peer_detail_blocked_done">Device blocked</string>
+    <string name="peer_detail_unblocked_done">Device unblocked</string>
+    <string name="peer_detail_trust_removed">Trust removed</string>
+    <string name="peer_detail_now_trusted">%1$s is trusted</string>
+    <string name="peer_detail_update_failed">Couldn\'t update this contact. Try again.</string>
+    <string name="peer_detail_not_found_title">Contact not found</string>
+    <string name="peer_detail_not_found_body">NEXA has no record of this device for your account. Meet them nearby or scan their code first.</string>
+
+    <!-- VerifyPeer (blueprint 5.8) -->
+    <string name="verify_title">Verify %1$s</string>
+    <string name="verify_title_generic">Verify contact</string>
+    <string name="verify_intro">Compare in person or on a call you trust. Every group must match.</string>
+    <string name="verify_their_code">Their code</string>
+    <string name="verify_your_code">Your code</string>
+    <string name="verify_your_code_hint">They should see this as “Their code”.</string>
+    <string name="verify_your_key_missing">Your device key isn\'t set up yet, so there\'s no code to show them.</string>
+    <string name="verify_show_full">Show full fingerprint</string>
+    <string name="verify_show_short">Show shorter code</string>
+    <string name="verify_group_spoken">Group %1$d of %2$d: %3$s</string>
+    <string name="verify_codes_match">Codes match: trust</string>
+    <string name="verify_codes_dont_match">Codes don\'t match</string>
+    <string name="verify_check_qr">Check device ID with QR</string>
+    <string name="verify_qr_hint">A QR only proves the device ID, not the code.</string>
+    <string name="verify_qr_same_device">Device ID matches. This doesn\'t check their code.</string>
+    <string name="verify_qr_different_device">Different device. This QR code belongs to another phone.</string>
+    <string name="verify_no_key_title">No key yet</string>
+    <string name="verify_no_key_body">NEXA doesn\'t have a key for this device yet. Meet nearby once so your phones can exchange keys, then compare codes.</string>
+    <string name="verify_mismatch_title">Don\'t trust this device</string>
+    <string name="verify_mismatch_body">Someone may be pretending to be them.</string>
+    <string name="verify_mismatch_block">Block</string>
+    <string name="verify_mismatch_trust_removed_title">Trust removed</string>
+    <string name="verify_mismatch_trust_removed_body">Someone may be pretending to be them. NEXA no longer treats this device as verified.</string>
+    <string name="verify_mismatch_keep_unverified">Keep unverified</string>
+    <string name="verify_untrust_failed">Couldn\'t remove trust. Try again.</string>
+    <string name="verify_key_changed_while_open">Their key just changed. Compare the new code.</string>
+    <string name="verify_key_changed_body">A match you checked before doesn\'t count. Check every group again.</string>
+    <string name="verify_key_changed_ack">Got it</string>
+    <string name="verify_compare_new_code_first">Compare the new code first</string>
+    <string name="verify_save_failed">Couldn\'t save. Try again.</string>
 </resources>
