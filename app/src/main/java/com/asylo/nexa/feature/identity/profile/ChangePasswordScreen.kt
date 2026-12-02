@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -95,7 +96,11 @@ fun ChangePasswordScreen(
                 field = fields.new,
                 label = stringResource(R.string.identity_password_new),
                 error = state.newError,
-                hint = stringResource(R.string.identity_password_new_hint, UsernamePolicy.MIN_PASSWORD_LENGTH),
+                hint = pluralStringResource(
+                    R.plurals.identity_password_new_hint,
+                    UsernamePolicy.MIN_PASSWORD_LENGTH,
+                    UsernamePolicy.MIN_PASSWORD_LENGTH,
+                ),
                 enabled = state.editable,
                 imeAction = ImeAction.Next,
                 contentType = ContentType.NewPassword,

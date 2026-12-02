@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -202,7 +203,11 @@ private fun usernameSupportingText(status: UsernameStatus): String? = when (stat
     UsernameStatus.Available -> stringResource(R.string.identity_profile_username_available)
     UsernameStatus.Taken -> stringResource(R.string.identity_profile_username_taken)
     UsernameStatus.Blank -> stringResource(R.string.identity_profile_username_blank)
-    UsernameStatus.TooLong -> stringResource(R.string.identity_profile_username_too_long, UsernamePolicy.MAX_LENGTH)
+    UsernameStatus.TooLong -> pluralStringResource(
+        R.plurals.identity_profile_username_too_long,
+        UsernamePolicy.MAX_LENGTH,
+        UsernamePolicy.MAX_LENGTH,
+    )
     UsernameStatus.Reserved -> stringResource(R.string.identity_profile_username_reserved)
     UsernameStatus.CheckFailed -> stringResource(R.string.identity_profile_username_check_failed)
 }

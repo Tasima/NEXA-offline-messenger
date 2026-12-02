@@ -9,6 +9,8 @@ import android.net.Uri
 import android.os.Build
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.scale
+import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -74,7 +76,7 @@ class AndroidIdentityImages(private val contentResolver: ContentResolver) : Iden
 
     override suspend fun processPickedPhoto(uri: String): ProcessedPhoto? = withContext(Dispatchers.Default) {
         runCatching {
-            val decoded = decodeSampled(Uri.parse(uri), IdentityImages.PHOTO_PX) ?: return@runCatching null
+            val decoded = decodeSampled(uri.toUri(), IdentityImages.PHOTO_PX) ?: return@runCatching null
             val square = centreCropSquare(decoded, IdentityImages.PHOTO_PX)
             if (square !== decoded) decoded.recycle()
             val jpeg = ByteArrayOutputStream().use { out ->
@@ -104,7 +106,7 @@ class AndroidIdentityImages(private val contentResolver: ContentResolver) : Iden
     private fun centreCropSquare(source: Bitmap, sizePx: Int): Bitmap {
         val side = minOf(source.width, source.height)
         val cropped = Bitmap.createBitmap(source, (source.width - side) / 2, (source.height - side) / 2, side, side)
-        val scaled = Bitmap.createScaledBitmap(cropped, sizePx, sizePx, true)
+        val scaled = cropped.scale(sizePx, sizePx, filter = true)
         if (cropped !== scaled && cropped !== source) cropped.recycle()
         return scaled
     }

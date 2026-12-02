@@ -84,7 +84,10 @@
     <string name="identity_profile_username_available">Available on this phone</string>
     <string name="identity_profile_username_taken">Another account on this phone uses this name</string>
     <string name="identity_profile_username_blank">Enter a username</string>
-    <string name="identity_profile_username_too_long">Use %1$d characters or fewer</string>
+    <plurals name="identity_profile_username_too_long">
+        <item quantity="one">Use %1$d character or fewer</item>
+        <item quantity="other">Use %1$d characters or fewer</item>
+    </plurals>
     <string name="identity_profile_username_reserved">Names starting with \"ghost-\" are kept for Ghost identities</string>
     <string name="identity_profile_username_check_failed">Couldn\'t check this name. Saving checks it again.</string>
     <string name="identity_profile_first_name">First name</string>
@@ -104,12 +107,18 @@
     <string name="identity_password_note">Passwords can\'t be recovered; there is no server.</string>
     <string name="identity_password_current">Current password</string>
     <string name="identity_password_new">New password</string>
-    <string name="identity_password_new_hint">At least %1$d characters</string>
+    <plurals name="identity_password_new_hint">
+        <item quantity="one">At least %1$d character</item>
+        <item quantity="other">At least %1$d characters</item>
+    </plurals>
     <string name="identity_password_confirm">Confirm new password</string>
     <string name="identity_password_submit">Change password</string>
     <string name="identity_password_current_required">Enter your current password</string>
     <string name="identity_password_incorrect">That isn\'t your current password</string>
-    <string name="identity_password_too_short">Use at least %1$d characters</string>
+    <plurals name="identity_password_too_short">
+        <item quantity="one">Use at least %1$d character</item>
+        <item quantity="other">Use at least %1$d characters</item>
+    </plurals>
     <string name="identity_password_mismatch">The passwords don\'t match</string>
     <string name="identity_password_changed">Password changed</string>
     <string name="identity_password_failed">Couldn\'t change your password. Try again.</string>

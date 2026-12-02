@@ -34,7 +34,11 @@ class ChangePasswordViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val accounts = FakeAccounts()
-    private val tooShort = UiText.Res(R.string.identity_password_too_short, UsernamePolicy.MIN_PASSWORD_LENGTH)
+    private val tooShort = UiText.Plural(
+        R.plurals.identity_password_too_short,
+        UsernamePolicy.MIN_PASSWORD_LENGTH,
+        UsernamePolicy.MIN_PASSWORD_LENGTH,
+    )
 
     @Before
     fun setUp() {

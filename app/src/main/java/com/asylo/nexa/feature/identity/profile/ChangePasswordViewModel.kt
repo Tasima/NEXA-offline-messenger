@@ -69,11 +69,7 @@ class ChangePasswordViewModel(
         val newText = newPassword.text.toString()
         val confirmText = confirmPassword.text.toString()
         val currentError = if (currentText.isEmpty()) UiText.Res(R.string.identity_password_current_required) else null
-        val newError = if (newText.length < UsernamePolicy.MIN_PASSWORD_LENGTH) {
-            UiText.Res(R.string.identity_password_too_short, UsernamePolicy.MIN_PASSWORD_LENGTH)
-        } else {
-            null
-        }
+        val newError = if (newText.length < UsernamePolicy.MIN_PASSWORD_LENGTH) tooShort() else null
         val confirmError = if (confirmText != newText) UiText.Res(R.string.identity_password_mismatch) else null
         if (currentError != null || newError != null || confirmError != null) {
             _state.update { it.copy(currentError = currentError, newError = newError, confirmError = confirmError) }
@@ -105,10 +101,7 @@ class ChangePasswordViewModel(
                 it.copy(saving = false, currentError = UiText.Res(R.string.identity_password_incorrect))
             }
             PasswordChangeResult.TooShort -> _state.update {
-                it.copy(
-                    saving = false,
-                    newError = UiText.Res(R.string.identity_password_too_short, UsernamePolicy.MIN_PASSWORD_LENGTH),
-                )
+                it.copy(saving = false, newError = tooShort())
             }
             PasswordChangeResult.NotLoggedIn -> {
                 _state.update { it.copy(saving = false) }
@@ -120,6 +113,12 @@ class ChangePasswordViewModel(
             }
         }
     }
+
+    private fun tooShort(): UiText = UiText.Plural(
+        R.plurals.identity_password_too_short,
+        UsernamePolicy.MIN_PASSWORD_LENGTH,
+        UsernamePolicy.MIN_PASSWORD_LENGTH,
+    )
 
     private fun clearOnEdit(field: TextFieldState, clear: (ChangePasswordUiState) -> ChangePasswordUiState) {
         viewModelScope.launch {
