@@ -8,6 +8,9 @@ import com.asylo.nexa.core.domain.repository.NetworkingRepository
 import com.asylo.nexa.core.domain.repository.UiPreferencesRepository
 import com.asylo.nexa.di.AppModule
 
+// TODO(P5-merge): every P5 route rendered by NexaRootTest needs this kind of seam. Replace it with one
+//  shared mechanism (e.g. a feature-dependencies CompositionLocal provided by NexaRoot, or fields on
+//  ShellDependencies) and delete this object.
 /**
  * Where the three connectivity routes get their domain dependencies: [AppModule] in production.
  *

@@ -175,6 +175,11 @@ class NearbyViewModel(
         return if (deviceId != null) Outcome.Connected(deviceId) else Outcome.Handshaking
     }
 
+    // TODO(P5-merge): NetworkingRepository cannot cancel an in-flight requestConnection, and
+    //  disconnectFromEndpoint also drops the endpoint from discoveredPeers (NearbyService runs
+    //  onDisconnected), so a cancelled half-open row vanishes until it is rediscovered. Needed:
+    //  `fun cancelConnection(endpointId: String)` that calls connectionsClient.disconnectFromEndpoint
+    //  and clears the connected / endpoint-to-device maps but keeps the discovered PeerEntity.
     private fun cancel(endpointId: String) {
         jobs.remove(endpointId)?.cancel()
         attempts.update { it - endpointId }
