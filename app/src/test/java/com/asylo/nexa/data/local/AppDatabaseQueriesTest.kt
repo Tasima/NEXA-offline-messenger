@@ -96,6 +96,19 @@ class AppDatabaseQueriesTest {
     }
 
     @Test
+    fun outgoingMessageTimes_onlyThisOwnersSentMessagesSinceTheCutoff() {
+        db.insertMessage(message("sent-new", LOCAL, PEER_A, 5_000, payloadType = 0))
+        db.insertMessage(message("sent-edge", LOCAL, PEER_B, 4_000, payloadType = 0))
+        db.insertMessage(message("sent-old", LOCAL, PEER_A, 3_999, payloadType = 0))
+        db.insertMessage(message("received", PEER_A, LOCAL, 6_000))
+        db.insertMessage(message("other-account", LOCAL, PEER_A, 7_000, payloadType = 0, owner = "someone-else"))
+
+        val times = db.getOutgoingMessageTimes(OWNER, LOCAL, sinceMillis = 4_000)
+
+        assertEquals(mapOf("sent-new" to 5_000L, "sent-edge" to 4_000L), times)
+    }
+
+    @Test
     fun updatePeerVisibility_preservesEveryOtherField() {
         val key = byteArrayOf(1, 2, 3)
         db.upsertPeer(

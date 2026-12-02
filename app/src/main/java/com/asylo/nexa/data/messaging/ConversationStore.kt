@@ -16,6 +16,9 @@ interface ConversationStore {
     ): List<StoredMessageEntity>
 
     suspend fun getLatestMessagesByPeer(localDeviceId: String, ownerUserId: String): List<StoredMessageEntity>
+
+    /** ID to send time of the messages [ownerUserId] sent at or after [sinceMillis] (= its bundle IDs). */
+    suspend fun getOutgoingMessageTimes(localDeviceId: String, ownerUserId: String, sinceMillis: Long): Map<String, Long>
 }
 
 class RepositoryConversationStore(private val messages: MessageRepository) : ConversationStore {
@@ -28,6 +31,9 @@ class RepositoryConversationStore(private val messages: MessageRepository) : Con
 
     override suspend fun getLatestMessagesByPeer(localDeviceId: String, ownerUserId: String): List<StoredMessageEntity> =
         messages.getLatestMessagesByPeer(localDeviceId, ownerUserId)
+
+    override suspend fun getOutgoingMessageTimes(localDeviceId: String, ownerUserId: String, sinceMillis: Long): Map<String, Long> =
+        messages.getOutgoingMessageTimes(localDeviceId, ownerUserId, sinceMillis)
 }
 
 /**

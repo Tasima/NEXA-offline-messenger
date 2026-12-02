@@ -16,6 +16,7 @@ import com.asylo.nexa.core.domain.model.StoredMessageEntity
 import com.asylo.nexa.core.domain.model.UserEntity
 import com.asylo.nexa.data.local.AppDatabase
 import com.asylo.nexa.data.local.getLatestMessagePerPeer
+import com.asylo.nexa.data.local.getOutgoingMessageTimes
 import com.asylo.nexa.data.local.resetLegacyTrust
 import com.asylo.nexa.data.local.updatePeerVisibility
 import com.asylo.nexa.data.local.entity.PendingBundleEntity
@@ -275,6 +276,9 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
 
     override suspend fun getLatestMessagesByPeer(localDeviceId: String, ownerUserId: String): List<StoredMessageEntity> =
         withContext(Dispatchers.IO) { database.getLatestMessagePerPeer(requireOwner(ownerUserId), localDeviceId) }
+
+    override suspend fun getOutgoingMessageTimes(localDeviceId: String, ownerUserId: String, sinceMillis: Long): Map<String, Long> =
+        withContext(Dispatchers.IO) { database.getOutgoingMessageTimes(requireOwner(ownerUserId), localDeviceId, sinceMillis) }
 
     /** Sets only the visibility of [deviceId]; every other stored field is preserved. */
     suspend fun updatePeerVisibility(deviceId: String, ownerUserId: String, visibility: PeerVisibility): PeerProfile? =

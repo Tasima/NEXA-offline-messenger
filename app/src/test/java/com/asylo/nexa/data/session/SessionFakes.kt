@@ -137,6 +137,8 @@ class FakeMessages(private val log: CallLog) : MessageRepository {
     ): List<StoredMessageEntity> = emptyList()
     override suspend fun getLatestMessagesByPeer(localDeviceId: String, ownerUserId: String) =
         emptyList<StoredMessageEntity>()
+    override suspend fun getOutgoingMessageTimes(localDeviceId: String, ownerUserId: String, sinceMillis: Long) =
+        emptyMap<String, Long>()
     override suspend fun cleanupConversationCache(ownerUserId: String, localDeviceId: String) {
         log += "cleanupMessages:$ownerUserId"
     }

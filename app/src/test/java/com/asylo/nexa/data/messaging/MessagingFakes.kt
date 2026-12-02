@@ -50,6 +50,17 @@ class FakeConversationStore : ConversationStore {
         messages.filter { it.ownerUserId == ownerUserId }
             .groupBy { if (it.senderId == localDeviceId) it.receiverId else it.senderId }
             .map { (_, rows) -> rows.maxBy { it.timestamp } }
+
+    /** Owners whose sent-message lookup was made; [outgoingFailure] makes it throw. */
+    val outgoingLookups = mutableListOf<Pair<String, Long>>()
+    var outgoingFailure: Exception? = null
+
+    override suspend fun getOutgoingMessageTimes(localDeviceId: String, ownerUserId: String, sinceMillis: Long): Map<String, Long> {
+        outgoingLookups += ownerUserId to sinceMillis
+        outgoingFailure?.let { throw it }
+        return messages.filter { it.ownerUserId == ownerUserId && it.senderId == localDeviceId && it.timestamp >= sinceMillis }
+            .associate { it.messageId to it.timestamp }
+    }
 }
 
 class FakeTransport : OutboundTransport {

@@ -5,14 +5,15 @@ import com.asylo.nexa.core.designsystem.component.ephemeral.DeliveryIndicator
 import com.asylo.nexa.core.domain.model.DeliveryState
 import com.asylo.nexa.core.domain.model.OutboundBundleInfo
 import com.asylo.nexa.core.domain.model.RelayQueueSnapshot
+import com.asylo.nexa.core.domain.repository.MessagingRepository
 import com.asylo.nexa.core.ui.UiText
 import com.asylo.nexa.feature.networking.FakeMessaging
 import com.asylo.nexa.feature.networking.FakeNetworkingRepository
 import com.asylo.nexa.feature.networking.PeerLabels
-import com.asylo.nexa.feature.networking.outgoingMessage
 import com.asylo.nexa.feature.networking.profile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -58,11 +59,10 @@ class RelayQueueViewModelTest {
         runCurrent()
         assertTrue(vm.state.value.isEmpty)
 
-        messaging.queueOwn(
-            RelayQueueSnapshot(
-                own = listOf(bundle("new", "d2", createdAt = 2_000L), bundle("old", "d1", createdAt = 1_000L, DeliveryState.FORWARDED, tried = 2)),
-                carryingForOthers = 3,
-            ),
+        // relayQueue is already scoped to the signed-in account by the data layer; listed as is.
+        messaging.queue.value = RelayQueueSnapshot(
+            own = listOf(bundle("new", "d2", createdAt = 2_000L), bundle("old", "d1", createdAt = 1_000L, DeliveryState.FORWARDED, tried = 2)),
+            carryingForOthers = 3,
         )
         runCurrent()
         val state = vm.state.value
@@ -76,47 +76,15 @@ class RelayQueueViewModelTest {
     }
 
     @Test
-    fun only_the_signed_in_accounts_bundles_are_listed_as_its_own() = runTest(dispatcher) {
-        val messaging = FakeMessaging()
-        val net = FakeNetworkingRepository()
-        net.peerContacts.value = mapOf("d1" to profile("d1", "Thandi"))
-        // "mine" is stored for this account. "ghost" went to the same peer from another account on
-        // this phone (same device ID), "other" to a peer this account never wrote to.
-        messaging.conversations.value = mapOf("d1" to listOf(outgoingMessage("mine", "d1")))
-        messaging.queue.value = RelayQueueSnapshot(
-            own = listOf(bundle("mine", "d1", 1_000L), bundle("ghost", "d1", 2_000L), bundle("other", "d3", 3_000L)),
-            carryingForOthers = 1,
-        )
-        val vm = RelayQueueViewModel(messaging, net)
+    fun an_unavailable_queue_shows_nothing_waiting() = runTest(dispatcher) {
+        val failing = object : MessagingRepository by FakeMessaging() {
+            override val relayQueue = flow<RelayQueueSnapshot> { error("queue unavailable") }
+        }
+        val vm = RelayQueueViewModel(failing, FakeNetworkingRepository())
         backgroundScope.launch { vm.state.collect { } }
         runCurrent()
-        assertEquals(listOf("mine"), vm.state.value.own.map { it.bundleId })
-        assertEquals(3, vm.state.value.carryingForOthers)
-
-        // Once this account stores the message, the bundle moves to its own list.
-        messaging.conversations.value = mapOf("d1" to listOf(outgoingMessage("mine", "d1")), "d3" to listOf(outgoingMessage("other", "d3")))
-        runCurrent()
-        assertEquals(listOf("mine", "other"), vm.state.value.own.map { it.bundleId })
-        assertEquals(2, vm.state.value.carryingForOthers)
-    }
-
-    @Test
-    fun an_unreadable_history_fails_closed() = runTest(dispatcher) {
-        val messaging = FakeMessaging()
-        messaging.queueOwn(RelayQueueSnapshot(own = listOf(bundle("b1", "d1", 1_000L), bundle("b2", "d2", 1_000L))))
-        messaging.unreadable += "d2"
-        val vm = RelayQueueViewModel(messaging, FakeNetworkingRepository())
-        backgroundScope.launch { vm.state.collect { } }
-        runCurrent()
-        assertEquals(listOf("b1"), vm.state.value.own.map { it.bundleId })
-        assertEquals(1, vm.state.value.carryingForOthers)
-    }
-
-    @Test
-    fun partition_keeps_only_stored_ids_and_counts_the_rest() {
-        val snapshot = RelayQueueSnapshot(own = listOf(bundle("a", "d1", 0L), bundle("b", "d1", 0L)), carryingForOthers = 4)
-        assertEquals(RelayQueueSnapshot(listOf(bundle("a", "d1", 0L)), 5), OwnRelayQueue.partition(snapshot, setOf("a", "zzz")))
-        assertEquals(RelayQueueSnapshot(emptyList(), 6), OwnRelayQueue.partition(snapshot, emptySet()))
+        assertTrue(vm.state.value.isEmpty)
+        assertEquals(0, vm.state.value.carryingForOthers)
     }
 
     @Test
