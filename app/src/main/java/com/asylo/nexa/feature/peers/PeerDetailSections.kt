@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -64,9 +65,13 @@ internal fun PeerHeader(state: PeerDetailUiState.Content, nowMillis: Long, onCop
             initials = (title as? PeerTitleUi.Name)?.name,
         )
         val titleStyle = MaterialTheme.typography.headlineMedium
+        val spokenTitle = title.spokenOrNull()
         Text(
             text = title.text(),
-            modifier = Modifier.semantics { heading() },
+            modifier = Modifier.semantics {
+                heading()
+                if (spokenTitle != null) contentDescription = spokenTitle
+            },
             style = if (title is PeerTitleUi.Fingerprint) titleStyle.copy(fontFamily = FontFamily.Monospace) else titleStyle,
             color = colors.onSurface,
             textAlign = TextAlign.Center,
@@ -226,9 +231,13 @@ internal fun PeerDetailsCard(state: PeerDetailUiState.Content, nowMillis: Long, 
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceMuted,
             )
+            val toggleDescription = stringResource(
+                if (showFull) R.string.peer_detail_hide_full_fingerprint else R.string.peer_detail_show_full_fingerprint,
+            )
             NexaButton(
                 text = stringResource(if (showFull) R.string.peer_detail_hide else R.string.peer_detail_show),
                 onClick = { showFull = !showFull },
+                modifier = Modifier.semantics { contentDescription = toggleDescription },
                 variant = NexaButtonVariant.Text,
             )
         }

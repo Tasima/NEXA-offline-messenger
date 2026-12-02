@@ -105,7 +105,55 @@ class VerifyPeerViewModelTest {
         assertEquals(R.string.verify_key_changed_while_open, message.id)
         assertEquals(KeyFingerprint.of(key(5)).hex, vm.content().theirCode?.hex)
         assertFalse(shown?.hex == vm.content().theirCode?.hex)
+        assertTrue(vm.content().codeChanged)
         assertFalse(vm.content().busy)
+    }
+
+    @Test
+    fun a_code_swapped_on_screen_needs_acknowledging_before_trust() = runTest(dispatcher) {
+        networking.put(profile())
+        val (vm, events) = viewModel()
+        assertFalse(vm.content().codeChanged)
+
+        // The handshake stores a new key and the catalog follows: the code on screen swaps.
+        networking.put(profile(publicKey = key(5)))
+        assertEquals(KeyFingerprint.of(key(5)).hex, vm.content().theirCode?.hex)
+        assertTrue(vm.content().codeChanged)
+        assertFalse(vm.content().canTrust)
+        val message = (events.single() as VerifyPeerEvent.ShowMessage).text as UiText.Res
+        assertEquals(R.string.verify_key_changed_while_open, message.id)
+
+        vm.onAction(VerifyPeerAction.CodesMatch)
+        assertTrue(networking.visibilityCalls.isEmpty())
+
+        // Acknowledged: the new code is the one being compared, and only it can be trusted.
+        vm.onAction(VerifyPeerAction.AcknowledgeCodeChange)
+        assertFalse(vm.content().codeChanged)
+        vm.onAction(VerifyPeerAction.CodesMatch)
+        assertEquals(listOf(PEER to PeerVisibility.TRUSTED), networking.visibilityCalls)
+        assertEquals(VerifyPeerEvent.Verified, events.last())
+    }
+
+    @Test
+    fun entering_key_changed_while_open_blocks_trust() = runTest(dispatcher) {
+        networking.put(profile())
+        val (vm, _) = viewModel()
+        networking.keyChangedPeers.value = setOf(PEER)
+        assertTrue(vm.content().codeChanged)
+        vm.onAction(VerifyPeerAction.CodesMatch)
+        assertTrue(networking.visibilityCalls.isEmpty())
+    }
+
+    @Test
+    fun a_peer_only_in_the_database_can_be_trusted() = runTest(dispatcher) {
+        peers.stored[PEER] = profile() // not in the live catalog, no key in KeyManager
+        val (vm, events) = viewModel()
+        assertEquals(KeyFingerprint.of(key(1)).hex, vm.content().theirCode?.hex)
+        vm.onAction(VerifyPeerAction.CodesMatch)
+        // The re-check reads the same database key as the screen, so the save is attempted.
+        assertEquals(listOf(PEER to PeerVisibility.TRUSTED), networking.visibilityCalls)
+        assertFalse(vm.content().codeChanged)
+        assertFalse(VerifyPeerEvent.ShowMessage(UiText.Res(R.string.verify_key_changed_while_open)) in events)
     }
 
     @Test
@@ -124,16 +172,43 @@ class VerifyPeerViewModelTest {
         networking.put(profile())
         val (vm, events) = viewModel()
         vm.onAction(VerifyPeerAction.CodesDontMatch)
-        assertTrue(vm.content().showMismatchDialog)
+        assertEquals(MismatchDialog.OfferBlock, vm.content().mismatchDialog)
         vm.onAction(VerifyPeerAction.DismissDialog)
-        assertFalse(vm.content().showMismatchDialog)
+        assertNull(vm.content().mismatchDialog)
         assertTrue(networking.visibilityCalls.isEmpty())
 
         vm.onAction(VerifyPeerAction.CodesDontMatch)
         vm.onAction(VerifyPeerAction.ConfirmBlock)
         assertEquals(listOf(PEER to PeerVisibility.BLOCKED), networking.visibilityCalls)
         assertEquals(listOf(VerifyPeerEvent.Blocked), events)
-        assertFalse(vm.content().showMismatchDialog)
+        assertNull(vm.content().mismatchDialog)
+    }
+
+    @Test
+    fun mismatch_on_a_trusted_peer_removes_trust_even_when_not_blocked() = runTest(dispatcher) {
+        networking.put(profile(visibility = PeerVisibility.TRUSTED))
+        val (vm, _) = viewModel()
+        assertEquals(TrustLevel.Trusted, vm.content().trust)
+
+        vm.onAction(VerifyPeerAction.CodesDontMatch)
+        assertEquals(MismatchDialog.TrustRemoved, vm.content().mismatchDialog)
+        vm.onAction(VerifyPeerAction.DismissDialog) // "Keep unverified"
+
+        assertEquals(listOf(PEER to PeerVisibility.OPEN), networking.visibilityCalls)
+        assertEquals(TrustLevel.Unverified, vm.content().trust)
+        assertNull(vm.content().mismatchDialog)
+    }
+
+    @Test
+    fun mismatch_on_a_trusted_peer_reports_a_failed_untrust() = runTest(dispatcher) {
+        networking.put(profile(visibility = PeerVisibility.TRUSTED))
+        networking.failVisibility = true
+        val (vm, events) = viewModel()
+        vm.onAction(VerifyPeerAction.CodesDontMatch)
+        assertNull(vm.content().mismatchDialog)
+        assertFalse(vm.content().busy)
+        val message = (events.single() as VerifyPeerEvent.ShowMessage).text as UiText.Res
+        assertEquals(R.string.verify_untrust_failed, message.id)
     }
 
     @Test

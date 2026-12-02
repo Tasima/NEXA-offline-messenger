@@ -15,6 +15,7 @@ import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -147,6 +148,39 @@ class PeerScreensUiTest {
         setVerify(verifyContent().copy(qrCheck = QrCheck.SameDevice))
         rule.onNodeWithText(str(R.string.verify_qr_same_device)).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText(str(R.string.verify_qr_different_device)).assertDoesNotExist()
+        rule.onNodeWithTag(QR_RESULT_INFO_ICON_TAG, useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag(QR_RESULT_WARNING_ICON_TAG, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun qr_different_device_is_a_warning() {
+        setVerify(verifyContent().copy(qrCheck = QrCheck.DifferentDevice))
+        rule.onNodeWithText(str(R.string.verify_qr_different_device)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag(QR_RESULT_WARNING_ICON_TAG, useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag(QR_RESULT_INFO_ICON_TAG, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_changed_code_shows_the_banner_and_disables_trust_until_acknowledged() {
+        setVerify(verifyContent().copy(codeChanged = true))
+        rule.onNodeWithText(str(R.string.verify_key_changed_while_open)).assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.verify_codes_match)).performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithText(str(R.string.verify_codes_dont_match)).performScrollTo().assertIsEnabled()
+        rule.onNodeWithText(str(R.string.verify_key_changed_ack)).performScrollTo().performClick()
+        assertEquals(listOf<VerifyPeerAction>(VerifyPeerAction.AcknowledgeCodeChange), verifyActions)
+    }
+
+    @Test
+    fun a_fingerprint_titled_peer_keeps_hex_out_of_the_top_bar() {
+        setVerify(verifyContent().copy(peerTitle = PeerTitleUi.Fingerprint("A1B2 C3D4 E5F6 0718")))
+        rule.onNodeWithText(str(R.string.verify_title_generic)).assertIsDisplayed()
+        rule.onNodeWithText("A1B2 C3D4 E5F6 0718", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun fingerprint_title_on_the_contact_screen_is_spelled_out() {
+        setPeerDetail(previewPeerContent(TrustLevel.Unverified).copy(title = PeerTitleUi.Fingerprint("A1B2 C3D4 E5F6 0718")))
+        rule.onNodeWithContentDescription("Key fingerprint: A 1 B 2, C 3 D 4, E 5 F 6, 0 7 1 8").assertIsDisplayed()
     }
 
     @Test
@@ -159,9 +193,18 @@ class PeerScreensUiTest {
 
     @Test
     fun mismatch_dialog_offers_block() {
-        setVerify(verifyContent().copy(showMismatchDialog = true))
+        setVerify(verifyContent().copy(mismatchDialog = MismatchDialog.OfferBlock))
         rule.onNodeWithText(str(R.string.verify_mismatch_body)).assertIsDisplayed()
         rule.onNode(hasText(str(R.string.verify_mismatch_block)) and hasAnyAncestor(isDialog())).performClick()
         assertTrue(VerifyPeerAction.ConfirmBlock in verifyActions)
+    }
+
+    @Test
+    fun mismatch_on_a_trusted_peer_says_trust_was_removed() {
+        setVerify(verifyContent().copy(mismatchDialog = MismatchDialog.TrustRemoved))
+        rule.onNodeWithText(str(R.string.verify_mismatch_trust_removed_title)).assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.verify_mismatch_trust_removed_body)).assertIsDisplayed()
+        rule.onNode(hasText(str(R.string.verify_mismatch_keep_unverified)) and hasAnyAncestor(isDialog())).performClick()
+        assertEquals(listOf<VerifyPeerAction>(VerifyPeerAction.DismissDialog), verifyActions)
     }
 }

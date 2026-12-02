@@ -57,9 +57,13 @@ class PeerRecordSource(
         reloads.update { it + 1 }
     }
 
-    /** The fingerprint of the key right now, read fresh (checked again just before trusting). */
+    /**
+     * The fingerprint of the key right now, read fresh (checked again just before trusting). Same
+     * sources and order as [record], so an unchanged key always compares equal.
+     */
     suspend fun currentFingerprint(): KeyFingerprint? = withContext(ioDispatcher) {
-        KeyFingerprint.ofOrNull(peerKey(networking.peerContacts.value[peerId]))
+        val profile = networking.peerContacts.value[peerId] ?: loadFromDatabase()
+        KeyFingerprint.ofOrNull(peerKey(profile))
     }
 
     private suspend fun load(contact: PeerProfile?): PeerRecord? {

@@ -24,8 +24,10 @@ import kotlinx.coroutines.launch
  * - Their code (Verify form, 20sp mono, "Show full" for all 64 hex) next to your own code;
  *   each group is read on its own ("group 1 of 8").
  * - [Codes match: trust] -> `setPeerVisibility(TRUSTED)` (clears keyChanged), then [onVerified];
- *   the contact screen below announces "<name> is trusted". [Codes don't match] -> dialog that
- *   offers Block (then [onBack]).
+ *   the contact screen below announces "<name> is trusted". If their key changes while the
+ *   screen is open, a banner says so and [Codes match] stays off until it is acknowledged.
+ * - [Codes don't match] -> a trusted peer loses trust at once (`setPeerVisibility(OPEN)`); then a
+ *   dialog offers Block (then [onBack]).
  * - "Check device ID with QR" -> [onScanQr]. When [scannedDeviceId] arrives it is shown as
  *   "Device ID matches. This doesn't check their code." (neutral) or "Different device", then
  *   [onScannedDeviceIdConsumed] is called. A QR only proves the device ID.

@@ -16,6 +16,9 @@ sealed interface VerifyPeerUiState {
     /**
      * @property theirCode the peer's key fingerprint; null = NoKey (both compare buttons disabled).
      * @property yourCode this phone's device-key fingerprint; null when the keys aren't set up.
+     * @property codeChanged their key changed while this screen was open: the code on screen is
+     *   new, an earlier comparison doesn't count, and "Codes match" stays off until the person
+     *   acknowledges the banner.
      */
     data class Content(
         val peerTitle: PeerTitleUi,
@@ -23,21 +26,37 @@ sealed interface VerifyPeerUiState {
         val theirCode: FingerprintUi?,
         val yourCode: FingerprintUi?,
         val qrCheck: QrCheck = QrCheck.None,
-        val showMismatchDialog: Boolean = false,
+        val mismatchDialog: MismatchDialog? = null,
+        val codeChanged: Boolean = false,
         val busy: Boolean = false,
     ) : VerifyPeerUiState {
         val hasKey: Boolean get() = theirCode != null
+
+        /** "Codes match" needs a key and no unacknowledged key change. */
+        val canTrust: Boolean get() = hasKey && !codeChanged
     }
 }
 
 /** Result of the optional QR device-ID check. It never says anything about the key. */
 enum class QrCheck { None, SameDevice, DifferentDevice }
 
+/** The dialog after "Codes don't match". */
+enum class MismatchDialog {
+    /** The peer wasn't trusted: offer Block. */
+    OfferBlock,
+
+    /** The peer was trusted: trust has just been removed; offer Block or keep it unverified. */
+    TrustRemoved,
+}
+
 sealed interface VerifyPeerAction {
     data object CodesMatch : VerifyPeerAction
     data object CodesDontMatch : VerifyPeerAction
     data object ConfirmBlock : VerifyPeerAction
     data object DismissDialog : VerifyPeerAction
+
+    /** "Got it" on the key-changed banner: the code now on screen is the one to compare. */
+    data object AcknowledgeCodeChange : VerifyPeerAction
     data class QrScanned(val deviceId: String) : VerifyPeerAction
 }
 

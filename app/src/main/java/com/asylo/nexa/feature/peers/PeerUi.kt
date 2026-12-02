@@ -3,9 +3,11 @@ package com.asylo.nexa.feature.peers
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.res.stringResource
 import com.asylo.nexa.R
 import com.asylo.nexa.core.designsystem.component.FingerprintUi
 import com.asylo.nexa.core.designsystem.component.TrustLevel
+import com.asylo.nexa.core.designsystem.component.fingerprintSpoken
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.util.GhostHandle
 import com.asylo.nexa.core.domain.util.KeyFingerprint
@@ -31,6 +33,21 @@ sealed interface PeerTitleUi {
 /** Resolved title text for display. */
 @Composable
 fun PeerTitleUi.text(): String = asUiText().asString()
+
+/**
+ * What TalkBack should say for a title that is hex (a fingerprint or a device-ID prefix): one
+ * character at a time, group by group, instead of words or numbers. Null for a name.
+ */
+@Composable
+fun PeerTitleUi.spokenOrNull(): String? = when (this) {
+    is PeerTitleUi.Name -> null
+    is PeerTitleUi.Fingerprint ->
+        stringResource(R.string.identity_fingerprint_spoken, fingerprintSpoken(hexGroups(shortFingerprint)))
+    is PeerTitleUi.Device -> stringResource(R.string.peer_detail_device_label, fingerprintSpoken(hexGroups(idPrefix)))
+}
+
+private fun hexGroups(grouped: String): List<String> =
+    grouped.filter { !it.isWhitespace() }.chunked(KeyFingerprint.GROUP)
 
 /** Same rules as `IdentityDisplay.labelFor`, with the device fallback taken from resources. */
 fun peerTitleOf(displayName: String?, fingerprint: KeyFingerprint?, deviceId: String): PeerTitleUi {

@@ -20,7 +20,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -28,9 +31,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Blueprint 5.8. "Codes match" re-reads the peer's key first and refuses to trust if it changed
- * since the code was shown; then `setPeerVisibility(TRUSTED)` (which also clears keyChanged).
- * "Codes don't match" offers Block. The QR check only compares device IDs.
+ * Blueprint 5.8.
+ *
+ * The code the person compares is pinned ([Local.comparedHex]): the first code shown, or the code
+ * shown when they acknowledged a change. When the live code moves away from it, or the peer enters
+ * `keyChangedPeers`, the screen raises a key-changed banner and "Codes match" stays off until it
+ * is acknowledged. "Codes match" also re-reads the key right before saving and refuses unless it
+ * is still the pinned code; then `setPeerVisibility(TRUSTED)` (which also clears keyChanged).
+ *
+ * "Codes don't match" on a trusted peer removes trust first (`setPeerVisibility(OPEN)`): the stored
+ * trusted key isn't theirs. It then offers Block. The QR check only compares device IDs.
  */
 class VerifyPeerViewModel(
     private val peerId: String,
@@ -43,8 +53,12 @@ class VerifyPeerViewModel(
 
     private data class Local(
         val qrCheck: QrCheck = QrCheck.None,
-        val mismatchDialog: Boolean = false,
+        val mismatchDialog: MismatchDialog? = null,
         val busy: Boolean = false,
+        /** The code being compared (null until a key is shown). */
+        val comparedHex: String? = null,
+        /** The key changed after [comparedHex] was shown and the person hasn't acknowledged it. */
+        val codeChanged: Boolean = false,
     )
 
     private val source = PeerRecordSource(peerId, networking, peers, identity, session, ioDispatcher)
@@ -52,12 +66,25 @@ class VerifyPeerViewModel(
     private val _events = Channel<VerifyPeerEvent>(Channel.BUFFERED)
     val events: Flow<VerifyPeerEvent> = _events.receiveAsFlow()
 
+    /** Last record seen (main thread only): its trust and code drive the actions. */
+    private var latest: PeerRecord? = null
+
+    /** Last `keyChangedPeers` membership seen; null before the first value. */
+    private var flaggedBefore: Boolean? = null
+
     private val yourCode: Flow<FingerprintUi?> = flow {
         val key = withContext(ioDispatcher) { runCatching { identity.getDevicePublicKey() }.getOrNull() }
         emit(KeyFingerprint.ofOrNull(key)?.toUi())
     }
 
-    val state: StateFlow<VerifyPeerUiState> = combine(source.record, yourCode, local) { record, yours, local ->
+    private val record: Flow<PeerRecord?> = source.record.onEach(::onRecord)
+
+    private val keyChangeFlag: Flow<Boolean> = networking.keyChangedPeers
+        .map { peerId in it }
+        .distinctUntilChanged()
+        .onEach(::onKeyChangeFlag)
+
+    val state: StateFlow<VerifyPeerUiState> = combine(record, yourCode, local, keyChangeFlag) { record, yours, local, _ ->
         if (record == null) return@combine VerifyPeerUiState.NotFound
         VerifyPeerUiState.Content(
             peerTitle = peerTitleOf(record.displayName, record.fingerprint, peerId),
@@ -65,7 +92,8 @@ class VerifyPeerViewModel(
             theirCode = record.fingerprint?.toUi(),
             yourCode = yours,
             qrCheck = local.qrCheck,
-            showMismatchDialog = local.mismatchDialog,
+            mismatchDialog = local.mismatchDialog,
+            codeChanged = local.codeChanged,
             busy = local.busy,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), VerifyPeerUiState.Loading)
@@ -73,23 +101,58 @@ class VerifyPeerViewModel(
     fun onAction(action: VerifyPeerAction) {
         when (action) {
             VerifyPeerAction.CodesMatch -> trust()
-            VerifyPeerAction.CodesDontMatch -> local.update { it.copy(mismatchDialog = true) }
-            VerifyPeerAction.DismissDialog -> local.update { it.copy(mismatchDialog = false) }
+            VerifyPeerAction.CodesDontMatch -> codesDontMatch()
+            VerifyPeerAction.DismissDialog -> local.update { it.copy(mismatchDialog = null) }
             VerifyPeerAction.ConfirmBlock -> block()
+            VerifyPeerAction.AcknowledgeCodeChange ->
+                local.update { it.copy(codeChanged = false, comparedHex = latest?.fingerprint?.hex) }
             is VerifyPeerAction.QrScanned -> local.update { it.copy(qrCheck = qrCheckOf(action.deviceId, peerId)) }
         }
     }
 
+    /** Pins the first code shown; any later, different code is a change the person must see. */
+    private fun onRecord(record: PeerRecord?) {
+        latest = record
+        val hex = record?.fingerprint?.hex ?: return
+        val compared = local.value.comparedHex
+        if (compared == null) {
+            local.update { it.copy(comparedHex = hex) }
+        } else if (compared != hex) {
+            markCodeChanged()
+        }
+    }
+
+    /**
+     * The peer newly entered `keyChangedPeers` while this screen was open. The new key is stored
+     * before the catalog updates, so re-read it now.
+     */
+    private fun onKeyChangeFlag(flagged: Boolean) {
+        val before = flaggedBefore
+        flaggedBefore = flagged
+        if (before == false && flagged) {
+            source.reload()
+            markCodeChanged()
+        }
+    }
+
+    private fun markCodeChanged() {
+        val current = local.value
+        if (current.comparedHex == null || current.codeChanged) return
+        local.update { it.copy(codeChanged = true) }
+        _events.trySend(VerifyPeerEvent.ShowMessage(UiText.Res(R.string.verify_key_changed_while_open)))
+    }
+
     private fun trust() {
-        val shown = (state.value as? VerifyPeerUiState.Content)?.theirCode ?: return
-        if (local.value.busy) return
+        val current = local.value
+        if (current.busy || current.codeChanged) return
+        val compared = current.comparedHex ?: return
         local.update { it.copy(busy = true) }
         viewModelScope.launch {
-            // Never trust a key the person didn't just compare.
-            if (source.currentFingerprint()?.hex != shown.hex) {
+            // Never trust a key the person didn't compare: re-read it right before saving.
+            if (source.currentFingerprint()?.hex != compared) {
+                local.update { it.copy(busy = false) }
                 source.reload()
-                local.update { it.copy(busy = false, qrCheck = QrCheck.None) }
-                _events.send(VerifyPeerEvent.ShowMessage(UiText.Res(R.string.verify_key_changed_while_open)))
+                markCodeChanged()
                 return@launch
             }
             val updated = runCatching { networking.setPeerVisibility(peerId, PeerVisibility.TRUSTED) }.getOrNull()
@@ -104,9 +167,28 @@ class VerifyPeerViewModel(
         }
     }
 
+    /** A trusted peer whose codes don't match has a wrong trusted key: drop trust before asking. */
+    private fun codesDontMatch() {
+        if (local.value.busy) return
+        if (latest?.visibility != PeerVisibility.TRUSTED) {
+            local.update { it.copy(mismatchDialog = MismatchDialog.OfferBlock) }
+            return
+        }
+        local.update { it.copy(busy = true) }
+        viewModelScope.launch {
+            val updated = runCatching { networking.setPeerVisibility(peerId, PeerVisibility.OPEN) }.getOrNull()
+            if (updated != null) {
+                local.update { it.copy(busy = false, mismatchDialog = MismatchDialog.TrustRemoved) }
+            } else {
+                local.update { it.copy(busy = false) }
+                _events.send(VerifyPeerEvent.ShowMessage(UiText.Res(R.string.verify_untrust_failed)))
+            }
+        }
+    }
+
     private fun block() {
         if (local.value.busy) return
-        local.update { it.copy(mismatchDialog = false, busy = true) }
+        local.update { it.copy(mismatchDialog = null, busy = true) }
         viewModelScope.launch {
             val updated = runCatching { networking.setPeerVisibility(peerId, PeerVisibility.BLOCKED) }.getOrNull()
             local.update { it.copy(busy = false) }

@@ -2,7 +2,6 @@
 package com.asylo.nexa.feature.peers
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,12 +33,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.asylo.nexa.R
 import com.asylo.nexa.core.designsystem.component.EmptyState
@@ -47,7 +45,6 @@ import com.asylo.nexa.core.designsystem.component.FingerprintForm
 import com.asylo.nexa.core.designsystem.component.FingerprintUi
 import com.asylo.nexa.core.designsystem.component.NexaButton
 import com.asylo.nexa.core.designsystem.component.NexaButtonVariant
-import com.asylo.nexa.core.designsystem.component.NexaConfirmDialog
 import com.asylo.nexa.core.designsystem.component.NexaSnackbarHost
 import com.asylo.nexa.core.designsystem.component.NexaTopBar
 import com.asylo.nexa.core.designsystem.component.NotAvailableBanner
@@ -72,9 +69,12 @@ fun VerifyPeerScreen(
 ) {
     Box(modifier = modifier.fillMaxSize().background(NexaTheme.colors.background)) {
         Column(modifier = Modifier.fillMaxSize()) {
+            // Only a name goes in the title: a fingerprint or device prefix would be read as words
+            // (the code cards below spell their code group by group).
+            val name = ((state as? VerifyPeerUiState.Content)?.peerTitle as? PeerTitleUi.Name)?.name
             NexaTopBar(
-                title = if (state is VerifyPeerUiState.Content) {
-                    stringResource(R.string.verify_title, state.peerTitle.text())
+                title = if (name != null) {
+                    stringResource(R.string.verify_title, name)
                 } else {
                     stringResource(R.string.verify_title_generic)
                 },
@@ -97,18 +97,7 @@ fun VerifyPeerScreen(
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp),
         )
     }
-    if (state is VerifyPeerUiState.Content && state.showMismatchDialog) {
-        NexaConfirmDialog(
-            title = stringResource(R.string.verify_mismatch_title),
-            body = stringResource(R.string.verify_mismatch_body),
-            confirmLabel = stringResource(R.string.verify_mismatch_block),
-            dismissLabel = stringResource(R.string.common_cancel),
-            onConfirm = { onAction(VerifyPeerAction.ConfirmBlock) },
-            onDismiss = { onAction(VerifyPeerAction.DismissDialog) },
-            destructive = true,
-            icon = NexaIcons.Block,
-        )
-    }
+    if (state is VerifyPeerUiState.Content) MismatchDialogFor(state.mismatchDialog, onAction)
 }
 
 @Composable
@@ -129,6 +118,7 @@ private fun VerifyContent(
     ) {
         Text(stringResource(R.string.verify_intro), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceMuted)
         TrustChip(level = state.trust)
+        if (state.codeChanged) CodeChangedBanner(onAcknowledge = { onAction(VerifyPeerAction.AcknowledgeCodeChange) })
         val theirs = state.theirCode
         if (theirs == null) {
             NotAvailableBanner(
@@ -164,11 +154,14 @@ private fun VerifyContent(
             Text(stringResource(R.string.verify_your_key_missing), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceMuted)
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val compareFirst = stringResource(R.string.verify_compare_new_code_first)
             NexaButton(
                 text = stringResource(R.string.verify_codes_match),
                 onClick = { onAction(VerifyPeerAction.CodesMatch) },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = state.hasKey,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (state.codeChanged) Modifier.semantics { stateDescription = compareFirst } else Modifier),
+                enabled = state.canTrust,
                 loading = state.busy,
                 leadingIcon = NexaIcons.VerifiedUser,
             )
@@ -248,38 +241,6 @@ internal fun VerifyCodeGroups(code: FingerprintUi, form: FingerprintForm, modifi
 }
 
 private const val GROUPS_PER_ROW = 4
-
-/** Neutral for a match (no check glyph, no Success colour); an ErrorContainer note otherwise. */
-@Composable
-private fun QrCheckResult(check: QrCheck) {
-    if (check == QrCheck.None) return
-    val colors = NexaTheme.colors
-    val same = check == QrCheck.SameDevice
-    val shape = MaterialTheme.shapes.medium
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .then(
-                if (same) {
-                    Modifier.border(1.dp, colors.outlineVariant, shape)
-                } else {
-                    Modifier.background(colors.errorContainer)
-                },
-            )
-            .padding(16.dp)
-            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        val tint = if (same) colors.onSurfaceMuted else colors.onErrorContainer
-        NexaIcon(if (same) NexaIcons.Info else NexaIcons.Warning, contentDescription = null, tint = tint, size = 20.dp)
-        Text(
-            text = stringResource(if (same) R.string.verify_qr_same_device else R.string.verify_qr_different_device),
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (same) colors.onSurface else colors.onErrorContainer,
-        )
-    }
-}
 
 @NexaPreviews
 @Composable

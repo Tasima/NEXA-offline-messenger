@@ -20,7 +20,7 @@
     <string name="peer_detail_security_open_title">Not encrypted</string>
     <string name="peer_detail_security_open_body">Message security is Open. Messages you send aren\'t encrypted and relays can read them. Messages you receive aren\'t checked: another device can pretend to be this one.</string>
     <string name="peer_detail_security_encrypted_title">Encrypted for their phone</string>
-    <string name="peer_detail_security_encrypted_body">Messages you send are encrypted for this phone\'s key. Messages you receive aren\'t checked: another device can send one that looks like it\'s from them.</string>
+    <string name="peer_detail_security_encrypted_body">Messages you send are encrypted to their phone\'s key. Messages you receive aren\'t checked: another device can send one that looks like it\'s from them.</string>
     <string name="peer_detail_security_unverified_title">Can\'t send until verified</string>
     <string name="peer_detail_security_unverified_body">Trusted-only is on and you haven\'t verified this device, so NEXA won\'t send to it.</string>
     <string name="peer_detail_security_no_key_body">Trusted-only is on. Meet nearby once to exchange keys, then compare codes.</string>
@@ -34,6 +34,8 @@
     <string name="peer_detail_full_fingerprint">Full fingerprint</string>
     <string name="peer_detail_show">Show</string>
     <string name="peer_detail_hide">Hide</string>
+    <string name="peer_detail_show_full_fingerprint">Show full fingerprint</string>
+    <string name="peer_detail_hide_full_fingerprint">Hide full fingerprint</string>
     <string name="peer_detail_remove_trust">Remove trust</string>
     <string name="peer_detail_block">Block this device</string>
     <string name="peer_detail_unblock">Unblock</string>
@@ -66,12 +68,19 @@
     <string name="verify_check_qr">Check device ID with QR</string>
     <string name="verify_qr_hint">A QR only proves the device ID, not the code.</string>
     <string name="verify_qr_same_device">Device ID matches. This doesn\'t check their code.</string>
-    <string name="verify_qr_different_device">Different device. The code you scanned belongs to another phone.</string>
+    <string name="verify_qr_different_device">Different device. This QR code belongs to another phone.</string>
     <string name="verify_no_key_title">No key yet</string>
     <string name="verify_no_key_body">NEXA doesn\'t have a key for this device yet. Meet nearby once so your phones can exchange keys, then compare codes.</string>
     <string name="verify_mismatch_title">Don\'t trust this device</string>
     <string name="verify_mismatch_body">Someone may be pretending to be them.</string>
     <string name="verify_mismatch_block">Block</string>
+    <string name="verify_mismatch_trust_removed_title">Trust removed</string>
+    <string name="verify_mismatch_trust_removed_body">Someone may be pretending to be them. NEXA no longer treats this device as verified.</string>
+    <string name="verify_mismatch_keep_unverified">Keep unverified</string>
+    <string name="verify_untrust_failed">Couldn\'t remove trust. Try again.</string>
     <string name="verify_key_changed_while_open">Their key just changed. Compare the new code.</string>
+    <string name="verify_key_changed_body">A match you checked before doesn\'t count. Check every group again.</string>
+    <string name="verify_key_changed_ack">Got it</string>
+    <string name="verify_compare_new_code_first">Compare the new code first</string>
     <string name="verify_save_failed">Couldn\'t save. Try again.</string>
 </resources>
