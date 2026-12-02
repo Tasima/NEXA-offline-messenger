@@ -1,29 +1,29 @@
 // StandardAuthRoute - Entry point of Standard sign-in / account creation.
 package com.asylo.nexa.feature.onboarding.auth
 
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import com.asylo.nexa.R
-import com.asylo.nexa.feature.stub.RouteStub
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.asylo.nexa.core.ui.ObserveAsEvents
+import com.asylo.nexa.di.AppModule
+import kotlinx.coroutines.launch
 
 /**
  * Standard sign in / create account, NeonBlue accent (blueprint 5.2;
- * `StandardOnboardingScreen.kt`). A successful sign-in or registration changes the session, and
- * the shell swaps to the signed-in graph by itself: there is no "signed in" callback.
+ * [StandardOnboardingScreen]). A successful sign-in or registration changes the session, and the
+ * shell swaps to the signed-in graph by itself: there is no "signed in" callback.
  *
- * P5 builds:
- * - "Welcome to NEXA · Accounts are stored only in NEXA on this phone. No server."
- * - Sign in | Create account toggle (connected ToggleButtons, Role.RadioButton); the mode is
- *   ViewModel state seeded from [startInCreateMode], not a route.
- * - Username with live availability (`SessionRepository.checkUsername`, 350ms debounce,
- *   Idle/Checking/Available/Taken/Reserved/Invalid/CheckFailed); password (+ confirm in create,
- *   min 6, must match); passwords are never trimmed, usernames are; `(?i)^ghost-` is reserved.
- * - "Stay signed in" (written only after successful auth); IME Done submits.
- * - Errors inline: UserNotFound, InvalidCredentials, Taken ("Already used on this phone" +
- *   [Sign in instead]); key-init failure -> land, then snackbar.
- * - Forgot sheet: "Passwords can't be recovered: there's no server." [Create a new account]
- *   [Go Ghost] [Close]. No blanket permission request, no toasts.
+ * The mode is ViewModel state seeded from [startInCreateMode], not a route. The ViewModel lives in
+ * the onboarding store, which the shell clears at sign-in, so typed credentials never outlive the
+ * flow; passwords are never saved or trimmed.
  *
  * @param startInCreateMode true for Create account, false for Sign in.
  * @param onBack returns to Welcome.
@@ -36,5 +36,31 @@ fun StandardAuthRoute(
     onGoGhost: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    RouteStub(title = stringResource(R.string.stub_title_standard_auth), onBack = onBack, modifier = modifier)
+    val viewModel: StandardAuthViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer { StandardAuthViewModel(AppModule.sessionRepository, startInCreateMode) }
+        },
+    )
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    ObserveAsEvents(viewModel.events) { event ->
+        when (event) {
+            StandardAuthEvent.NavigateGhost -> onGoGhost()
+            is StandardAuthEvent.ShowMessage -> scope.launch {
+                snackbarHostState.showSnackbar(event.message.asString(context))
+            }
+        }
+    }
+    StandardOnboardingScreen(
+        state = state,
+        username = viewModel.username,
+        password = viewModel.password,
+        confirmPassword = viewModel.confirmPassword,
+        onAction = viewModel::onAction,
+        onBack = onBack,
+        modifier = modifier,
+        snackbarHostState = snackbarHostState,
+    )
 }

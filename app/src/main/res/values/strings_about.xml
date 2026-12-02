@@ -1,8 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- About and Licences. Add screen copy here, not in strings.xml. -->
-    <!-- P4 route stubs: delete each block when its real screen lands. -->
-    <string name="stub_title_about">About NEXA</string>
+    <!-- About and Licences (blueprint 5.20). Add screen copy here, not in strings.xml. -->
+    <string name="about_title">About NEXA</string>
+    <string name="about_tagline">Messages that travel without the internet.</string>
+    <string name="about_version">NEXA %1$s (%2$d)</string>
+    <string name="about_version_unknown">NEXA</string>
+    <string name="about_section_privacy">Privacy and security</string>
+    <string name="about_protects_title">How NEXA protects you</string>
+    <string name="about_protects_subtitle">What NEXA does, and what it can\'t do yet</string>
+    <string name="about_protects_intro">NEXA is honest about its limits. Read these before you rely on it.</string>
+    <string name="about_protects_no_servers">No servers. Messages go phone to phone over Bluetooth and Wi-Fi, and other NEXA phones nearby may carry them along.</string>
+    <string name="about_protects_open_mode">Open mode sends messages as plain text. Phones that carry them can read them.</string>
+    <string name="about_protects_trusted_only">Trusted-only mode encrypts messages (libsodium secretbox) and only sends them to people you\'ve verified.</string>
+    <string name="about_protects_no_forward_secrecy">There\'s no forward secrecy: if this phone\'s key leaks, past encrypted messages can be read.</string>
+    <string name="about_protects_one_key">There is one key per phone, shared by every account on it, Ghost included.</string>
+    <string name="about_protects_relays">Phones that carry messages can see which devices talk to each other, and when.</string>
+    <string name="about_protects_incoming">Incoming messages aren\'t authenticated: another device can pretend to be a contact.</string>
+    <string name="about_protects_no_receipts">There are no delivery receipts: NEXA can\'t confirm that a message arrived.</string>
+    <string name="about_section_this_phone">This phone</string>
+    <string name="about_fingerprint_title">Device fingerprint</string>
+    <string name="about_fingerprint_note">Shared by every account on this phone.</string>
+    <string name="about_section_legal">Legal</string>
+    <string name="about_licence_title">NEXA licence</string>
+    <string name="about_licence_value">Apache License 2.0</string>
+    <string name="about_licenses_row">Open-source licences</string>
+    <string name="about_licenses_row_subtitle">Libraries and icons NEXA is built with</string>
 
-    <string name="stub_title_licenses">Licences</string>
+    <!-- Licences -->
+    <string name="licenses_title">Licences</string>
+    <string name="licenses_intro">NEXA is built with these open-source projects and services. Tap a row for details.</string>
+    <string name="licenses_expand">Show details</string>
+    <string name="licenses_collapse">Hide details</string>
+    <string name="licenses_state_expanded">Expanded</string>
+    <string name="licenses_state_collapsed">Collapsed</string>
+    <string name="licenses_licence_label">Licence: %1$s</string>
+    <string name="licenses_apache2" translatable="false">Apache License 2.0</string>
+    <string name="licenses_isc" translatable="false">ISC License</string>
+    <string name="licenses_mpl2" translatable="false">Mozilla Public License 2.0</string>
+    <string name="licenses_apache2_or_lgpl" translatable="false">Apache License 2.0 or LGPL 2.1 or later</string>
+    <string name="licenses_google_terms">Google APIs Terms of Service</string>
+    <string name="licenses_androidx_name" translatable="false">AndroidX and Jetpack Compose</string>
+    <string name="licenses_androidx_body">Android Jetpack libraries: Compose UI, Material 3, Navigation 3, Lifecycle, Activity, Core, Splash screen, Security (EncryptedSharedPreferences) and the legacy View libraries still used by older screens. By the Android Open Source Project.</string>
+    <string name="licenses_kotlin_name" translatable="false">Kotlin and kotlinx</string>
+    <string name="licenses_kotlin_body">The Kotlin standard library, kotlinx.coroutines and kotlinx.serialization. By JetBrains.</string>
+    <string name="licenses_symbols_name" translatable="false">Material Symbols</string>
+    <string name="licenses_symbols_body">The icons used across NEXA. By Google.</string>
+    <string name="licenses_tink_name" translatable="false">Google Tink</string>
+    <string name="licenses_tink_body">Encryption used by AndroidX Security to protect stored keys. By Google.</string>
+    <string name="licenses_zxing_name" translatable="false">ZXing</string>
+    <string name="licenses_zxing_body">QR code encoding and decoding. By the ZXing authors.</string>
+    <string name="licenses_zxing_embedded_name" translatable="false">ZXing Android Embedded</string>
+    <string name="licenses_zxing_embedded_body">The camera QR scanner. By JourneyApps.</string>
+    <string name="licenses_libsodium_name" translatable="false">libsodium</string>
+    <string name="licenses_libsodium_body">The cryptography library behind encrypted messages and device keys. By Frank Denis.</string>
+    <string name="licenses_libsodium_jni_name" translatable="false">libsodium-jni</string>
+    <string name="licenses_libsodium_jni_body">Java bindings for libsodium, used to load it on Android.</string>
+    <string name="licenses_lazysodium_name" translatable="false">Lazysodium for Android</string>
+    <string name="licenses_lazysodium_body">Java bindings for libsodium. By Terl Tech.</string>
+    <string name="licenses_jna_name" translatable="false">Java Native Access (JNA)</string>
+    <string name="licenses_jna_body">Native library access used by Lazysodium.</string>
+    <string name="licenses_circleimageview_name" translatable="false">CircleImageView</string>
+    <string name="licenses_circleimageview_body">Round profile pictures on older screens. By Henning Dodenhof.</string>
+    <string name="licenses_play_services_name" translatable="false">Google Play services: Nearby Connections</string>
+    <string name="licenses_play_services_body">Finds and connects to phones nearby over Bluetooth and Wi-Fi. Closed source; provided by Google under its terms.</string>
 </resources>

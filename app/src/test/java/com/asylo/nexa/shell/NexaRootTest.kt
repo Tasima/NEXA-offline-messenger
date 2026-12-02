@@ -47,13 +47,13 @@ class NexaRootTest {
     }
 
     @Test
-    fun signed_out_shows_the_welcome_stub_without_status_bar() {
+    fun signed_out_shows_welcome_without_status_bar() {
         setRoot()
-        stub("Welcome to NEXA").assertIsDisplayed()
+        rule.onNodeWithText("I already have an account").assertIsDisplayed()
         rule.onNodeWithTag(GLOBAL_STATUS_BAR_TAG).assertDoesNotExist()
         rule.onNodeWithText("About NEXA").performClick()
         rule.waitForIdle()
-        stub("About NEXA").assertIsDisplayed()
+        rule.onNodeWithText("How NEXA protects you").assertIsDisplayed()
     }
 
     @Test
@@ -95,7 +95,7 @@ class NexaRootTest {
         stub("Chats").assertIsDisplayed()
         session.session.value = SessionState.SignedOut
         rule.waitForIdle()
-        stub("Welcome to NEXA").assertIsDisplayed()
+        rule.onNodeWithText("I already have an account").assertIsDisplayed()
     }
 
     @Test
@@ -104,7 +104,7 @@ class NexaRootTest {
         val intent = NotificationRoute.intentFor(ApplicationProvider.getApplicationContext(), NotificationTarget.Chat(peer))
         DeepLinkHandler.handle(intent, gate)
         rule.waitForIdle()
-        stub("Welcome to NEXA").assertIsDisplayed()
+        rule.onNodeWithText("I already have an account").assertIsDisplayed()
         assertEquals(NotificationTarget.Chat(peer), gate.pendingDeepLink.value)
 
         session.session.value = SessionState.SignedIn(account())

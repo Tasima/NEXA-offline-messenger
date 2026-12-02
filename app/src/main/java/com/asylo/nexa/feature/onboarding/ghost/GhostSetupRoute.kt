@@ -1,34 +1,44 @@
 // GhostSetupRoute - Entry point of Ghost identity creation / resume.
 package com.asylo.nexa.feature.onboarding.ghost
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import com.asylo.nexa.R
-import com.asylo.nexa.feature.stub.RouteStub
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.asylo.nexa.core.designsystem.theme.NexaIdentityMode
+import com.asylo.nexa.core.designsystem.theme.NexaTheme
+import com.asylo.nexa.core.ui.ObserveAsEvents
+import com.asylo.nexa.di.AppModule
+import kotlinx.coroutines.launch
 
 /**
- * Ghost setup (blueprint 5.3; `GhostOnboardingScreen.kt`, wrap the screen in
- * `NexaTheme(NexaIdentityMode.Ghost)`). The shell switches to the signed-in graph when the session
- * becomes SignedIn.
+ * Ghost setup (blueprint 5.3; [GhostOnboardingScreen], always in `NexaTheme(Ghost)`). The shell
+ * switches to the signed-in graph when the session becomes SignedIn, unless this screen holds it.
  *
- * P5 builds:
- * - Intro: what Ghost does (no name/photo/password, screenshots blocked, share-as-image off) and
- *   the neutral "What Ghost can't hide" list; [x] I understand; [Create Ghost identity] (Violet);
- *   "Use a Standard account" -> [onUseStandard]. With a vault: [Resume Ghost · short fp] and
- *   [Start a new Ghost] (confirm dialog).
- * - Creating: CircularWavyProgressIndicator (static when reduced), min 600ms; Back is ignored.
- * - Ready: fingerprint (Short), legacy handle note, [Enter NEXA].
- * - Error: SecureStorageUnavailable / RegistrationFailed with [Use Standard] [Try again].
- * - UiState Intro|Creating|Ready|Error; single-flight create behind a Mutex;
- *   `SessionRepository.ghostStatus()` / `continueAsGhost(newIdentity)`. Wipe is not offered.
+ * - [onCreateStarted] runs before every `continueAsGhost(...)` (create, start new, resume, try
+ *   again) so the Ready step can render after the session flips to SignedIn.
+ * - [onEnter] runs on [Enter NEXA], and also when a flight ends without a Ghost session (failure,
+ *   orphaned vault) so the hold is released.
+ * - System Back is ignored while Creating; on Ready it enters NEXA (the user is already signed in).
  *
- * @param onBack returns to Welcome (the screen must ignore it while Creating).
+ * TODO(P5-merge): the shell renders this held screen under `NexaTheme(Standard)` without
+ *  `ScreenSecurityEffect`. While `holdOnboarding` is true and the session is a GHOST account,
+ *  NexaRoot should apply `ScreenSecurityEffect(enabled = true)` so the Ready step (fingerprint,
+ *  handle) is already covered by FLAG_SECURE, as the Intro promises.
+ *
+ * @param onBack returns to Welcome.
  * @param onUseStandard opens StandardAuth in Create mode.
- * @param onCreateStarted must be called BEFORE `continueAsGhost(...)`: it keeps this screen on
- *   top after the session becomes SignedIn, so the Ready step can render.
- * @param onEnter "Enter NEXA" on the Ready step: hands over to the signed-in graph. Also call it
- *   if creation fails after [onCreateStarted] (so the hold is released).
+ * @param onCreateStarted keeps this screen on top after the session becomes SignedIn.
+ * @param onEnter hands over to the signed-in graph (releases the hold).
  */
 @Composable
 fun GhostSetupRoute(
@@ -38,5 +48,38 @@ fun GhostSetupRoute(
     onEnter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    RouteStub(title = stringResource(R.string.stub_title_ghost_setup), onBack = onBack, modifier = modifier)
+    val viewModel: GhostSetupViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer { GhostSetupViewModel(AppModule.sessionRepository, AppModule.identityRepository) }
+        },
+    )
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val currentOnEnter by rememberUpdatedState(onEnter)
+    val currentOnCreateStarted by rememberUpdatedState(onCreateStarted)
+
+    ObserveAsEvents(viewModel.events) { event ->
+        when (event) {
+            GhostSetupEvent.ReleaseHold -> currentOnEnter()
+            is GhostSetupEvent.ShowMessage -> scope.launch {
+                snackbarHostState.showSnackbar(event.message.asString(context))
+            }
+        }
+    }
+    BackHandler(enabled = state is GhostSetupUiState.Creating || state is GhostSetupUiState.Ready) {
+        if (state is GhostSetupUiState.Ready) currentOnEnter()
+    }
+    NexaTheme(NexaIdentityMode.Ghost, reducedMotion = NexaTheme.motion.reduced) {
+        GhostOnboardingScreen(
+            state = state,
+            onAction = { action -> viewModel.onAction(action, onCreateStarted = { currentOnCreateStarted() }) },
+            onUseStandard = onUseStandard,
+            onEnter = onEnter,
+            onBack = onBack,
+            modifier = modifier,
+            snackbarHostState = snackbarHostState,
+        )
+    }
 }
