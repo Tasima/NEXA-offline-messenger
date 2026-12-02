@@ -1,6 +1,103 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Chat (conversation screen, sheets). Add screen copy here, not in strings.xml. -->
-    <!-- P4 route stub: delete when the real screen lands. -->
-    <string name="stub_title_chat">Chat</string>
+    <string name="chat_contact_details">Contact details</string>
+    <string name="chat_this_contact">this contact</string>
+    <string name="chat_them">Them</string>
+    <string name="chat_ghost">Ghost</string>
+    <string name="chat_no_key">No key yet</string>
+
+    <!-- Security chip and banner (honest scope: what you send; incoming is never authenticated) -->
+    <string name="chat_security_open">Open</string>
+    <string name="chat_security_encrypted">Encrypted</string>
+    <string name="chat_security_open_spoken">Open mode: messages you send aren\'t encrypted</string>
+    <string name="chat_security_encrypted_spoken">Messages you send are encrypted</string>
+    <string name="chat_banner_open">Messages you send aren\'t encrypted. Relays can read them, and anyone can fake a message from %1$s.</string>
+    <string name="chat_banner_encrypted">Messages you send are encrypted for %1$s\'s phone (%2$s). Messages you receive aren\'t checked: another device can send one that looks like it\'s from %1$s.</string>
+    <string name="chat_banner_security_settings">Security settings</string>
+    <string name="chat_banner_hide">Hide security details</string>
+    <string name="chat_banner_show">Show security details</string>
+    <string name="chat_banner_chip_open">Not encrypted</string>
+    <string name="chat_banner_chip_encrypted">Encrypted · incoming not checked</string>
+
+    <!-- Composer gates (replace the composer) -->
+    <string name="chat_gate_not_trusted">Trusted-only is on and %1$s isn\'t trusted. Nothing can be sent.</string>
+    <string name="chat_gate_verify">Verify &amp; trust</string>
+    <string name="chat_gate_use_open">Use Open mode</string>
+    <string name="chat_gate_no_key">No key for %1$s yet. Connect nearby once to exchange keys.</string>
+    <string name="chat_gate_connect">Connect now</string>
+    <string name="chat_gate_blocked">You blocked this device.</string>
+    <string name="chat_gate_unblock">Unblock</string>
+
+    <!-- Composer -->
+    <string name="chat_composer_hint">Message</string>
+    <string name="chat_composer_send">Send</string>
+    <string name="chat_composer_send_disabled">Type a message first</string>
+    <string name="chat_composer_attach">Attach a file</string>
+    <string name="chat_composer_mic">Voice message</string>
+    <string name="chat_composer_relay_window">1h</string>
+    <string name="chat_composer_relay_window_spoken">Relay window, 1 hour</string>
+    <string name="chat_composer_relay_window_action">Explain the relay window</string>
+    <string name="chat_not_available">Not available yet</string>
+
+    <!-- Message list -->
+    <string name="chat_you">You</string>
+    <string name="chat_today">Today</string>
+    <string name="chat_yesterday">Yesterday</string>
+    <string name="chat_unsupported_message">Unsupported message</string>
+    <string name="chat_bubble_spoken_outgoing">You, %1$s: %2$s. %3$s</string>
+    <string name="chat_bubble_spoken_incoming">%1$s, %2$s: %3$s</string>
+    <string name="chat_bubble_received">received %1$s</string>
+    <string name="chat_retry">Retry</string>
+    <string name="chat_copy">Copy</string>
+    <string name="chat_info">Message info</string>
+    <string name="chat_more_actions">More actions</string>
+    <string name="chat_copied">Message copied</string>
+    <string name="chat_jump_to_newest">Jump to newest messages</string>
+    <plurals name="chat_new_messages">
+        <item quantity="one">%1$d new</item>
+        <item quantity="other">%1$d new</item>
+    </plurals>
+    <string name="chat_loading">Loading messages</string>
+    <string name="chat_error_title">Couldn\'t load messages</string>
+    <string name="chat_error_body">They\'re still stored on this phone. Try again.</string>
+    <string name="chat_error_retry">Try again</string>
+    <string name="chat_empty_title">No messages yet</string>
+    <string name="chat_empty_body">Messages you send wait on this phone and nearby relays for up to 1 hour while NEXA looks for %1$s.</string>
+
+    <!-- Send failures ("Not sent · reason") -->
+    <string name="chat_failure_no_session">you\'re signed out</string>
+    <string name="chat_failure_blocked">you blocked this device</string>
+    <string name="chat_failure_not_trusted">they aren\'t trusted</string>
+    <string name="chat_failure_no_key">no key for them yet</string>
+    <string name="chat_failure_encryption">encryption isn\'t available</string>
+    <string name="chat_failure_unknown">something went wrong</string>
+
+    <!-- Snackbars -->
+    <string name="chat_connected">Connected. NEXA exchanges keys during the handshake.</string>
+    <string name="chat_connect_failed">Couldn\'t reach this device. Make sure it\'s nearby with NEXA open.</string>
+    <string name="chat_unblocked">Unblocked</string>
+    <string name="chat_unblock_failed">Couldn\'t unblock. Try again.</string>
+
+    <!-- Message info sheet -->
+    <string name="chat_info_title">Message info</string>
+    <string name="chat_info_sent_at">Sent %1$s</string>
+    <string name="chat_info_received_at">Received %1$s</string>
+    <string name="chat_info_to">To</string>
+    <string name="chat_info_from">From</string>
+    <string name="chat_info_cant_confirm">NEXA can\'t confirm when a message reaches them.</string>
+    <string name="chat_info_incoming_unchecked">NEXA can\'t check who sent this message. Another device could have sent it.</string>
+    <string name="chat_info_not_stored">This message wasn\'t sent and isn\'t saved. Retry it, or copy it before leaving the chat.</string>
+    <string name="chat_info_relay_window_left">Relay window · %1$s</string>
+    <string name="chat_info_verify">Verify</string>
+
+    <!-- Relay window sheet (the "1h" chip never cycles) -->
+    <string name="chat_relay_title">Relay window</string>
+    <string name="chat_relay_body">NEXA retries unsent messages for 1 hour, then stops. Messages don\'t disappear. Custom timers and disappearing messages aren\'t supported yet.</string>
+    <string name="chat_relay_option_5m">5 minutes</string>
+    <string name="chat_relay_option_15m">15 minutes</string>
+    <string name="chat_relay_option_1h">1 hour</string>
+    <string name="chat_relay_option_24h">24 hours</string>
+    <string name="chat_relay_current">Used for every message</string>
+    <string name="chat_relay_not_supported">Not supported yet</string>
 </resources>

@@ -1,31 +1,38 @@
 // ChatRoute - Entry point of a one-to-one conversation.
 package com.asylo.nexa.feature.chat
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.asylo.nexa.R
-import com.asylo.nexa.feature.stub.RouteStub
+import com.asylo.nexa.core.ui.ObserveAsEvents
+import com.asylo.nexa.core.ui.rememberSensitiveClipboard
+import kotlinx.coroutines.launch
 
 /**
- * Chat with [peerId] (blueprint 5.6; `ChatScreen.kt`). The shell collapses the GlobalStatusBar
- * while the IME is visible; the screen handles `imePadding` + `navigationBarsPadding`.
+ * Chat with [peerId] (blueprint 5.6). The shell collapses the GlobalStatusBar while the IME is
+ * visible; the composer handles `imePadding` + `navigationBarsPadding`.
  *
- * P5 builds:
- * - Header: avatar, title (name or Short fingerprint), subtitle fp · security · presence;
- *   (i) and header tap -> [onOpenPeer].
- * - Security banner (first item, collapsible): Open mode warning [Security settings] ->
- *   [onOpenSafety]; Trusted-only encrypted note with the incoming-auth disclaimer.
- * - Composer gate replacing the composer: not trusted [Verify & trust] -> [onVerifyPeer]
- *   [Use Open mode] -> [onOpenSafety]; no key [Connect now] (`ensureActiveConnection`);
- *   blocked [Unblock] (`setPeerVisibility`).
- * - LazyColumn(reverseLayout) keyed by id, day headers, bubbles (outgoing right, PrimaryContainer),
- *   delivery footer (DeliveryStateIcon + TtlIndicator, 48dp tap -> Message info sheet), "new"
- *   pill; optimistic Sending bubble keyed by clientId; failures return the text to the composer.
- * - Sheets (local state): Message info, Relay window (the "1h" chip never cycles). Attach / mic ->
- *   snackbar "Not available yet". Long-press: Copy (sensitive), Retry, Info.
- * - Data: `MessagingRepository.observeConversation/sendText` (appScope), peerContacts,
- *   `identityRepository.getPeerPublicKey`, security mode, connectivity; draft in SavedStateHandle.
+ * - Header: identicon, name or Short fingerprint, fingerprint · security chip (Open / Encrypted)
+ *   · presence; header tap and (i) -> [onOpenPeer].
+ * - Security banner (first item, collapsible): Open-mode warning or the Trusted-only note, both
+ *   with the incoming-messages disclaimer; [Security settings] -> [onOpenSafety].
+ * - Composer gates: not trusted [Verify & trust] -> [onVerifyPeer], [Use Open mode] ->
+ *   [onOpenSafety]; no key [Connect now]; blocked [Unblock].
+ * - Optimistic sends, "Not sent · reason" + Retry, Message info and Relay window sheets.
+ * - The draft lives in a saveable `TextFieldState` (route args are passed explicitly; no
+ *   SavedStateHandle per entry).
  *
  * @param onBack pops the chat.
  * @param onOpenPeer opens PeerDetail for [peerId].
@@ -41,5 +48,51 @@ fun ChatRoute(
     onVerifyPeer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    RouteStub(title = stringResource(R.string.stub_title_chat), onBack = onBack, modifier = modifier)
+    val provided = LocalChatDependencies.current
+    val viewModel: ChatViewModel = viewModel(
+        key = "chat:$peerId",
+        factory = ChatViewModel.factory(peerId, provided),
+    )
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val draft = rememberTextFieldState()
+    val listState = rememberLazyListState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val clipboard = rememberSensitiveClipboard()
+    val clipLabel = stringResource(R.string.chat_copy)
+    val copied = stringResource(R.string.chat_copied)
+
+    ObserveAsEvents(viewModel.events) { event ->
+        when (event) {
+            is ChatEvent.Snackbar -> scope.launch { snackbarHostState.showSnackbar(event.message.asString(context)) }
+            is ChatEvent.RestoreDraft -> if (draft.text.isEmpty()) draft.setTextAndPlaceCursorAtEnd(event.text)
+            is ChatEvent.ClearDraftIfEquals -> if (draft.text.toString().trim() == event.text) draft.clearText()
+            is ChatEvent.CopyText -> {
+                clipboard.copy(clipLabel, event.text)
+                scope.launch { snackbarHostState.showSnackbar(copied) }
+            }
+        }
+    }
+
+    val navigation = remember(onBack, onOpenPeer, onOpenSafety, onVerifyPeer) {
+        ChatNavigation(onBack = onBack, onOpenPeer = onOpenPeer, onOpenSafety = onOpenSafety, onVerifyPeer = onVerifyPeer)
+    }
+    ChatScreen(
+        state = state,
+        draft = draft,
+        onAction = viewModel::onAction,
+        onSend = {
+            val text = draft.text.toString()
+            if (text.isNotBlank()) {
+                draft.clearText()
+                viewModel.onAction(ChatAction.Send(text))
+                scope.launch { listState.scrollToItem(0) }
+            }
+        },
+        navigation = navigation,
+        modifier = modifier,
+        snackbarHostState = snackbarHostState,
+        listState = listState,
+    )
 }

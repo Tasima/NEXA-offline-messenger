@@ -1,6 +1,7 @@
 package com.asylo.nexa.shell
 
 import android.content.Intent
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -17,6 +18,17 @@ import com.asylo.nexa.core.designsystem.component.statusbar.GLOBAL_STATUS_BAR_TA
 import com.asylo.nexa.core.domain.model.SessionState
 import com.asylo.nexa.core.navigation.NotificationRoute
 import com.asylo.nexa.core.navigation.NotificationTarget
+import com.asylo.nexa.feature.chat.CHAT_SCREEN_TAG
+import com.asylo.nexa.feature.chat.ChatDependencies
+import com.asylo.nexa.feature.chat.FakeDeviceStatus
+import com.asylo.nexa.feature.chat.FakeMessagingRepository
+import com.asylo.nexa.feature.chat.FakeNetworkingRepository
+import com.asylo.nexa.feature.chat.FakePeerKeys
+import com.asylo.nexa.feature.chat.FakeSecuritySettings
+import com.asylo.nexa.feature.chat.LocalChatDependencies
+import com.asylo.nexa.feature.conversations.CONVERSATIONS_SCREEN_TAG
+import com.asylo.nexa.feature.conversations.ConversationsDependencies
+import com.asylo.nexa.feature.conversations.LocalConversationsDependencies
 import com.asylo.nexa.feature.stub.ROUTE_STUB_TAG_PREFIX
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -38,11 +50,25 @@ class NexaRootTest {
     private val shell = FakeShell(knownPeers = setOf(peer))
 
     private fun stub(title: String) = rule.onNodeWithTag(ROUTE_STUB_TAG_PREFIX + title)
+    private fun chats() = rule.onNodeWithTag(CONVERSATIONS_SCREEN_TAG)
+
+    // P5 chat screens build real ViewModels: give them fakes instead of AppModule (libsodium, Nearby).
+    private val messaging = FakeMessagingRepository()
+    private val networking = FakeNetworkingRepository()
+    private val conversationsDeps = ConversationsDependencies(
+        messaging, networking, session, shell.mesh, FakeDeviceStatus(shell.device.value), localDeviceId = { "local" },
+    )
+    private val chatDeps = ChatDependencies(messaging, networking, FakePeerKeys(), FakeSecuritySettings())
     private fun tab(label: String) = rule.onNode(hasText(label) and isSelectable())
 
     private fun setRoot(): AuthGateViewModel {
         val gate = AuthGateViewModel(session, SavedStateHandle())
-        rule.setContent { NexaRoot(authGate = gate, deps = shell.deps) }
+        rule.setContent {
+            CompositionLocalProvider(
+                LocalConversationsDependencies provides conversationsDeps,
+                LocalChatDependencies provides chatDeps,
+            ) { NexaRoot(authGate = gate, deps = shell.deps) }
+        }
         return gate
     }
 
@@ -62,7 +88,7 @@ class NexaRootTest {
         session.session.value = SessionState.SignedIn(account())
         rule.waitForIdle()
 
-        stub("Chats").assertIsDisplayed()
+        chats().assertIsDisplayed()
         rule.onNodeWithTag(GLOBAL_STATUS_BAR_TAG).assertIsDisplayed()
         tab("Chats").assertIsSelected()
         tab("Nearby").assertIsNotSelected()
@@ -92,7 +118,7 @@ class NexaRootTest {
     fun sign_out_returns_to_welcome() {
         session.session.value = SessionState.SignedIn(account())
         setRoot()
-        stub("Chats").assertIsDisplayed()
+        chats().assertIsDisplayed()
         session.session.value = SessionState.SignedOut
         rule.waitForIdle()
         stub("Welcome to NEXA").assertIsDisplayed()
@@ -109,7 +135,7 @@ class NexaRootTest {
 
         session.session.value = SessionState.SignedIn(account())
         rule.waitForIdle()
-        stub("Chat").assertIsDisplayed()
+        rule.onNodeWithTag(CHAT_SCREEN_TAG).assertIsDisplayed()
         assertNull(gate.pendingDeepLink.value)
     }
 
