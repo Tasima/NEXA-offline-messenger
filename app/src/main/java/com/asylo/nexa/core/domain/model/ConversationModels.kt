@@ -11,7 +11,10 @@ data class ConversationMessage(
     val isOutgoing: Boolean,
     /** Null for incoming messages. */
     val delivery: DeliveryState?,
-    /** End of the 1h relay window while the message is still queued or forwarded. */
+    /**
+     * End of DTN's store-and-forward window (bundle creation + TTL) while the message is still
+     * queued or forwarded; null otherwise, and always null for incoming messages.
+     */
     val relayWindowEndsAt: Long?,
 )
 
@@ -22,4 +25,6 @@ data class ConversationSummary(
     val lastAt: Long,
     val lastIsOutgoing: Boolean,
     val lastDelivery: DeliveryState?,
+    /** [ConversationMessage.relayWindowEndsAt] of the last message: set only while it is queued or forwarded. */
+    val lastRelayWindowEndsAt: Long? = null,
 )

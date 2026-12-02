@@ -225,13 +225,20 @@ class MessagingEngine(
             return SendResult.Failed(if (trustedOnly) SendFailure.RECIPIENT_NOT_TRUSTED else SendFailure.PEER_BLOCKED)
         }
 
+        // Stored with the bundle's own creation time while DTN holds it, so timestamp + TTL is
+        // exactly the window DTN keeps retrying for (bundles sent directly are already gone).
+        val sentAt = bundleCreatedAt(bundleId) ?: startedAt
         val saved = runCatching {
-            center.saveOutgoingMessage(bundleId, peerDeviceId, OUTGOING_TEXT_PAYLOAD, bytes, startedAt)
+            center.saveOutgoingMessage(bundleId, peerDeviceId, OUTGOING_TEXT_PAYLOAD, bytes, sentAt)
         }.onFailure { DataLog.e(TAG, "Failed to persist outgoing message", it) }.getOrDefault(false)
-        if (saved) rememberOwnBundle(owner, bundleId, startedAt) else DataLog.w(TAG, "Outgoing message was sent but not stored")
+        if (saved) rememberOwnBundle(owner, bundleId, sentAt) else DataLog.w(TAG, "Outgoing message was sent but not stored")
         _conversationChanges.emit(peerDeviceId)
         return SendResult.Sent(bundleId)
     }
+
+    private fun bundleCreatedAt(bundleId: String): Long? =
+        runCatching { transport.relayQueueSnapshot().own.firstOrNull { it.bundleId == bundleId }?.createdAt }
+            .getOrNull()
 
     private suspend fun queryConversation(peer: String, owner: String, limit: Int): List<StoredMessageEntity> =
         runCatching { store.getConversationMessages(deviceId(), peer, owner, limit.takeIf { it > 0 }) }

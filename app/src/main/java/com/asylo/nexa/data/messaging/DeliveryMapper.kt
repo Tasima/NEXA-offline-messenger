@@ -26,7 +26,11 @@ object DeliveryMapper {
         null -> DeliveryState.UNKNOWN
     }
 
-    /** End of the store-and-forward window, only while the message may still move. */
+    /**
+     * End of the store-and-forward window, only while the message may still move. DTN drops a
+     * bundle once it is older than the TTL; an outgoing message is stored with its bundle's
+     * creation time ([MessagingEngine]), so this is the real window.
+     */
     fun relayWindowEndsAt(timestampMillis: Long, delivery: DeliveryState?): Long? = when (delivery) {
         DeliveryState.QUEUED, DeliveryState.FORWARDED -> timestampMillis + DTNConfig.STORE_AND_FORWARD_TTL_MS
         else -> null
@@ -74,6 +78,7 @@ object DeliveryMapper {
             lastAt = mapped.timestampMillis,
             lastIsOutgoing = mapped.isOutgoing,
             lastDelivery = mapped.delivery,
+            lastRelayWindowEndsAt = mapped.relayWindowEndsAt,
         )
     }
 

@@ -79,6 +79,22 @@ class DeliveryMapperTest {
         assertEquals(42, summary.lastAt)
         assertTrue(summary.lastIsOutgoing)
         assertEquals(DeliveryState.UNKNOWN, summary.lastDelivery)
+        assertNull(summary.lastRelayWindowEndsAt)
+    }
+
+    @Test
+    fun toSummary_relayWindowOnlyWhileTheLastOutgoingMessageIsQueuedOrForwarded() {
+        val ttl = DTNConfig.STORE_AND_FORWARD_TTL_MS
+        val out = stored("b1", LOCAL_DEVICE, PEER, "hi", 42, payloadType = 0)
+        val inc = stored("b2", PEER, LOCAL_DEVICE, "yo", 50, payloadType = DTNConfig.TYPE_P2P_MESSAGE)
+        fun windowWith(state: DTNMessageState) = DeliveryMapper.toSummary(out, LOCAL_DEVICE, mapOf("b1" to state)).lastRelayWindowEndsAt
+
+        assertEquals(42 + ttl, windowWith(DTNMessageState.PENDING))
+        assertEquals(42 + ttl, windowWith(DTNMessageState.IN_MESH))
+        assertNull(windowWith(DTNMessageState.DELIVERED))
+        assertNull(windowWith(DTNMessageState.EXPIRED))
+        assertNull(windowWith(DTNMessageState.FAILED))
+        assertNull(DeliveryMapper.toSummary(inc, LOCAL_DEVICE, mapOf("b2" to DTNMessageState.PENDING)).lastRelayWindowEndsAt)
     }
 
     @Test

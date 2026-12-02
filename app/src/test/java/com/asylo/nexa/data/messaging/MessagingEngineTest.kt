@@ -69,6 +69,22 @@ class MessagingEngineTest {
     }
 
     @Test
+    fun sendText_storesTheBundleCreationTimeSoTheRelayWindowIsDtns() = runTest(UnconfinedTestDispatcher()) {
+        val engine = engine()
+        transport.nextBundleId = "queued"
+        transport.snapshot = RelayQueueSnapshotRaw(own = listOf(OutboundBundleRaw("queued", PEER, 1_250L, DTNMessageState.PENDING, 0)))
+        transport.stateOnSend = DTNMessageState.PENDING
+
+        engine.sendText(PEER, "hi")
+        val saved = centers.single().saved.single()
+        assertEquals(1_250L, saved.timestamp)
+
+        store.messages += saved
+        val shown = engine.observeConversation(PEER).first().single()
+        assertEquals(1_250L + DTNConfig.STORE_AND_FORWARD_TTL_MS, shown.relayWindowEndsAt)
+    }
+
+    @Test
     fun sendText_noOwner_isNoSession() = runTest(UnconfinedTestDispatcher()) {
         owner.value = null
         val result = engine().sendText(PEER, "x")

@@ -112,9 +112,16 @@ class ChatLogicTest {
         assertTrue(MessagingUiMapper.isRetrying(end, end - 1))
         assertFalse(MessagingUiMapper.isRetrying(end, end))
         assertFalse(MessagingUiMapper.isRetrying(null, 0))
-        assertEquals(start + 60 * 60_000L, MessagingUiMapper.relayWindowEndsAt(start, DeliveryState.FORWARDED))
-        assertNull(MessagingUiMapper.relayWindowEndsAt(start, DeliveryState.DELIVERED))
-        assertNull(MessagingUiMapper.relayWindowEndsAt(start, null))
+    }
+
+    @Test
+    fun bubbles_take_the_relay_window_from_the_data_layer() {
+        // The window end comes from DTN (bundle creation + TTL); the UI never recomputes it.
+        val queued = message("q", at = 1_000L, outgoing = true, relayEndsAt = 1_000L + 37 * 60_000L)
+        val delivered = message("d", at = 2_000L, outgoing = true, delivery = DeliveryState.DELIVERED)
+        val bubbles = ChatLogic.buildItems(listOf(queued, delivered), emptyList()) { 0 }.filterIsInstance<ChatItem.Bubble>()
+        assertEquals(1_000L + 37 * 60_000L, bubbles.single { it.messageId == "q" }.relayEndsAt)
+        assertNull(bubbles.single { it.messageId == "d" }.relayEndsAt)
     }
 
     @Test
