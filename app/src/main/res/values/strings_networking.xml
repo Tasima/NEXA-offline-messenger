@@ -1,6 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Networking (Nearby tab). Add screen copy here, not in strings.xml. -->
-    <!-- P4 route stub: delete when the real screen lands. -->
-    <string name="stub_title_nearby">Nearby</string>
+    <string name="nearby_title">Nearby</string>
+    <string name="nearby_action_scan">Scan a code</string>
+    <string name="nearby_action_refresh">Restart scanning</string>
+
+    <!-- Mesh card -->
+    <string name="nearby_mesh_visible_as">Visible as “%1$s”</string>
+    <string name="nearby_mesh_visible">Visible to phones nearby</string>
+    <string name="nearby_mesh_hidden">Hidden from phones nearby</string>
+    <string name="nearby_mesh_not_visible">Not visible yet</string>
+    <string name="nearby_mesh_discoverable">Discoverable</string>
+    <string name="nearby_mesh_not_discoverable">Not discoverable</string>
+    <string name="nearby_mesh_scanning">Scanning</string>
+    <string name="nearby_mesh_not_scanning">Not scanning</string>
+    <string name="nearby_mesh_scanning_paused">Scanning paused</string>
+    <string name="nearby_mesh_name_note">Any NEXA device in range can see this name.</string>
+    <string name="nearby_mesh_battery_saver">Battery Saver is on: Android may limit scanning.</string>
+    <string name="nearby_mesh_wifi_off">Wi-Fi is off: connections can be slower.</string>
+
+    <!-- Sections and rows -->
+    <string name="nearby_section_connected">Connected</string>
+    <string name="nearby_section_in_range">In range</string>
+    <string name="nearby_section_unidentified">Not identified</string>
+    <string name="nearby_unidentified_note">These names are self-declared. Connecting exchanges device IDs and keys; compare codes in person before you trust anyone.</string>
+    <string name="nearby_section_blocked">Blocked (%1$d)</string>
+    <string name="nearby_blocked_expanded">Expanded</string>
+    <string name="nearby_blocked_collapsed">Collapsed</string>
+    <string name="nearby_blocked_expand">Show blocked devices</string>
+    <string name="nearby_blocked_collapse">Hide blocked devices</string>
+    <string name="nearby_peer_ghost">Ghost</string>
+    <string name="nearby_peer_no_key">No key yet</string>
+    <string name="nearby_peer_device">Device %1$s</string>
+    <string name="nearby_peer_unknown_name">Unnamed device</string>
+    <string name="nearby_peer_self_declared">Name is self-declared</string>
+    <string name="nearby_peer_details">Peer details</string>
+    <string name="nearby_action_message">Message</string>
+    <string name="nearby_action_connect">Connect</string>
+    <string name="nearby_action_retry">Retry</string>
+    <string name="nearby_connect_requesting">Connecting…</string>
+    <string name="nearby_connect_handshaking">Exchanging keys…</string>
+    <string name="nearby_connect_failed">Couldn\'t connect</string>
+    <string name="nearby_connect_timed_out">No response</string>
+    <string name="nearby_connect_blocked">That\'s a device you blocked, so NEXA didn\'t open a chat.</string>
+
+    <!-- Gates -->
+    <string name="nearby_gate_permissions_title">Allow nearby devices</string>
+    <string name="nearby_gate_permissions_body">NEXA finds phones around you over Bluetooth and Wi-Fi. Android may call this permission “Location”; NEXA never reads your location.</string>
+    <string name="nearby_gate_permissions_denied_body">Nearby access is turned off for NEXA in Android settings. Turn it on there to find phones around you.</string>
+    <string name="nearby_gate_allow">Allow</string>
+    <string name="nearby_gate_open_settings">Open settings</string>
+    <string name="nearby_gate_radios_title">Bluetooth is off</string>
+    <string name="nearby_gate_radios_body">NEXA needs Bluetooth to find phones nearby.</string>
+    <string name="nearby_gate_radios_wifi_body">Bluetooth and Wi-Fi are off. NEXA needs Bluetooth to find phones nearby; Wi-Fi makes connections faster.</string>
+    <string name="nearby_gate_bluetooth_settings">Bluetooth settings</string>
+    <string name="nearby_gate_wifi_settings">Wi-Fi settings</string>
+    <string name="nearby_gate_connectivity">Connectivity &amp; power</string>
+    <string name="nearby_gate_location_title">Location is off</string>
+    <string name="nearby_gate_location_body">On this Android version, finding phones nearby only works with Location on. NEXA never reads your location.</string>
+    <string name="nearby_gate_location_settings">Location settings</string>
+    <string name="nearby_gate_starting_title">Starting nearby…</string>
+    <string name="nearby_gate_failed_title">Nearby couldn\'t start</string>
+    <string name="nearby_gate_failed_body">NEXA couldn\'t start looking for phones nearby. Messages you send wait in the relay queue for up to 1 hour.</string>
+    <string name="nearby_gate_retry">Try again</string>
+    <string name="nearby_gate_not_scanning_title">Not looking for phones</string>
+    <string name="nearby_gate_not_scanning_body">NEXA isn\'t scanning right now, so new phones won\'t show up here.</string>
+    <string name="nearby_gate_start_scanning">Start scanning</string>
+    <string name="nearby_gate_paused_title">Scanning is paused</string>
+    <string name="nearby_gate_paused_body">You paused scanning until NEXA restarts. Phones that connect to you still show up here.</string>
+    <string name="nearby_gate_empty_title">Looking for NEXA devices…</string>
+    <string name="nearby_gate_empty_body">Make sure NEXA is running on their phone, or swap codes instead.</string>
+    <string name="nearby_gate_show_code">Show my code</string>
+    <string name="nearby_gate_scan_code">Scan a code</string>
+
+    <!-- Snackbars -->
+    <string name="nearby_error_discovery">Couldn\'t start scanning. Pull down to try again.</string>
+    <string name="nearby_error_advertising">Couldn\'t make this phone visible. Try Restart radios in Connectivity &amp; power.</string>
+    <string name="nearby_error_refresh">Couldn\'t restart scanning.</string>
 </resources>
