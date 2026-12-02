@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- About and Licences. Add screen copy here, not in strings.xml. -->
+    <!-- P4 route stubs: delete each block when its real screen lands. -->
+    <string name="stub_title_about">About NEXA</string>
+
+    <string name="stub_title_licenses">Licences</string>
+</resources>

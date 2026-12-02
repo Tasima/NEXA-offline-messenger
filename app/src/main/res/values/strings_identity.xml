@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Identity (You tab, Scanner, FindDevice, ProfileEdit, ChangePassword). Add screen copy here, not in strings.xml. -->
+    <!-- P4 route stubs: delete each block when its real screen lands. -->
+    <string name="stub_title_you">You</string>
+
+    <string name="stub_title_scanner">Scan a NEXA code</string>
+
+    <string name="stub_title_find_device">Find device</string>
+
+    <string name="stub_title_profile_edit">Edit profile</string>
+
+    <string name="stub_title_change_password">Change password</string>
+</resources>

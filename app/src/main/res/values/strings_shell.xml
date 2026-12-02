@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App shell (P4): tabs and placeholder copy shared by every route stub -->
+    <string name="nav_tab_chats">Chats</string>
+    <string name="nav_tab_nearby">Nearby</string>
+    <string name="nav_tab_you">You</string>
+    <string name="placeholder_screen_body">This screen is being rebuilt. Nothing you do here is sent or saved; keep using the current NEXA screens for now.</string>
+</resources>

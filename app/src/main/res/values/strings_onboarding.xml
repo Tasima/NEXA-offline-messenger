@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Onboarding (Welcome, StandardAuth, GhostSetup, PermissionsPrimer). Add screen copy here, not in strings.xml. -->
+    <!-- P4 route stubs: delete each block when its real screen lands. -->
+    <string name="stub_title_welcome">Welcome to NEXA</string>
+    <string name="stub_welcome_standard">Standard account</string>
+    <string name="stub_welcome_ghost">Ghost</string>
+    <string name="stub_welcome_sign_in">I already have an account</string>
+    <string name="stub_welcome_about">About NEXA</string>
+
+    <string name="stub_title_standard_auth">Sign in or create an account</string>
+
+    <string name="stub_title_ghost_setup">Ghost mode</string>
+
+    <string name="stub_title_permissions_primer">Set up nearby messaging</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug-only (P4 to P6): a second launcher icon, "NEXA (new)", opening the Compose shell next
+     to the legacy launcher (ui.LoginScreen -> LoginActivity). Removed at the P6 cutover. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <activity-alias
+            android:name="ui.NexaComposePreview"
+            android:exported="true"
+            android:label="@string/debug_compose_launcher_label"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+    </application>
+</manifest>

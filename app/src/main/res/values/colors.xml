@@ -3,6 +3,8 @@
 
 
 <resources>
+    <!-- Redesign (P4): window / splash background of the Compose app -->
+    <color name="nexa_black">#0A0A0C</color>
     <color name="colorPrimary">#008577</color>
     <color name="colorPrimaryDark">#00574B</color>
     <color name="colorAccent">#FDFDFD</color>

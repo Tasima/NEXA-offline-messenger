@@ -45,6 +45,14 @@ fun getNearbyPermissions(): Set<String> {
         }
     }
 
+    /** POST_NOTIFICATIONS on API 33+; empty below (notifications need no runtime grant). */
+    fun getNotificationPermissions(): Set<String> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setOf(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            emptySet()
+        }
+
     // getCameraPermissions: returns the camera permission set.
 fun getCameraPermissions(): Set<String> = setOf(Manifest.permission.CAMERA)
 

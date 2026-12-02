@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Groups (placeholder screen). Add screen copy here, not in strings.xml. -->
+    <!-- P4 route stub: delete when the real screen lands. -->
+    <string name="stub_title_groups">Groups</string>
+</resources>

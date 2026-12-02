@@ -61,6 +61,15 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.LoginScreen">
 
+        <!-- Compose shell (P4: not exported yet; the debug build adds a "NEXA (new)" launcher
+             alias for it. The ui.LoginScreen alias moves here at the P6 cutover.) -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Nexa.Splash"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Launcher -->
         <activity
             android:name=".feature.onboarding.LoginActivity"
