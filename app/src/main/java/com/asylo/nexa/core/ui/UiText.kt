@@ -18,14 +18,14 @@ import androidx.compose.ui.res.stringResource
 sealed interface UiText {
     data class Raw(val value: String) : UiText
 
-    class Res(@StringRes val id: Int, vararg val args: Any) : UiText {
+    class Res(@param:StringRes val id: Int, vararg val args: Any) : UiText {
         override fun equals(other: Any?): Boolean =
             other is Res && other.id == id && other.args.contentEquals(args)
 
         override fun hashCode(): Int = 31 * id + args.contentHashCode()
     }
 
-    class Plural(@PluralsRes val id: Int, val count: Int, vararg val args: Any) : UiText {
+    class Plural(@param:PluralsRes val id: Int, val count: Int, vararg val args: Any) : UiText {
         override fun equals(other: Any?): Boolean =
             other is Plural && other.id == id && other.count == count && other.args.contentEquals(args)
 

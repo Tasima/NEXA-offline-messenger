@@ -9,8 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.intl.Locale
-import androidx.compose.ui.text.toUpperCase
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import com.asylo.nexa.core.designsystem.preview.NexaPreviewMatrix
 import com.asylo.nexa.core.designsystem.preview.NexaPreviews
@@ -20,7 +19,7 @@ import com.asylo.nexa.core.designsystem.theme.NexaTheme
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     Text(
-        text = title.toUpperCase(Locale.current),
+        text = title.uppercase(LocalConfiguration.current.locales[0]),
         modifier = modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp)
