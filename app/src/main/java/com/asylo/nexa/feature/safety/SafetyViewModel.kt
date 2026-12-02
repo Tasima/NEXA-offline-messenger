@@ -124,6 +124,8 @@ class SafetyViewModel(
         viewModelScope.launch {
             // The session store (and this ViewModel) is cleared once signed out; finish regardless.
             withContext(NonCancellable) { runCatching { session.signOut(SignOutMode.PANIC) } }
+            // Still here only if sign-out failed: let the person try again.
+            local.update { it.copy(panic = PanicState.Idle) }
         }
     }
 
