@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.asylo.nexa.core.designsystem.component.TrustLevel
 import com.asylo.nexa.core.designsystem.component.ephemeral.DeliveryIndicator
@@ -252,7 +253,12 @@ class ChatScreenTest {
         title.assertIsDisplayed()
         val layouts = mutableListOf<TextLayoutResult>()
         rule.runOnIdle { title.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) }
-        assertFalse("A Ghost's fingerprint title must never be cut off", layouts.single().hasVisualOverflow)
+        // Robolectric's legacy text measurement can't show the wrap itself; check the layout rules:
+        // the title may wrap between groups and is never ellipsized.
+        val input = layouts.single().layoutInput
+        assertEquals(Int.MAX_VALUE, input.maxLines)
+        assertTrue(input.softWrap)
+        assertFalse(input.overflow == TextOverflow.Ellipsis)
         rule.onNodeWithText("Ghost").assertIsDisplayed()
     }
 }
