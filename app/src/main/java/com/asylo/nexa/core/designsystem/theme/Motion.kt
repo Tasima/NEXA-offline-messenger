@@ -13,7 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -69,7 +69,7 @@ fun resolveReducedMotion(preference: ReducedMotionPreference, animatorDurationSc
 fun rememberReducedMotion(preference: ReducedMotionPreference = ReducedMotionPreference.System): Boolean {
     if (LocalInspectionMode.current) return true
     val resolver = LocalContext.current.contentResolver
-    var scale by remember(resolver) { mutableStateOf(resolver.animatorDurationScale()) }
+    var scale by remember(resolver) { mutableFloatStateOf(resolver.animatorDurationScale()) }
     DisposableEffect(resolver) {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {

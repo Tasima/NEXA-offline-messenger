@@ -124,8 +124,6 @@
     <string name="status_power_low">Low %1$d%%</string>
     <string name="status_power_normal">Normal</string>
     <string name="status_power_spoken_saver">Battery saver on</string>
-    <string name="status_power_spoken_low">Battery low, %1$d percent</string>
-    <string name="status_power_spoken_critical">Battery critical, %1$d percent</string>
     <string name="status_power_spoken_normal">Power normal</string>
     <string name="status_bt_off">Bluetooth off</string>
     <string name="status_bt_idle">Bluetooth on</string>

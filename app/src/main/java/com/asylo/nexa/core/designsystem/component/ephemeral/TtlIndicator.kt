@@ -24,12 +24,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.asylo.nexa.R
 import com.asylo.nexa.core.designsystem.preview.NexaPreviewMatrix
 import com.asylo.nexa.core.designsystem.preview.NexaPreviews
 import com.asylo.nexa.core.designsystem.theme.NexaColors
@@ -142,7 +144,11 @@ private fun TtlIndicatorPreview() {
     NexaPreviewMatrix {
         Row {
             listOf(0.1f, 0.6f, 0.9f, 1f).forEach { c ->
-                TtlIndicator(consumed = { c }, remainingLabel = "", size = 32.dp)
+                TtlIndicator(
+                    consumed = { c },
+                    remainingLabel = pluralStringResource(R.plurals.common_minutes_left, 42, 42),
+                    size = 32.dp,
+                )
             }
         }
     }

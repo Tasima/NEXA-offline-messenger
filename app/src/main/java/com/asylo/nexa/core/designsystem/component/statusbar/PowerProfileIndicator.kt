@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,8 +63,8 @@ fun powerDescription(state: PowerUi, ghost: Boolean): String {
     val power = when (state) {
         PowerUi.Charging -> stringResource(R.string.status_power_charging)
         PowerUi.Saver -> stringResource(R.string.status_power_spoken_saver)
-        is PowerUi.Low -> stringResource(R.string.status_power_spoken_low, state.percent)
-        is PowerUi.Critical -> stringResource(R.string.status_power_spoken_critical, state.percent)
+        is PowerUi.Low -> pluralStringResource(R.plurals.status_power_spoken_low, state.percent, state.percent)
+        is PowerUi.Critical -> pluralStringResource(R.plurals.status_power_spoken_critical, state.percent, state.percent)
         PowerUi.Normal -> stringResource(R.string.status_power_spoken_normal)
     }
     return if (ghost) stringResource(R.string.status_ghost_marker) + ", " + power else power

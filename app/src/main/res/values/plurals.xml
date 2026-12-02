@@ -21,4 +21,12 @@
         <item quantity="one">%1$d minute left</item>
         <item quantity="other">%1$d minutes left</item>
     </plurals>
+    <plurals name="status_power_spoken_low">
+        <item quantity="one">Battery low, %1$d percent</item>
+        <item quantity="other">Battery low, %1$d percent</item>
+    </plurals>
+    <plurals name="status_power_spoken_critical">
+        <item quantity="one">Battery critical, %1$d percent</item>
+        <item quantity="other">Battery critical, %1$d percent</item>
+    </plurals>
 </resources>
