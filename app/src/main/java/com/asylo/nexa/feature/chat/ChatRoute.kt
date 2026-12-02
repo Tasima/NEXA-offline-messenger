@@ -18,6 +18,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.asylo.nexa.R
 import com.asylo.nexa.core.ui.ObserveAsEvents
 import com.asylo.nexa.core.ui.rememberSensitiveClipboard
+import com.asylo.nexa.di.LocalFeatureDependencies
 import kotlinx.coroutines.launch
 
 /**
@@ -48,10 +49,10 @@ fun ChatRoute(
     onVerifyPeer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val provided = LocalChatDependencies.current
+    val features = LocalFeatureDependencies.current
     val viewModel: ChatViewModel = viewModel(
         key = "chat:$peerId",
-        factory = ChatViewModel.factory(peerId, provided),
+        factory = ChatViewModel.factory(peerId, features),
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
     val draft = rememberTextFieldState()

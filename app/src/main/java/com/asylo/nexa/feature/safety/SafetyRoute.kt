@@ -8,7 +8,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.di.LocalFeatureDependencies
 
 /**
  * Safety (blueprint 5.16; [SafetyScreen]).
@@ -29,15 +29,16 @@ fun SafetyRoute(
     onVerifySomeone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val features = LocalFeatureDependencies.current
     val viewModel: SafetyViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
                 SafetyViewModel(
-                    settings = AppModule.settingsRepository,
-                    networking = AppModule.networkingRepository,
-                    messaging = AppModule.messagingRepository,
-                    uiPreferences = AppModule.uiPreferencesRepository,
-                    session = AppModule.sessionRepository,
+                    settings = features.settingsRepository,
+                    networking = features.networkingRepository,
+                    messaging = features.messagingRepository,
+                    uiPreferences = features.uiPreferencesRepository,
+                    session = features.sessionRepository,
                 )
             }
         },

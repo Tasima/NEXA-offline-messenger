@@ -44,7 +44,7 @@ import java.io.File
  * app shell may use the concrete classes. Every member is lazy, so nothing is built
  * before it is first needed, and the context always comes from the running [NexaApp].
  */
-object AppModule {
+object AppModule : FeatureDependencies {
 
     private const val TAG = "AppModule"
 
@@ -61,9 +61,9 @@ object AppModule {
         get() = NexaApp.getInstance().applicationContext
 
     /** Process-wide scope for work that must outlive a screen (sends, sign-out, observers). */
-    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    override val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    val deviceIdProvider: () -> String = { NexaApp.currentDeviceID }
+    override val deviceIdProvider: () -> String = { NexaApp.currentDeviceID }
 
     // --- Concrete data-layer instances (data layer and app shell only) ---
 
@@ -157,15 +157,15 @@ object AppModule {
 
     // --- Domain-facing views (what feature screens should use) ---
 
-    val accountRepository: AccountRepository get() = databaseRepository
-    val peerRepository: PeerRepository get() = databaseRepository
-    val messageRepository: MessageRepository get() = databaseRepository
-    val settingsRepository: SettingsRepository get() = sessionManager
-    val identityRepository: IdentityRepository get() = keyManager
-    val networkingRepository: NetworkingRepository get() = nearbyService
-    val sessionRepository: SessionRepository get() = sessionController
-    val messagingRepository: MessagingRepository get() = messagingEngine
-    val deviceStatusRepository: DeviceStatusRepository get() = deviceStatusRepo
-    val meshController: MeshController get() = nexaMeshController
-    val uiPreferencesRepository: UiPreferencesRepository get() = uiPreferences
+    override val accountRepository: AccountRepository get() = databaseRepository
+    override val peerRepository: PeerRepository get() = databaseRepository
+    override val messageRepository: MessageRepository get() = databaseRepository
+    override val settingsRepository: SettingsRepository get() = sessionManager
+    override val identityRepository: IdentityRepository get() = keyManager
+    override val networkingRepository: NetworkingRepository get() = nearbyService
+    override val sessionRepository: SessionRepository get() = sessionController
+    override val messagingRepository: MessagingRepository get() = messagingEngine
+    override val deviceStatusRepository: DeviceStatusRepository get() = deviceStatusRepo
+    override val meshController: MeshController get() = nexaMeshController
+    override val uiPreferencesRepository: UiPreferencesRepository get() = uiPreferences
 }

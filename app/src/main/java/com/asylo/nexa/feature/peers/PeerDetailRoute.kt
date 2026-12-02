@@ -18,7 +18,7 @@ import com.asylo.nexa.R
 import com.asylo.nexa.core.ui.ObserveAsEvents
 import com.asylo.nexa.core.ui.rememberNow
 import com.asylo.nexa.core.ui.rememberSensitiveClipboard
-import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.di.LocalFeatureDependencies
 import kotlinx.coroutines.launch
 
 /**
@@ -36,17 +36,18 @@ fun PeerDetailRoute(
     onOpenSafety: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val features = LocalFeatureDependencies.current
     val viewModel: PeerDetailViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
                 PeerDetailViewModel(
                     peerId = peerId,
-                    networking = AppModule.networkingRepository,
-                    peers = AppModule.peerRepository,
-                    identity = AppModule.identityRepository,
-                    settings = AppModule.settingsRepository,
-                    session = AppModule.sessionRepository,
-                    mesh = AppModule.meshController,
+                    networking = features.networkingRepository,
+                    peers = features.peerRepository,
+                    identity = features.identityRepository,
+                    settings = features.settingsRepository,
+                    session = features.sessionRepository,
+                    mesh = features.meshController,
                 )
             }
         },

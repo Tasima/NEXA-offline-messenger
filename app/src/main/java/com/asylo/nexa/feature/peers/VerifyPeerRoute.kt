@@ -15,7 +15,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.asylo.nexa.core.ui.ObserveAsEvents
-import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.di.LocalFeatureDependencies
 import kotlinx.coroutines.launch
 
 /**
@@ -52,15 +52,16 @@ fun VerifyPeerRoute(
     onScanQr: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val features = LocalFeatureDependencies.current
     val viewModel: VerifyPeerViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
                 VerifyPeerViewModel(
                     peerId = peerId,
-                    networking = AppModule.networkingRepository,
-                    peers = AppModule.peerRepository,
-                    identity = AppModule.identityRepository,
-                    session = AppModule.sessionRepository,
+                    networking = features.networkingRepository,
+                    peers = features.peerRepository,
+                    identity = features.identityRepository,
+                    session = features.sessionRepository,
                 )
             }
         },

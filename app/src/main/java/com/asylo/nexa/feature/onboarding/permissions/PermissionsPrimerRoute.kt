@@ -17,7 +17,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.asylo.nexa.core.permissions.PermissionGroup
 import com.asylo.nexa.core.permissions.rememberPermissionState
-import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.di.LocalFeatureDependencies
 
 /**
  * Permissions primer (blueprint 5.4). The shell opens it automatically after sign-in when Nearby
@@ -41,13 +41,14 @@ fun PermissionsPrimerRoute(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val uiPreferences = AppModule.uiPreferencesRepository
+    val features = LocalFeatureDependencies.current
+    val uiPreferences = features.uiPreferencesRepository
     val viewModel: PermissionsPrimerViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
                 PermissionsPrimerViewModel(
-                    deviceStatusRepository = AppModule.deviceStatusRepository,
-                    meshController = AppModule.meshController,
+                    deviceStatusRepository = features.deviceStatusRepository,
+                    meshController = features.meshController,
                     uiPreferences = uiPreferences,
                     firstRun = firstRun,
                     locationNeeded = Build.VERSION.SDK_INT <= Build.VERSION_CODES.R,

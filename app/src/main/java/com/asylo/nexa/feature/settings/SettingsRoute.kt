@@ -25,7 +25,7 @@ import com.asylo.nexa.core.permissions.PermissionGroup
 import com.asylo.nexa.core.permissions.PermissionState
 import com.asylo.nexa.core.permissions.PermissionStatus
 import com.asylo.nexa.core.permissions.rememberPermissionState
-import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.di.LocalFeatureDependencies
 
 /**
  * Settings (blueprint 5.15; [SettingsScreen]). Logging out changes the session; the shell
@@ -49,14 +49,15 @@ fun SettingsRoute(
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val features = LocalFeatureDependencies.current
     val viewModel: SettingsViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
                 SettingsViewModel(
-                    session = AppModule.sessionRepository,
-                    settings = AppModule.settingsRepository,
-                    identity = AppModule.identityRepository,
-                    uiPreferences = AppModule.uiPreferencesRepository,
+                    session = features.sessionRepository,
+                    settings = features.settingsRepository,
+                    identity = features.identityRepository,
+                    uiPreferences = features.uiPreferencesRepository,
                 )
             }
         },
@@ -64,7 +65,7 @@ fun SettingsRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    val askedFlags = AppModule.uiPreferencesRepository
+    val askedFlags = features.uiPreferencesRepository
     val nearby = rememberPermissionState(PermissionGroup.Nearby, askedFlags)
     val camera = rememberPermissionState(PermissionGroup.Camera, askedFlags)
     val notifications = rememberPermissionState(PermissionGroup.Notifications, askedFlags)

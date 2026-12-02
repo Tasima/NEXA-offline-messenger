@@ -18,6 +18,7 @@ import com.asylo.nexa.core.domain.repository.NetworkingRepository
 import com.asylo.nexa.core.domain.repository.SettingsRepository
 import com.asylo.nexa.core.domain.util.KeyFingerprint
 import com.asylo.nexa.core.ui.UiText
+import com.asylo.nexa.di.FeatureDependencies
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
@@ -270,10 +271,10 @@ class ChatViewModel(
         const val CONNECT_TIMEOUT_MS = 10_000L
         const val CLIENT_ID_PREFIX = "local-"
 
-        /** AppModule getters are only read inside the initializer, i.e. when the ViewModel is first built. */
-        fun factory(peerId: String, provided: ChatDependencies?) = viewModelFactory {
+        /** [features] getters are only read inside the initializer, i.e. when the ViewModel is first built. */
+        fun factory(peerId: String, features: FeatureDependencies) = viewModelFactory {
             initializer {
-                val deps = provided ?: ChatDependencies.fromAppModule()
+                val deps = ChatDependencies.from(features)
                 ChatViewModel(
                     peerId = peerId,
                     messaging = deps.messaging,

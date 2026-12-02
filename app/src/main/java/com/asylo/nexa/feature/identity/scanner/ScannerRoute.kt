@@ -19,7 +19,7 @@ import com.asylo.nexa.core.permissions.PermissionGroup
 import com.asylo.nexa.core.permissions.PermissionStatus
 import com.asylo.nexa.core.permissions.rememberPermissionState
 import com.asylo.nexa.core.ui.ObserveAsEvents
-import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.di.LocalFeatureDependencies
 
 /**
  * QR scanner (blueprint 5.11; [ScannerScreen]). Full-bleed: the shell hides the status bar.
@@ -47,13 +47,14 @@ fun ScannerRoute(
     onShowMyCode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val features = LocalFeatureDependencies.current
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val viewModel: ScannerViewModel = viewModel(
-        factory = viewModelFactory { initializer { ScannerViewModel(AppModule.deviceIdProvider) } },
+        factory = viewModelFactory { initializer { ScannerViewModel(features.deviceIdProvider) } },
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val permission = rememberPermissionState(PermissionGroup.Camera, AppModule.uiPreferencesRepository)
+    val permission = rememberPermissionState(PermissionGroup.Camera, features.uiPreferencesRepository)
     val packageManager = context.packageManager
     val hasCamera = remember(packageManager) { packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
     val hasFlash = remember(packageManager) { packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH) }

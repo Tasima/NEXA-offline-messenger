@@ -1,19 +1,19 @@
-// ChatDependencies - Domain dependencies of the Chat screen (AppModule in production).
+// ChatDependencies - Domain dependencies of the Chat screen, built from FeatureDependencies.
 package com.asylo.nexa.feature.chat
 
-import androidx.compose.runtime.staticCompositionLocalOf
 import com.asylo.nexa.core.domain.repository.DeviceStatusRepository
 import com.asylo.nexa.core.domain.repository.IdentityRepository
 import com.asylo.nexa.core.domain.repository.MeshController
 import com.asylo.nexa.core.domain.repository.MessagingRepository
 import com.asylo.nexa.core.domain.repository.NetworkingRepository
 import com.asylo.nexa.core.domain.repository.SettingsRepository
-import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.di.FeatureDependencies
+import java.util.WeakHashMap
 
 /**
- * What [ChatViewModel] is built from. Production reads the domain getters of [AppModule] lazily
- * (inside the ViewModel initializer); shell-level tests provide fakes through
- * [LocalChatDependencies] so no transport, key store or libsodium is touched.
+ * What [ChatViewModel] is built from. [ChatRoute] builds it from `LocalFeatureDependencies` inside
+ * the ViewModel initializer, so nothing (no transport, key store or libsodium) is touched before a
+ * chat opens, and tests that provide fake [FeatureDependencies] get fakes here too.
  *
  * [outbox] must be shared by every chat of the process (it outlives each Chat screen).
  */
@@ -27,22 +27,29 @@ class ChatDependencies(
     val outbox: ChatOutbox,
 ) {
     companion object {
-        /** One outbox per process, sending in the app scope and scoped to the signed-in account. */
-        private val appOutbox: ChatOutbox by lazy {
-            ChatOutbox(scope = AppModule.appScope, activeOwner = AppModule.sessionRepository.activeUserId)
-        }
-
-        fun fromAppModule(): ChatDependencies = ChatDependencies(
-            messaging = AppModule.messagingRepository,
-            networking = AppModule.networkingRepository,
-            identity = AppModule.identityRepository,
-            settings = AppModule.settingsRepository,
-            mesh = AppModule.meshController,
-            deviceStatus = AppModule.deviceStatusRepository,
-            outbox = appOutbox,
+        fun from(features: FeatureDependencies): ChatDependencies = ChatDependencies(
+            messaging = features.messagingRepository,
+            networking = features.networkingRepository,
+            identity = features.identityRepository,
+            settings = features.settingsRepository,
+            mesh = features.meshController,
+            deviceStatus = features.deviceStatusRepository,
+            outbox = ChatOutboxes.of(features),
         )
     }
 }
 
-/** Null (the default) means "use [ChatDependencies.fromAppModule]". */
-val LocalChatDependencies = staticCompositionLocalOf<ChatDependencies?> { null }
+/**
+ * One [ChatOutbox] per [FeatureDependencies] instance: a single one for the process in production
+ * (`AppModule` is an object), and a fresh one per test that provides its own fakes, so tests never
+ * share pending sends. Entries go away with their dependencies (weak keys, identity equality).
+ */
+internal object ChatOutboxes {
+    private val outboxes = WeakHashMap<FeatureDependencies, ChatOutbox>()
+
+    /** Sends in [FeatureDependencies.appScope], scoped to the signed-in account. */
+    @Synchronized
+    fun of(features: FeatureDependencies): ChatOutbox = outboxes.getOrPut(features) {
+        ChatOutbox(scope = features.appScope, activeOwner = features.sessionRepository.activeUserId)
+    }
+}
