@@ -69,6 +69,10 @@ private data class ScreenInputs(
  *   status bar while the keyboard is up.
  * - The peer key is read from the key store on [ioDispatcher] whenever the stored profile, the
  *   key-changed set or a connection attempt may have changed it.
+ * - Verify can be opened from here ("Verify & trust"). When the peer becomes TRUSTED while this
+ *   chat exists, "<name> is trusted" is announced: the watch runs in `viewModelScope`, not in the
+ *   UI state, so a change made while Verify is on top is caught and the snackbar event waits in
+ *   the channel until the chat is visible again.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModel(
@@ -130,6 +134,10 @@ class ChatViewModel(
             .distinctUntilChanged()
 
     private val screenInputs: Flow<ScreenInputs> = combine(sheet, bannerCollapsed, connecting, meshBanner, ::ScreenInputs)
+
+    init {
+        announceWhenTrusted()
+    }
 
     val state: StateFlow<ChatUiState> = combine(
         messages,
@@ -254,6 +262,21 @@ class ChatViewModel(
             }
             val message = if (updated != null) R.string.chat_unblocked else R.string.chat_unblock_failed
             emit(ChatEvent.Snackbar(UiText.Res(message)))
+        }
+    }
+
+    /** Announces a change to TRUSTED (from a known, non-trusted visibility) while this chat exists. */
+    private fun announceWhenTrusted() {
+        viewModelScope.launch {
+            var previous: PeerVisibility? = null
+            snapshot.collect { snap ->
+                val current = snap?.visibility ?: return@collect
+                if (previous != null && previous != PeerVisibility.TRUSTED && current == PeerVisibility.TRUSTED) {
+                    val title = ChatLogic.header(peerId, snap, PeerKeyState.Loading, PeerPresenceUi.Unknown).title
+                    emit(ChatEvent.Snackbar(UiText.Res(R.string.peer_detail_now_trusted, title)))
+                }
+                previous = current
+            }
         }
     }
 
