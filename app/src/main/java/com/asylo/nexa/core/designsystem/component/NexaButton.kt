@@ -142,7 +142,10 @@ private fun ButtonContent(text: String, loading: Boolean, @DrawableRes leadingIc
             )
         }
         if (loading) {
-            NexaSpinner(size = 20.dp, color = LocalContentColor.current)
+            // matchParentSize: the spinner never contributes to the measured width.
+            Box(modifier = Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+                NexaSpinner(size = 20.dp, color = LocalContentColor.current)
+            }
         }
     }
 }

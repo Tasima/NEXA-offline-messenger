@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.asylo.nexa.R
@@ -34,6 +34,9 @@ import com.asylo.nexa.core.designsystem.preview.NexaPreviewMatrix
 import com.asylo.nexa.core.designsystem.preview.NexaPreviews
 import com.asylo.nexa.core.designsystem.theme.NexaDimens
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
+
+/** Test tag of the bar's single merged, clickable node. */
+const val GLOBAL_STATUS_BAR_TAG = "nexa_global_status_bar"
 
 /** Minimum bar height for [fontScale]: 40dp, growing to the 48dp touch target at >= 1.3. */
 fun statusBarHeight(fontScale: Float, dimens: NexaDimens): Dp =
@@ -81,7 +84,7 @@ fun GlobalStatusBar(
     } else {
         stringResource(R.string.status_no_peers_connected)
     }
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .background(colors.surface)
@@ -92,7 +95,10 @@ fun GlobalStatusBar(
                 .fillMaxWidth()
                 .nexaFocusRing(RectangleShape)
                 .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onClick)
-                .clearAndSetSemantics { contentDescription = description }
+                .clearAndSetSemantics {
+                    contentDescription = description
+                    testTag = GLOBAL_STATUS_BAR_TAG
+                }
                 .heightIn(min = statusBarHeight(fontScale, NexaTheme.dimens))
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -128,6 +134,7 @@ fun GlobalStatusBar(
         // Hidden polite live region: announces only connected-count changes.
         Box(
             modifier = Modifier
+                .align(Alignment.BottomEnd)
                 .size(1.dp)
                 .clearAndSetSemantics {
                     contentDescription = countAnnouncement

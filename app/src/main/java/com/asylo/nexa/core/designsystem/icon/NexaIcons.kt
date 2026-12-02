@@ -2,6 +2,9 @@
 package com.asylo.nexa.core.designsystem.icon
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -12,11 +15,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.asylo.nexa.R
+import com.asylo.nexa.core.designsystem.preview.NexaPreviewMatrix
+import com.asylo.nexa.core.designsystem.preview.NexaPreviews
+import com.asylo.nexa.core.designsystem.theme.NexaTheme
 
 /**
  * Material Symbols Rounded (weight 400, fill 0, 24px; Apache-2.0) as white-filled vector
  * drawables, tinted at runtime. `*Fill` entries are the FILL=1 variants for selected tabs.
- * `material-icons-extended` is never used.
+ * The frozen extended Material icons artifact is never used.
  */
 @Suppress("unused")
 object NexaIcons {
@@ -111,4 +117,23 @@ fun NexaIcon(
         modifier = modifier.size(size),
         tint = tint,
     )
+}
+
+@NexaPreviews
+@Composable
+private fun NexaIconPreview() {
+    NexaPreviewMatrix {
+        val colors = NexaTheme.colors
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Image(painterResource(NexaIcons.NexaMark), contentDescription = null, modifier = Modifier.size(32.dp))
+            NexaIcon(NexaIcons.Forum, null, tint = colors.onSurfaceMuted)
+            NexaIcon(NexaIcons.ForumFill, null, tint = colors.onSurface)
+            NexaIcon(NexaIcons.Radar, null, tint = colors.onSurfaceMuted)
+            NexaIcon(NexaIcons.RadarFill, null, tint = colors.onSurface)
+            NexaIcon(NexaIcons.FingerprintFill, null, tint = colors.onSurface)
+            NexaIcon(NexaIcons.ArrowBack, null, tint = colors.primary)
+            NexaIcon(NexaIcons.Send, null, tint = colors.primary)
+            NexaIcon(NexaIcons.VisibilityOff, null, tint = colors.accent)
+        }
+    }
 }
