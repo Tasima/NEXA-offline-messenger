@@ -1,0 +1,63 @@
+// PeerDetailUiState - State, actions and one-shot events of the contact detail screen.
+package com.asylo.nexa.feature.peers
+
+import androidx.compose.runtime.Immutable
+import com.asylo.nexa.core.designsystem.component.FingerprintUi
+import com.asylo.nexa.core.designsystem.component.TrustLevel
+import com.asylo.nexa.core.ui.UiText
+
+@Immutable
+sealed interface PeerDetailUiState {
+    data object Loading : PeerDetailUiState
+
+    /** No profile for this device under the signed-in account. */
+    data object NotFound : PeerDetailUiState
+
+    /**
+     * @property fingerprint the peer's full key fingerprint; null when no key was exchanged yet.
+     * @property lastSeenAt last handshake or heartbeat; formatted relative to "now" in the UI.
+     * @property keysExchangedAt last completed key handshake, if any.
+     * @property keyChanged the key changed since the last verification (in memory only).
+     */
+    data class Content(
+        val deviceId: String,
+        val title: PeerTitleUi,
+        val isGhostPeer: Boolean,
+        val fingerprint: FingerprintUi?,
+        val trust: TrustLevel,
+        val presence: PeerPresenceUi,
+        val lastSeenAt: Long?,
+        val keysExchangedAt: Long?,
+        val keyChanged: Boolean,
+        val security: PeerSecurityUi,
+        val dialog: PeerDetailDialog? = null,
+        val busy: Boolean = false,
+    ) : PeerDetailUiState {
+        val hasKey: Boolean get() = fingerprint != null
+        val isConnected: Boolean get() = presence == PeerPresenceUi.Connected
+    }
+}
+
+enum class PeerPresenceUi { Connected, InRange, Away }
+
+/**
+ * What happens to messages you send this peer, given the security mode and trust:
+ * Open mode never encrypts; Trusted-only encrypts only for trusted peers with a key.
+ */
+enum class PeerSecurityUi { NotEncrypted, Encrypted, CantSendUntilVerified, Blocked }
+
+enum class PeerDetailDialog { ConfirmBlock, ConfirmRemoveTrust }
+
+sealed interface PeerDetailAction {
+    data object BlockClicked : PeerDetailAction
+    data object ConfirmBlock : PeerDetailAction
+    data object RemoveTrustClicked : PeerDetailAction
+    data object ConfirmRemoveTrust : PeerDetailAction
+    data object Unblock : PeerDetailAction
+    data object DismissDialog : PeerDetailAction
+    data object Disconnect : PeerDetailAction
+}
+
+sealed interface PeerDetailEvent {
+    data class ShowMessage(val text: UiText) : PeerDetailEvent
+}

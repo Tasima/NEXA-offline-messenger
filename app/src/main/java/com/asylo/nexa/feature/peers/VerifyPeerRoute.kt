@@ -1,26 +1,35 @@
 // VerifyPeerRoute - Entry point of the in-person fingerprint comparison.
 package com.asylo.nexa.feature.peers
 
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import com.asylo.nexa.R
-import com.asylo.nexa.feature.stub.RouteStub
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.asylo.nexa.core.ui.ObserveAsEvents
+import com.asylo.nexa.di.AppModule
+import kotlinx.coroutines.launch
 
 /**
- * Verify [peerId] by comparing codes (blueprint 5.8; `VerifyPeerScreen.kt`).
+ * Verify [peerId] by comparing codes (blueprint 5.8; [VerifyPeerScreen]).
  *
- * P5 builds:
- * - "Verify <name> · Compare in person or on a call you trust. Every group must match."
- * - Their code: FingerprintText(Verify, monoVerify 20sp) [Show full 64]; Your code (Surface).
- *   Groups are read one by one ("group 1 of 8").
- * - [Codes match: trust] -> `setPeerVisibility(TRUSTED)` (clears keyChanged), snackbar
- *   "<name> is trusted", then [onVerified]. [Codes don't match] -> dialog "Don't trust this
- *   device..." [Block] [Cancel].
- * - "Check device ID with QR" (Text) -> [onScanQr]. When [scannedDeviceId] arrives, show
- *   "Device ID matches. This doesn't check their code." (neutral, no check glyph) or
- *   "Different device", then call [onScannedDeviceIdConsumed]. A QR only proves the device ID.
- * - No key -> NoKey state with both buttons disabled.
+ * - Their code (Verify form, 20sp mono, "Show full" for all 64 hex) next to your own code;
+ *   each group is read on its own ("group 1 of 8").
+ * - [Codes match: trust] -> `setPeerVisibility(TRUSTED)` (clears keyChanged), then [onVerified];
+ *   the contact screen below announces "<name> is trusted". [Codes don't match] -> dialog that
+ *   offers Block (then [onBack]).
+ * - "Check device ID with QR" -> [onScanQr]. When [scannedDeviceId] arrives it is shown as
+ *   "Device ID matches. This doesn't check their code." (neutral) or "Different device", then
+ *   [onScannedDeviceIdConsumed] is called. A QR only proves the device ID.
+ * - No key -> both compare buttons disabled.
  *
  * @param scannedDeviceId device ID returned by a Verify scan for this peer, or null.
  * @param onScannedDeviceIdConsumed tell the shell the scan result was read.
@@ -36,5 +45,47 @@ fun VerifyPeerRoute(
     onScanQr: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    RouteStub(title = stringResource(R.string.stub_title_verify_peer), onBack = onBack, modifier = modifier)
+    val viewModel: VerifyPeerViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                VerifyPeerViewModel(
+                    peerId = peerId,
+                    networking = AppModule.networkingRepository,
+                    peers = AppModule.peerRepository,
+                    identity = AppModule.identityRepository,
+                    session = AppModule.sessionRepository,
+                )
+            }
+        },
+    )
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    val consumed by rememberUpdatedState(onScannedDeviceIdConsumed)
+    LaunchedEffect(scannedDeviceId) {
+        if (scannedDeviceId != null) {
+            viewModel.onAction(VerifyPeerAction.QrScanned(scannedDeviceId))
+            consumed()
+        }
+    }
+
+    ObserveAsEvents(viewModel.events) { event ->
+        when (event) {
+            VerifyPeerEvent.Verified -> onVerified()
+            VerifyPeerEvent.Blocked -> onBack()
+            is VerifyPeerEvent.ShowMessage ->
+                scope.launch { snackbarHostState.showSnackbar(event.text.asString(context)) }
+        }
+    }
+
+    VerifyPeerScreen(
+        state = state,
+        snackbarHostState = snackbarHostState,
+        onAction = viewModel::onAction,
+        onBack = onBack,
+        onScanQr = onScanQr,
+        modifier = modifier,
+    )
 }
