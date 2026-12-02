@@ -34,7 +34,7 @@ sealed interface PeerKeyState {
     data class Present(val fingerprintHex: String) : PeerKeyState
 }
 
-/** An optimistic send that exists only in the ViewModel until the stored message shows up. */
+/** An optimistic send that exists only in the [ChatOutbox] (memory) until the stored message shows up. */
 data class PendingSend(
     val clientId: String,
     val text: String,

@@ -74,6 +74,7 @@ data class ChatUiState(
     val isLoading: Boolean = true,
     val loadError: Boolean = false,
     val isConnecting: Boolean = false,
+    val meshBanner: MeshProblem? = null,
     val sheet: ChatSheet? = null,
 ) {
     /** The bubble the Message info sheet is about, if it still exists. */

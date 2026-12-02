@@ -20,6 +20,7 @@ import com.asylo.nexa.core.navigation.NotificationRoute
 import com.asylo.nexa.core.navigation.NotificationTarget
 import com.asylo.nexa.feature.chat.CHAT_SCREEN_TAG
 import com.asylo.nexa.feature.chat.ChatDependencies
+import com.asylo.nexa.feature.chat.ChatOutbox
 import com.asylo.nexa.feature.chat.FakeDeviceStatus
 import com.asylo.nexa.feature.chat.FakeMessagingRepository
 import com.asylo.nexa.feature.chat.FakeNetworkingRepository
@@ -30,6 +31,7 @@ import com.asylo.nexa.feature.conversations.CONVERSATIONS_SCREEN_TAG
 import com.asylo.nexa.feature.conversations.ConversationsDependencies
 import com.asylo.nexa.feature.conversations.LocalConversationsDependencies
 import com.asylo.nexa.feature.stub.ROUTE_STUB_TAG_PREFIX
+import kotlinx.coroutines.MainScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -58,7 +60,10 @@ class NexaRootTest {
     private val conversationsDeps = ConversationsDependencies(
         messaging, networking, session, shell.mesh, FakeDeviceStatus(shell.device.value), localDeviceId = { "local" },
     )
-    private val chatDeps = ChatDependencies(messaging, networking, FakePeerKeys(), FakeSecuritySettings())
+    private val chatDeps = ChatDependencies(
+        messaging, networking, FakePeerKeys(), FakeSecuritySettings(), shell.mesh, FakeDeviceStatus(shell.device.value),
+        ChatOutbox(MainScope(), session.activeUserId),
+    )
     private fun tab(label: String) = rule.onNode(hasText(label) and isSelectable())
 
     private fun setRoot(): AuthGateViewModel {

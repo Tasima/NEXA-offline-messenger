@@ -56,3 +56,11 @@ private fun ChatOpenPreview() {
 private fun ChatGatedPreview() {
     PreviewChat(ChatUiState(peer = PreviewPeer, sendBlock = SendBlock.NotTrusted, items = PreviewItems, isLoading = false))
 }
+
+@NexaPreviews
+@Composable
+private fun ChatMeshOffPreview() {
+    PreviewChat(
+        ChatUiState(peer = PreviewPeer, security = ChatSecurity.Open, items = PreviewItems, isLoading = false, meshBanner = MeshProblem.MeshOff),
+    )
+}

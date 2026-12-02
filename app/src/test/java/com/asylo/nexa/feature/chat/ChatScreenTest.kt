@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -14,16 +15,19 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.asylo.nexa.core.designsystem.component.TrustLevel
 import com.asylo.nexa.core.designsystem.component.ephemeral.DeliveryIndicator
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 import com.asylo.nexa.core.domain.model.SendFailure
 import com.asylo.nexa.feature.chat.component.CHAT_COMPOSER_INPUT_TAG
+import com.asylo.nexa.feature.chat.component.CHAT_MESH_STRIP_TAG
 import com.asylo.nexa.feature.chat.component.CHAT_SEND_TAG
 import com.asylo.nexa.feature.chat.info.MESSAGE_INFO_SHEET_TAG
 import com.asylo.nexa.feature.chat.info.RELAY_WINDOW_SHEET_TAG
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -115,7 +119,7 @@ class ChatScreenTest {
     }
 
     @Test
-    fun blocked_and_no_key_gates_offer_their_fix() {
+    fun blocked_gate_offers_unblock() {
         setScreen(ChatUiState(peer = peer, sendBlock = SendBlock.Blocked, isLoading = false))
         rule.onNodeWithText("You blocked this device.").assertIsDisplayed()
         rule.onNodeWithText("Unblock").performClick()
@@ -197,7 +201,10 @@ class ChatScreenTest {
         setScreen(ChatUiState(peer = peer, isLoading = false, sheet = ChatSheet.RelayWindow))
         rule.onNodeWithTag(RELAY_WINDOW_SHEET_TAG).assertExists()
         rule.onNodeWithText("Messages don't disappear", substring = true).assertExists()
-        rule.onNode(hasText("5 minutes") and hasText("Not supported yet")).assertExists()
+        listOf("5 minutes", "15 minutes", "24 hours").forEach { option ->
+            rule.onNode(hasText(option) and hasText("Not supported yet")).performScrollTo().assertIsNotEnabled()
+        }
+        rule.onNode(hasText("1 hour") and hasText("Used for every message")).performScrollTo().assertIsSelected()
     }
 
     @Test
@@ -205,7 +212,8 @@ class ChatScreenTest {
         val failed = bubble("local-1", "ok", outgoing = true, delivery = DeliveryIndicator.Failed, failure = SendFailure.RECIPIENT_NOT_TRUSTED, local = true)
         setScreen(ChatUiState(peer = peer, items = listOf(failed), isLoading = false, sheet = ChatSheet.MessageInfo("local-1")))
         rule.onNodeWithTag(MESSAGE_INFO_SHEET_TAG).assertExists()
-        rule.onNodeWithText("NEXA can't confirm when a message reaches them.").assertExists()
+        rule.onNodeWithText("This message wasn't sent and isn't saved", substring = true).assertExists()
+        rule.onNodeWithText("NEXA can't confirm when a message reaches them.").assertDoesNotExist()
         rule.onNodeWithText("Verify").performScrollTo().performClick()
         assertTrue(ChatAction.DismissSheet in actions)
         assertEquals(listOf("verify"), navigated)
@@ -217,5 +225,34 @@ class ChatScreenTest {
         rule.onNodeWithText("Couldn't load messages").assertIsDisplayed()
         rule.onNodeWithText("Try again").performClick()
         assertEquals(listOf<ChatAction>(ChatAction.RetryLoad), actions)
+    }
+
+    @Test
+    fun message_info_for_a_sending_bubble_says_it_is_still_sending() {
+        val sending = bubble("local-2", "on my way", outgoing = true, delivery = DeliveryIndicator.Sending, local = true)
+        setScreen(ChatUiState(peer = peer, items = listOf(sending), isLoading = false, sheet = ChatSheet.MessageInfo("local-2")))
+        rule.onNodeWithText("NEXA is still sending this. Leaving the chat doesn't stop it.").assertExists()
+        rule.onNodeWithText("This message wasn't sent", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Retry").assertDoesNotExist()
+    }
+
+    @Test
+    fun mesh_strip_sits_above_the_composer() {
+        setScreen(ChatUiState(peer = peer, isLoading = false, meshBanner = MeshProblem.MeshOff))
+        rule.onNodeWithTag(CHAT_MESH_STRIP_TAG).assertIsDisplayed()
+        rule.onNodeWithText("Mesh off. Messages you send wait on this phone for up to 1 hour", substring = true).assertIsDisplayed()
+        rule.onNodeWithTag(CHAT_COMPOSER_INPUT_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun ghost_header_shows_the_whole_fingerprint() {
+        val ghost = peer.copy(title = "A1B2 C3D4 E5F6 0718", titleIsFingerprint = true, shortFingerprint = null, isGhost = true)
+        setScreen(ChatUiState(peer = ghost, isLoading = false))
+        val title = rule.onNodeWithText("A1B2 C3D4 E5F6 0718", useUnmergedTree = true)
+        title.assertIsDisplayed()
+        val layouts = mutableListOf<TextLayoutResult>()
+        rule.runOnIdle { title.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) }
+        assertFalse("A Ghost's fingerprint title must never be cut off", layouts.single().hasVisualOverflow)
+        rule.onNodeWithText("Ghost").assertIsDisplayed()
     }
 }

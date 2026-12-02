@@ -15,6 +15,9 @@ import com.asylo.nexa.core.designsystem.component.TrustLevel
 import com.asylo.nexa.core.designsystem.component.ephemeral.DeliveryIndicator
 import com.asylo.nexa.core.domain.model.ConnectivityState
 import com.asylo.nexa.core.domain.model.DeliveryState
+import com.asylo.nexa.core.domain.model.DeviceStatus
+import com.asylo.nexa.core.domain.model.MeshPhase
+import com.asylo.nexa.core.domain.model.MeshStatus
 import com.asylo.nexa.core.domain.model.PeerEntity
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.model.SendFailure
@@ -34,6 +37,9 @@ sealed interface PeerPresenceUi {
     data class Away(val lastSeenMillis: Long) : PeerPresenceUi
     data object Unknown : PeerPresenceUi
 }
+
+/** A mesh problem that keeps messages from leaving this phone (radio or mesh state, not permissions). */
+enum class MeshProblem { RadiosOff, MeshOff }
 
 /** Pure rules shared by the conversation list and the chat (JVM-tested). */
 object MessagingUiMapper {
@@ -100,6 +106,17 @@ object MessagingUiMapper {
         val left = relayEndsAt - nowMillis
         if (left <= 0L) return 0
         return ceil(left.toDouble() / MINUTE_MS).toInt()
+    }
+
+    /**
+     * Both radios off, then a mesh that is neither starting nor doing any radio work (the same rule
+     * as the status bar's "Mesh off"). Null when messages can leave this phone.
+     */
+    fun meshProblem(device: DeviceStatus, mesh: MeshStatus, connectivity: ConnectivityState): MeshProblem? {
+        if (device.bluetoothEnabled == false && device.wifiEnabled == false) return MeshProblem.RadiosOff
+        val working = connectivity.isAdvertising || connectivity.isDiscovering ||
+            connectivity.connectedDeviceIds.isNotEmpty() || connectivity.connectedEndpointIds.isNotEmpty()
+        return if (working || mesh.phase == MeshPhase.Starting) null else MeshProblem.MeshOff
     }
 
     /** Bytes of a fingerprint's hex, used only as a deterministic identicon seed. */

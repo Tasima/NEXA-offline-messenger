@@ -1,5 +1,8 @@
 package com.asylo.nexa.feature.conversations
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
@@ -36,6 +39,7 @@ class ConversationsScreenTest {
 
     private val actions = mutableListOf<ConversationsAction>()
     private val opened = mutableListOf<String>()
+    private var backDispatcher: OnBackPressedDispatcher? = null
 
     private val amara = ConversationRowUi(
         peerId = AMARA,
@@ -66,7 +70,7 @@ class ConversationsScreenTest {
         trust = TrustLevel.Unverified,
     )
 
-    private fun setScreen(state: ConversationsUiState) {
+    private fun setScreen(state: ConversationsUiState, query: TextFieldState? = null) {
         val navigation = ConversationsNavigation(
             onOpenChat = { opened += "chat:$it" },
             onOpenPeer = { opened += "peer:$it" },
@@ -77,10 +81,11 @@ class ConversationsScreenTest {
             onTurnOnRadios = { opened += "radios" },
         )
         rule.setContent {
+            backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
             NexaTheme(reducedMotion = true) {
                 ConversationsScreen(
                     state = state,
-                    query = rememberTextFieldState(),
+                    query = query ?: rememberTextFieldState(),
                     onAction = { actions += it },
                     navigation = navigation,
                 )
@@ -95,6 +100,8 @@ class ConversationsScreenTest {
         rule.onNodeWithText("Amara Okafor").assertIsDisplayed()
         rule.onNodeWithText("Trusted by you").assertIsDisplayed()
         rule.onNodeWithText("You: Yes, north side").assertIsDisplayed()
+        // The glyph is never alone: a short caption says what it means.
+        rule.onNode(hasText("Amara Okafor") and hasText("Queued")).assertIsDisplayed()
         rule.onNode(hasClickAction() and hasText("Amara Okafor") and hasText("Connected")).assertIsDisplayed()
         rule.onNodeWithText("Ghost").assertIsDisplayed()
 
@@ -144,6 +151,28 @@ class ConversationsScreenTest {
         setScreen(ConversationsUiState(isLoading = false, query = "zz", empty = ConversationsEmpty.NoSearchMatch("zz")))
         rule.onNodeWithText("No matches").assertIsDisplayed()
         rule.onNodeWithText("names and key fingerprints", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun delivered_row_says_sent_directly_not_delivered() {
+        setScreen(ConversationsUiState(isLoading = false, rows = listOf(amara.copy(lastDelivery = DeliveryIndicator.Delivered))))
+        rule.onNode(hasText("Amara Okafor") and hasText("Sent directly")).assertIsDisplayed()
+    }
+
+    @Test
+    fun back_clears_the_search_query_first() {
+        val query = TextFieldState("zz")
+        setScreen(ConversationsUiState(isLoading = false, query = "zz", empty = ConversationsEmpty.NoSearchMatch("zz")), query)
+        rule.runOnIdle { backDispatcher!!.onBackPressed() }
+        rule.runOnIdle { assertEquals("", query.text.toString()) }
+    }
+
+    @Test
+    fun mesh_off_banner_promises_only_the_one_hour_window() {
+        setScreen(ConversationsUiState(isLoading = false, banner = MeshBanner.MeshOff, empty = ConversationsEmpty.NoConversations))
+        rule.onNodeWithText("wait on this phone for up to 1 hour, then NEXA stops retrying", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Open Nearby").performClick()
+        assertEquals(listOf("nearby"), opened)
     }
 
     @Test

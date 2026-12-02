@@ -3,6 +3,7 @@ package com.asylo.nexa.feature.chat
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +53,7 @@ import com.asylo.nexa.core.designsystem.theme.NexaTheme
 import com.asylo.nexa.core.ui.rememberNow
 import com.asylo.nexa.feature.chat.component.ChatBubble
 import com.asylo.nexa.feature.chat.component.ChatComposer
+import com.asylo.nexa.feature.chat.component.ChatMeshStrip
 import com.asylo.nexa.feature.chat.component.ChatTopBar
 import com.asylo.nexa.feature.chat.component.ComposerGate
 import com.asylo.nexa.feature.chat.component.DayHeader
@@ -104,25 +106,29 @@ fun ChatScreen(
             )
         },
         bottomBar = {
-            val block = state.sendBlock
-            if (block != null) {
-                ComposerGate(
-                    block = block,
-                    peerName = peerName,
-                    isConnecting = state.isConnecting,
-                    onVerify = navigation.onVerifyPeer,
-                    onOpenSafety = navigation.onOpenSafety,
-                    onConnect = { onAction(ChatAction.ConnectNow) },
-                    onUnblock = { onAction(ChatAction.Unblock) },
-                )
-            } else {
-                ChatComposer(
-                    draft = draft,
-                    onSend = onSend,
-                    onAttach = { onAction(ChatAction.Attach) },
-                    onMic = { onAction(ChatAction.Mic) },
-                    onRelayWindow = { onAction(ChatAction.OpenRelayWindow) },
-                )
+            Column {
+                // Above the composer: the shell hides the global status bar while the keyboard is up.
+                state.meshBanner?.let { ChatMeshStrip(it) }
+                val block = state.sendBlock
+                if (block != null) {
+                    ComposerGate(
+                        block = block,
+                        peerName = peerName,
+                        isConnecting = state.isConnecting,
+                        onVerify = navigation.onVerifyPeer,
+                        onOpenSafety = navigation.onOpenSafety,
+                        onConnect = { onAction(ChatAction.ConnectNow) },
+                        onUnblock = { onAction(ChatAction.Unblock) },
+                    )
+                } else {
+                    ChatComposer(
+                        draft = draft,
+                        onSend = onSend,
+                        onAttach = { onAction(ChatAction.Attach) },
+                        onMic = { onAction(ChatAction.Mic) },
+                        onRelayWindow = { onAction(ChatAction.OpenRelayWindow) },
+                    )
+                }
             }
         },
         snackbarHost = { NexaSnackbarHost(snackbarHostState) },

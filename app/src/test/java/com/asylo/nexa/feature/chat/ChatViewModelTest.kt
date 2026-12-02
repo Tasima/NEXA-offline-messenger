@@ -3,16 +3,23 @@ package com.asylo.nexa.feature.chat
 import com.asylo.nexa.R
 import com.asylo.nexa.core.designsystem.component.TrustLevel
 import com.asylo.nexa.core.designsystem.component.ephemeral.DeliveryIndicator
+import androidx.lifecycle.viewModelScope
 import com.asylo.nexa.core.domain.model.ConnectivityState
+import com.asylo.nexa.core.domain.model.DeviceStatus
+import com.asylo.nexa.core.domain.model.MeshPhase
+import com.asylo.nexa.core.domain.model.MeshStatus
 import com.asylo.nexa.core.domain.model.MessagingSecurityMode
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.model.SendFailure
 import com.asylo.nexa.core.domain.model.SendResult
 import com.asylo.nexa.core.domain.util.KeyFingerprint
 import com.asylo.nexa.core.ui.UiText
+import com.asylo.nexa.shell.FakeMeshController
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -35,6 +42,9 @@ class ChatViewModelTest {
     private val networking = FakeNetworkingRepository()
     private val keys = FakePeerKeys()
     private val settings = FakeSecuritySettings()
+    private val mesh = FakeMeshController()
+    private val device = FakeDeviceStatus()
+    private val owner = MutableStateFlow<String?>("me")
     private val events = mutableListOf<ChatEvent>()
     private var now = 1_700_000_000_000L
     private var clientIds = 0
@@ -51,13 +61,16 @@ class ChatViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.viewModel(): ChatViewModel {
+    private fun TestScope.viewModel(outbox: ChatOutbox = ChatOutbox(backgroundScope, owner)): ChatViewModel {
         val vm = ChatViewModel(
             peerId = AMARA,
             messaging = messaging,
             networking = networking,
             identity = keys,
             settings = settings,
+            mesh = mesh,
+            deviceStatus = device,
+            outbox = outbox,
             ioDispatcher = dispatcher,
             clock = { now },
             offsetAt = { 0 },
@@ -265,5 +278,58 @@ class ChatViewModelTest {
         assertFalse(vm.state.value.bannerCollapsed)
         vm.onAction(ChatAction.ToggleSecurityBanner)
         assertTrue(vm.state.value.bannerCollapsed)
+    }
+
+    @Test
+    fun resending_a_failed_text_from_the_composer_drops_the_old_failed_bubble() = runTest(dispatcher) {
+        val vm = viewModel()
+        messaging.sendResults += SendResult.Failed(SendFailure.UNKNOWN)
+        vm.onAction(ChatAction.Send("hello"))
+        assertTrue(vm.bubbles().single().canRetry)
+
+        vm.onAction(ChatAction.Send("hello "))
+        val bubble = vm.bubbles().single()
+        assertEquals("local-c2", bubble.key)
+        assertFalse(bubble.canRetry)
+    }
+
+    @Test
+    fun a_failure_after_the_chat_closed_shows_when_it_opens_again() = runTest(dispatcher) {
+        val outbox = ChatOutbox(backgroundScope, owner)
+        val first = viewModel(outbox)
+        val gate = CompletableDeferred<Unit>()
+        messaging.sendGate = gate
+        messaging.sendResults += SendResult.Failed(SendFailure.UNKNOWN)
+        first.onAction(ChatAction.Send("on my way"))
+        first.viewModelScope.cancel() // the user left the chat while NEXA was still connecting
+
+        gate.complete(Unit)
+        val reopened = viewModel(outbox).bubbles().single()
+        assertEquals("on my way", reopened.text)
+        assertTrue(reopened.canRetry)
+        assertTrue(events.none { it is ChatEvent.RestoreDraft })
+    }
+
+    @Test
+    fun failed_sends_of_another_account_are_not_shown() = runTest(dispatcher) {
+        val outbox = ChatOutbox(backgroundScope, owner)
+        messaging.sendResults += SendResult.Failed(SendFailure.UNKNOWN)
+        viewModel(outbox).onAction(ChatAction.Send("private"))
+        owner.value = "someone-else"
+        assertTrue(viewModel(outbox).bubbles().isEmpty())
+    }
+
+    @Test
+    fun mesh_strip_follows_radios_and_mesh_state() = runTest(dispatcher) {
+        val vm = viewModel()
+        assertNull(vm.state.value.meshBanner)
+
+        networking.connectivity.value = ConnectivityState()
+        assertEquals(MeshProblem.MeshOff, vm.state.value.meshBanner)
+        mesh.status.value = MeshStatus(phase = MeshPhase.Starting)
+        assertNull(vm.state.value.meshBanner)
+
+        device.status.value = DeviceStatus(bluetoothEnabled = false, wifiEnabled = false)
+        assertEquals(MeshProblem.RadiosOff, vm.state.value.meshBanner)
     }
 }

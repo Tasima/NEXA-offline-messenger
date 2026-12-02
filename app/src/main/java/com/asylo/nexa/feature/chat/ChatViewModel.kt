@@ -9,9 +9,10 @@ import com.asylo.nexa.R
 import com.asylo.nexa.core.domain.model.ConversationMessage
 import com.asylo.nexa.core.domain.model.MessagingSecurityMode
 import com.asylo.nexa.core.domain.model.PeerVisibility
-import com.asylo.nexa.core.domain.model.SendFailure
 import com.asylo.nexa.core.domain.model.SendResult
+import com.asylo.nexa.core.domain.repository.DeviceStatusRepository
 import com.asylo.nexa.core.domain.repository.IdentityRepository
+import com.asylo.nexa.core.domain.repository.MeshController
 import com.asylo.nexa.core.domain.repository.MessagingRepository
 import com.asylo.nexa.core.domain.repository.NetworkingRepository
 import com.asylo.nexa.core.domain.repository.SettingsRepository
@@ -19,6 +20,7 @@ import com.asylo.nexa.core.domain.util.KeyFingerprint
 import com.asylo.nexa.core.ui.UiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -48,15 +50,22 @@ private sealed interface MessagesLoad {
 
 private data class PeerInputs(val snapshot: PeerSnapshot?, val key: PeerKeyState, val presence: PeerPresenceUi)
 
-private data class ScreenInputs(val sheet: ChatSheet?, val bannerCollapsed: Boolean, val connecting: Boolean)
+private data class ScreenInputs(
+    val sheet: ChatSheet?,
+    val bannerCollapsed: Boolean,
+    val connecting: Boolean,
+    val meshBanner: MeshProblem?,
+)
 
 /**
  * Chat with [peerId].
  *
- * - Sends go through [MessagingRepository.sendText], which runs in the app scope, so leaving the
- *   screen never loses a half-finished send. A Sending bubble keyed by a client id appears at once;
- *   on success the id maps to the bundle id so the list key stays stable; on failure the bubble
- *   shows "Not sent", nothing is stored and the text goes back to the composer.
+ * - Sends go through [ChatOutbox] (app scope), so leaving the screen never loses a half-finished
+ *   send or its failure. A Sending bubble keyed by a client id appears at once; on success the id
+ *   maps to the bundle id so the list key stays stable; on failure the bubble shows "Not sent",
+ *   nothing is stored and, while this chat is open, the text goes back to the composer.
+ * - A mesh strip (radios off / mesh off) sits above the composer: the shell collapses the global
+ *   status bar while the keyboard is up.
  * - The peer key is read from the key store on [ioDispatcher] whenever the stored profile, the
  *   key-changed set or a connection attempt may have changed it.
  */
@@ -67,6 +76,9 @@ class ChatViewModel(
     private val networking: NetworkingRepository,
     private val identity: IdentityRepository,
     private val settings: SettingsRepository,
+    private val mesh: MeshController,
+    private val deviceStatus: DeviceStatusRepository,
+    private val outbox: ChatOutbox,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
     private val offsetAt: (Long) -> Int = MessageDays::defaultOffset,
@@ -76,7 +88,6 @@ class ChatViewModel(
     private val eventChannel = Channel<ChatEvent>(Channel.BUFFERED)
     val events: Flow<ChatEvent> = eventChannel.receiveAsFlow()
 
-    private val pending = MutableStateFlow<List<PendingSend>>(emptyList())
     private val sheet = MutableStateFlow<ChatSheet?>(null)
     private val bannerCollapsed = MutableStateFlow(false)
     private val connecting = MutableStateFlow(false)
@@ -113,11 +124,15 @@ class ChatViewModel(
         PeerInputs(snap, key, shown)
     }
 
-    private val screenInputs: Flow<ScreenInputs> = combine(sheet, bannerCollapsed, connecting, ::ScreenInputs)
+    private val meshBanner: Flow<MeshProblem?> =
+        combine(deviceStatus.status, mesh.status, networking.connectivity, MessagingUiMapper::meshProblem)
+            .distinctUntilChanged()
+
+    private val screenInputs: Flow<ScreenInputs> = combine(sheet, bannerCollapsed, connecting, meshBanner, ::ScreenInputs)
 
     val state: StateFlow<ChatUiState> = combine(
         messages,
-        pending,
+        outbox.pending(peerId),
         peerInputs,
         settings.messagingSecurityModeFlow,
         screenInputs,
@@ -162,6 +177,7 @@ class ChatViewModel(
             isLoading = load is MessagesLoad.Loading,
             loadError = load is MessagesLoad.Failed,
             isConnecting = screen.connecting,
+            meshBanner = screen.meshBanner,
             sheet = screen.sheet,
         )
     }
@@ -185,34 +201,21 @@ class ChatViewModel(
             return
         }
         val clientId = CLIENT_ID_PREFIX + newClientId()
-        pending.update { it + PendingSend(clientId, text, clock(), PendingStatus.Sending) }
-        launchSend(clientId, text)
+        // Also drops a failed bubble with the same text: it was put back in the composer and re-sent.
+        val result = outbox.send(peerId, clientId, text, clock()) { messaging.sendText(peerId, text) }
+        restoreDraftOnFailure(text, result)
     }
 
     private fun retry(key: String) {
-        val target = pending.value.firstOrNull { it.clientId == key && it.status is PendingStatus.Failed } ?: return
-        pending.update { list ->
-            list.map { if (it.clientId == key) it.copy(status = PendingStatus.Sending, createdAtMillis = clock()) else it }
-        }
-        emit(ChatEvent.ClearDraftIfEquals(target.text))
-        launchSend(key, target.text)
+        val retried = outbox.retry(peerId, key, clock()) { text -> messaging.sendText(peerId, text) } ?: return
+        emit(ChatEvent.ClearDraftIfEquals(retried.text))
+        restoreDraftOnFailure(retried.text, retried.result)
     }
 
-    private fun launchSend(clientId: String, text: String) {
+    /** Only while this chat is open; after it closes the failed bubble (with Retry) is the record. */
+    private fun restoreDraftOnFailure(text: String, result: Deferred<SendResult>) {
         viewModelScope.launch {
-            val result = try {
-                messaging.sendText(peerId, text)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                SendResult.Failed(SendFailure.UNKNOWN)
-            }
-            val status = when (result) {
-                is SendResult.Sent -> PendingStatus.Sent(result.messageId)
-                is SendResult.Failed -> PendingStatus.Failed(result.reason)
-            }
-            pending.update { list -> list.map { if (it.clientId == clientId) it.copy(status = status) else it } }
-            if (result is SendResult.Failed) emit(ChatEvent.RestoreDraft(text))
+            if (result.await() is SendResult.Failed) emit(ChatEvent.RestoreDraft(text))
         }
     }
 
@@ -257,6 +260,11 @@ class ChatViewModel(
         eventChannel.trySend(event)
     }
 
+    override fun onCleared() {
+        // Sent entries only kept list keys stable while this chat was open; their messages are stored.
+        outbox.forgetSent(peerId)
+    }
+
     companion object {
         private const val STOP_TIMEOUT_MS = 5_000L
         const val CONNECT_TIMEOUT_MS = 10_000L
@@ -272,6 +280,9 @@ class ChatViewModel(
                     networking = deps.networking,
                     identity = deps.identity,
                     settings = deps.settings,
+                    mesh = deps.mesh,
+                    deviceStatus = deps.deviceStatus,
+                    outbox = deps.outbox,
                 )
             }
         }

@@ -5,12 +5,12 @@ import com.asylo.nexa.core.designsystem.component.TrustLevel
 import com.asylo.nexa.core.domain.model.ConnectivityState
 import com.asylo.nexa.core.domain.model.ConversationSummary
 import com.asylo.nexa.core.domain.model.DeviceStatus
-import com.asylo.nexa.core.domain.model.MeshPhase
 import com.asylo.nexa.core.domain.model.MeshStatus
 import com.asylo.nexa.core.domain.model.PeerEntity
 import com.asylo.nexa.core.domain.model.PeerProfile
 import com.asylo.nexa.core.domain.util.IdentityDisplay
 import com.asylo.nexa.core.domain.util.KeyFingerprint
+import com.asylo.nexa.feature.chat.MeshProblem
 import com.asylo.nexa.feature.chat.MessagingUiMapper
 import com.asylo.nexa.feature.chat.PeerPresenceUi
 
@@ -109,8 +109,8 @@ object ConversationsLogic {
     }
 
     /**
-     * Only blocking problems: no Nearby permission, then both radios off, then a mesh that is
-     * neither starting nor doing any radio work (the same rule as the status bar's "Mesh off").
+     * Only blocking problems: no Nearby permission, then [MessagingUiMapper.meshProblem] (both
+     * radios off, then a mesh that is neither starting nor doing any radio work).
      */
     fun banner(
         nearbyGranted: Boolean,
@@ -119,10 +119,11 @@ object ConversationsLogic {
         connectivity: ConnectivityState,
     ): MeshBanner? {
         if (!nearbyGranted) return MeshBanner.NoAccess
-        if (device.bluetoothEnabled == false && device.wifiEnabled == false) return MeshBanner.RadiosOff
-        val working = connectivity.isAdvertising || connectivity.isDiscovering ||
-            connectivity.connectedDeviceIds.isNotEmpty() || connectivity.connectedEndpointIds.isNotEmpty()
-        return if (working || mesh.phase == MeshPhase.Starting) null else MeshBanner.MeshOff
+        return when (MessagingUiMapper.meshProblem(device, mesh, connectivity)) {
+            MeshProblem.RadiosOff -> MeshBanner.RadiosOff
+            MeshProblem.MeshOff -> MeshBanner.MeshOff
+            null -> null
+        }
     }
 
     /** Known peers without a conversation, blocked and self excluded; nearest and newest first. */
