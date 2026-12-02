@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -63,6 +64,7 @@ fun ProfileEditRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val savedMessage = stringResource(R.string.identity_profile_saved)
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) viewModel.onAction(ProfileEditAction.PhotoPicked(uri.toString()))
     }
@@ -82,7 +84,7 @@ fun ProfileEditRoute(
         when (event) {
             ProfileEditEvent.Close -> close()
             ProfileEditEvent.Saved -> scope.launch {
-                launch { snackbarHostState.showSnackbar(context.getString(R.string.identity_profile_saved)) }
+                launch { snackbarHostState.showSnackbar(savedMessage) }
                 delay(SAVED_DWELL_MS)
                 close()
             }

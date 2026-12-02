@@ -11,6 +11,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -45,6 +46,7 @@ fun ChangePasswordRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val changedMessage = stringResource(R.string.identity_password_changed)
     // Leave exactly once: the post-success dwell and a back press must not both pop.
     var finished by remember { mutableStateOf(false) }
     val finish = { leave: () -> Unit ->
@@ -59,7 +61,7 @@ fun ChangePasswordRoute(
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             ChangePasswordEvent.Changed -> scope.launch {
-                launch { snackbarHostState.showSnackbar(context.getString(R.string.identity_password_changed)) }
+                launch { snackbarHostState.showSnackbar(changedMessage) }
                 delay(SAVED_DWELL_MS)
                 finish(onDone)
             }

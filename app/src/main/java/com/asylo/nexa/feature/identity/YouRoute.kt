@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -58,6 +59,7 @@ fun YouRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val copiedMessage = stringResource(R.string.identity_you_fp_copied)
 
     // Each return to this tab re-reads the photo: Edit profile may have replaced it.
     LaunchedEffect(Unit) { viewModel.onAction(YouAction.Refresh) }
@@ -93,7 +95,7 @@ fun YouRoute(
         onFingerprintCopied = {
             // Android 13+ confirms clipboard copies itself; a snackbar would duplicate it.
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.identity_you_fp_copied)) }
+                scope.launch { snackbarHostState.showSnackbar(copiedMessage) }
             }
         },
         modifier = modifier,

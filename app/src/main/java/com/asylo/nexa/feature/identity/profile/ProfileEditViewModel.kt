@@ -62,10 +62,11 @@ class ProfileEditViewModel(
     private val form = MutableStateFlow(ProfileEditUiState())
     private var newPhoto: ByteArray? = null
 
-    private val fields: Flow<Fields> = snapshotFlow { readFields() }
+    /** Only a trigger: the values are read fresh below, so a late snapshot notification can't go stale. */
+    private val fieldChanges: Flow<Fields> = snapshotFlow { readFields() }
 
-    val state: StateFlow<ProfileEditUiState> = combine(form, fields, original) { current, typed, orig ->
-        evaluate(current, typed, orig)
+    val state: StateFlow<ProfileEditUiState> = combine(form, fieldChanges, original) { current, _, orig ->
+        evaluate(current, readFields(), orig)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), form.value)
 
     private val eventChannel = Channel<ProfileEditEvent>(Channel.BUFFERED)
@@ -91,7 +92,7 @@ class ProfileEditViewModel(
     private suspend fun load() {
         val account = (session.session.value as? SessionState.SignedIn)?.account
         if (account == null) {
-            form.update { it.copy(loading = false) }
+            form.update { it.copy(loading = false, loadFailed = true) }
             send(ProfileEditEvent.ShowMessage(UiText.Res(R.string.identity_profile_signed_out)))
             return
         }
@@ -106,12 +107,17 @@ class ProfileEditViewModel(
         } catch (_: Exception) {
             null
         }
-        val (first, last) = ProfileUtils.extractProfileNames(user?.deviceInfo)
-        val loaded = Original(account.userId, user?.username ?: account.username, first.orEmpty(), last.orEmpty())
+        if (user == null) {
+            form.update { it.copy(loading = false, loadFailed = true) }
+            send(ProfileEditEvent.ShowMessage(UiText.Res(R.string.identity_profile_load_failed)))
+            return
+        }
+        val (first, last) = ProfileUtils.extractProfileNames(user.deviceInfo)
+        val loaded = Original(account.userId, user.username, first.orEmpty(), last.orEmpty())
         username.setTextAndPlaceCursorAtEnd(loaded.username)
         firstName.setTextAndPlaceCursorAtEnd(loaded.firstName)
         lastName.setTextAndPlaceCursorAtEnd(loaded.lastName)
-        val photo = user?.profilePicture?.takeIf { it.isNotEmpty() }?.let { images.avatar(it) }
+        val photo = user.profilePicture?.takeIf { it.isNotEmpty() }?.let { images.avatar(it) }
         original.value = loaded
         form.update { it.copy(loading = false, photo = photo) }
         viewModelScope.launch {

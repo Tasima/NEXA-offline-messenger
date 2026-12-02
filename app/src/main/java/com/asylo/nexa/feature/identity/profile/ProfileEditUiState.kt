@@ -30,6 +30,8 @@ fun UsernameCheck.toStatus(): UsernameStatus = when (this) {
 /**
  * Edit profile. The three text fields are ViewModel-owned `TextFieldState`s; this holds the rest.
  *
+ * @property loadFailed the account couldn't be read, so nothing may be edited (saving would wipe
+ *   the stored names).
  * @property photo the current or newly picked photo (256² preview), never sent to peers.
  * @property nameReserved first + last name would read as a Ghost handle ("ghost-…").
  * @property saved the save succeeded; the screen shows a snackbar, then closes.
@@ -37,6 +39,7 @@ fun UsernameCheck.toStatus(): UsernameStatus = when (this) {
 @Immutable
 data class ProfileEditUiState(
     val loading: Boolean = true,
+    val loadFailed: Boolean = false,
     val isGhost: Boolean = false,
     val photo: ImageBitmap? = null,
     val photoChanged: Boolean = false,
@@ -48,7 +51,7 @@ data class ProfileEditUiState(
     val saved: Boolean = false,
     val showDiscardDialog: Boolean = false,
 ) {
-    val editable: Boolean get() = !loading && !saving && !saved
+    val editable: Boolean get() = !loading && !loadFailed && !saving && !saved
 
     val canSave: Boolean
         get() = editable && dirty && !photoProcessing && !nameReserved && !usernameStatus.blocksSave

@@ -79,7 +79,7 @@ class ChangePasswordViewModel(
             _state.update { it.copy(currentError = currentError, newError = newError, confirmError = confirmError) }
             return
         }
-        _state.update { it.copy(saving = true) }
+        _state.update { it.copy(saving = true, currentError = null, newError = null, confirmError = null) }
         viewModelScope.launch {
             val result = try {
                 accounts.changeCurrentUserPassword(currentText, newText)
