@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
  * - Errors: IncorrectPassword -> current field; TooShort -> new field; mismatch -> confirm.
  * - Copy: "Passwords can't be recovered; there is no server."
  * - Data: `changeCurrentUserPassword`; on success a "Password changed" snackbar, then [onDone]
- *   (the shell pops back to ProfileEdit). Ghost accounts see NotAvailable.
+ *   (the shell pops back to ProfileEdit). Ghost accounts see [GhostNotApplicableScreen].
  */
 @Composable
 fun ChangePasswordRoute(

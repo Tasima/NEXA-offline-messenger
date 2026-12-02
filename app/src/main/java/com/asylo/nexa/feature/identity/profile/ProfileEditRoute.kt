@@ -33,7 +33,7 @@ internal const val SAVED_DWELL_MS = 1_200L
 
 /**
  * Edit profile (blueprint 5.17; [ProfileEditScreen]). Standard only: a Ghost restoring a saved
- * back stack sees NotAvailable here.
+ * back stack sees [GhostNotApplicableScreen] here.
  *
  * - Top bar [Save] (enabled when dirty and valid); Back with unsaved changes -> Discard dialog.
  * - Photo: PhotoPicker (`PickVisualMedia(ImageOnly)`, no storage permission), decoded off main,
