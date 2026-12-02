@@ -44,17 +44,46 @@ class AuthGateViewModel(
 
     private val userStores = mutableMapOf<String, ViewModelStore>()
 
+    /**
+     * Scopes the signed-out screens' ViewModels. Cleared as soon as someone signs in, so typed
+     * credentials never outlive the onboarding flow or reappear for the next person after sign-out.
+     */
+    val onboardingStore = ViewModelStore()
+
+    /**
+     * While true, the signed-out graph stays on screen even after the session becomes SignedIn, so
+     * GhostSetup can show its Ready step before the user taps "Enter NEXA".
+     */
+    val holdOnboarding: StateFlow<Boolean> = savedState.getStateFlow(KEY_HOLD_ONBOARDING, false)
+
     init {
         viewModelScope.launch { sessionRepository.restore() }
         viewModelScope.launch {
             session.collect { state ->
                 when (state) {
                     SessionState.Loading -> Unit
-                    SessionState.SignedOut -> clearStores(keep = null)
-                    is SessionState.SignedIn -> clearStores(keep = state.account.userId)
+                    SessionState.SignedOut -> {
+                        savedState[KEY_HOLD_ONBOARDING] = false
+                        clearStores(keep = null)
+                    }
+                    is SessionState.SignedIn -> {
+                        if (!holdOnboarding.value) onboardingStore.clear()
+                        clearStores(keep = state.account.userId)
+                    }
                 }
             }
         }
+    }
+
+    /** Keeps onboarding visible across the coming sign-in (GhostSetup calls it before creating). */
+    fun holdOnboarding() {
+        savedState[KEY_HOLD_ONBOARDING] = true
+    }
+
+    /** Lets the signed-in graph take over and drops the onboarding ViewModels. */
+    fun releaseOnboarding() {
+        savedState[KEY_HOLD_ONBOARDING] = false
+        if (session.value is SessionState.SignedIn) onboardingStore.clear()
     }
 
     /** Whether the splash screen should stay on screen. */
@@ -89,10 +118,12 @@ class AuthGateViewModel(
 
     override fun onCleared() {
         clearStores(keep = null)
+        onboardingStore.clear()
     }
 
     companion object {
         private const val KEY_DEEP_LINK = "pending_deep_link"
+        private const val KEY_HOLD_ONBOARDING = "hold_onboarding"
 
         val Factory = viewModelFactory {
             initializer { AuthGateViewModel(AppModule.sessionRepository, createSavedStateHandle()) }

@@ -99,6 +99,37 @@ class AuthGateViewModelTest {
         assertEquals(setOf("u2"), gate.storeOwners)
     }
 
+    private fun onboardingProbe(gate: AuthGateViewModel): Probe =
+        ViewModelProvider.create(gate.onboardingStore, probeFactory)[Probe::class]
+
+    @Test
+    fun signing_in_clears_the_onboarding_store_so_credentials_never_outlive_onboarding() {
+        session.session.value = SessionState.SignedOut
+        val gate = AuthGateViewModel(session, SavedStateHandle())
+        val probe = onboardingProbe(gate)
+        session.session.value = SessionState.SignedIn(account("u1"))
+        assertTrue(probe.cleared)
+    }
+
+    @Test
+    fun ghost_hold_keeps_onboarding_until_released_and_resets_on_sign_out() {
+        session.session.value = SessionState.SignedOut
+        val gate = AuthGateViewModel(session, SavedStateHandle())
+        val probe = onboardingProbe(gate)
+        gate.holdOnboarding()
+        session.session.value = SessionState.SignedIn(account("g1"))
+        assertTrue(gate.holdOnboarding.value)
+        assertFalse(probe.cleared)
+
+        gate.releaseOnboarding()
+        assertFalse(gate.holdOnboarding.value)
+        assertTrue(probe.cleared)
+
+        gate.holdOnboarding()
+        session.session.value = SessionState.SignedOut
+        assertFalse(gate.holdOnboarding.value)
+    }
+
     @Test
     fun the_same_store_is_returned_for_the_same_user() {
         session.session.value = SessionState.SignedIn(account("u1"))

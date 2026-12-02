@@ -31,6 +31,7 @@ fun NexaRoot(
     deps: ShellDependencies = remember { ShellDependencies.fromAppModule() },
 ) {
     val session by authGate.session.collectAsStateWithLifecycle()
+    val holdOnboarding by authGate.holdOnboarding.collectAsStateWithLifecycle()
     val reduceMotionPref by deps.uiPreferences.reduceMotion.collectAsStateWithLifecycle()
     val reducedMotion = rememberReducedMotion(reduceMotionPref.toDesignPreference())
 
@@ -39,9 +40,14 @@ fun NexaRoot(
             Box(modifier = modifier.fillMaxSize().background(NexaTheme.colors.background))
         }
         SessionState.SignedOut -> NexaTheme(NexaIdentityMode.Standard, reducedMotion) {
-            OnboardingGraph(modifier = modifier)
+            OnboardingGraph(authGate = authGate, modifier = modifier)
         }
-        is SessionState.SignedIn -> {
+        // GhostSetup holds onboarding open across sign-in to show its Ready step.
+        is SessionState.SignedIn -> if (holdOnboarding) {
+            NexaTheme(NexaIdentityMode.Standard, reducedMotion) {
+                OnboardingGraph(authGate = authGate, modifier = modifier)
+            }
+        } else {
             val account = current.account
             val ghost = account.type == AccountType.GHOST
             val screenSecurity by deps.uiPreferences.screenSecurity.collectAsStateWithLifecycle()

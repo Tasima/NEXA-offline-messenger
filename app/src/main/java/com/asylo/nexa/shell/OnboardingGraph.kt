@@ -7,6 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.HasDefaultViewModelProviderFactory
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
@@ -54,10 +56,15 @@ class OnboardingNavigator(private val backStack: MutableList<NexaRoute>) {
 
 /** The signed-out graph. The session switch to SignedIn replaces it with [MainGraph]. */
 @Composable
-fun OnboardingGraph(modifier: Modifier = Modifier) {
+fun OnboardingGraph(authGate: AuthGateViewModel, modifier: Modifier = Modifier) {
     val backStack = rememberNexaBackStack(NexaRoute.Welcome)
     val navigator = remember(backStack) { OnboardingNavigator(backStack) }
     val transitions = rememberNexaNavTransitions()
+    // Signed-out ViewModels live in a store the gate clears at sign-in (never the Activity store).
+    val activityOwner = LocalViewModelStoreOwner.current
+    val onboardingOwner = remember(activityOwner) {
+        SessionViewModelStoreOwner(authGate.onboardingStore, activityOwner as? HasDefaultViewModelProviderFactory)
+    }
     NavDisplay(
         backStack = backStack,
         modifier = modifier
@@ -66,21 +73,21 @@ fun OnboardingGraph(modifier: Modifier = Modifier) {
         onBack = { navigator.back() },
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
-            rememberViewModelStoreNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(viewModelStoreOwner = onboardingOwner),
         ),
         transitionSpec = transitions.push,
         popTransitionSpec = transitions.pop,
         predictivePopTransitionSpec = transitions.predictivePop,
         entryProvider = { route ->
             NavEntry(route, metadata = mapOf(RouteMetadata.SHOW_STATUS_BAR to false)) { key ->
-                OnboardingRouteContent(key, navigator)
+                OnboardingRouteContent(key, navigator, authGate)
             }
         },
     )
 }
 
 @Composable
-private fun OnboardingRouteContent(route: NexaRoute, navigator: OnboardingNavigator) {
+private fun OnboardingRouteContent(route: NexaRoute, navigator: OnboardingNavigator, authGate: AuthGateViewModel) {
     val back: () -> Unit = { navigator.back() }
     when (route) {
         NexaRoute.Welcome -> WelcomeRoute(
@@ -97,6 +104,8 @@ private fun OnboardingRouteContent(route: NexaRoute, navigator: OnboardingNaviga
         NexaRoute.GhostSetup -> GhostSetupRoute(
             onBack = { navigator.backToWelcome() },
             onUseStandard = { navigator.resetAboveWelcome(NexaRoute.StandardAuth(AuthMode.Create)) },
+            onCreateStarted = authGate::holdOnboarding,
+            onEnter = authGate::releaseOnboarding,
         )
         NexaRoute.About -> AboutRoute(onBack = back, onOpenLicenses = { navigator.navigate(NexaRoute.Licenses) })
         NexaRoute.Licenses -> LicensesRoute(onBack = back)

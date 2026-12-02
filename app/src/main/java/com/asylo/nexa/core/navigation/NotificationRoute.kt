@@ -61,6 +61,8 @@ object NotificationRoute {
     /** Reads and validates the extras of [intent]. Malformed extras bundles parse to null. */
     fun parse(intent: Intent?): NotificationTarget? {
         if (intent == null) return null
+        // Reopening from Recents re-delivers the original notification intent: never replay it.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
         return runCatching {
             parse(intent.getStringExtra(EXTRA_ROUTE), intent.getStringExtra(EXTRA_PEER_ID))
         }.getOrNull()

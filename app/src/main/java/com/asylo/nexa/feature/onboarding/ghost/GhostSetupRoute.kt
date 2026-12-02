@@ -25,11 +25,17 @@ import com.asylo.nexa.feature.stub.RouteStub
  *
  * @param onBack returns to Welcome (the screen must ignore it while Creating).
  * @param onUseStandard opens StandardAuth in Create mode.
+ * @param onCreateStarted must be called BEFORE `continueAsGhost(...)`: it keeps this screen on
+ *   top after the session becomes SignedIn, so the Ready step can render.
+ * @param onEnter "Enter NEXA" on the Ready step: hands over to the signed-in graph. Also call it
+ *   if creation fails after [onCreateStarted] (so the hold is released).
  */
 @Composable
 fun GhostSetupRoute(
     onBack: () -> Unit,
     onUseStandard: () -> Unit,
+    onCreateStarted: () -> Unit,
+    onEnter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     RouteStub(title = stringResource(R.string.stub_title_ghost_setup), onBack = onBack, modifier = modifier)

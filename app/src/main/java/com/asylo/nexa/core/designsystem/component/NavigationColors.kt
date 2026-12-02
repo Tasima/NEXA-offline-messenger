@@ -7,6 +7,8 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.material3.NavigationItemColors
+import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
@@ -56,6 +58,23 @@ fun nexaNavigationSuiteItemColors(): NavigationSuiteItemColors {
             unselectedIconColor = c.onSurfaceMuted,
             unselectedTextColor = c.onSurfaceMuted,
         ),
+    )
+}
+
+/**
+ * Item colours for the Material 3 Expressive navigation items (`NavigationSuiteItem` /
+ * short navigation bar): same roles as [nexaNavigationSuiteItemColors].
+ */
+@Composable
+fun nexaNavigationItemColors(): NavigationItemColors {
+    val c = NexaTheme.colors
+    return ShortNavigationBarItemDefaults.colors(
+        selectedIconColor = c.onSurface,
+        selectedTextColorTopIconPosition = c.onSurface,
+        selectedTextColorStartIconPosition = c.onSurface,
+        selectedIndicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+        unselectedIconColor = c.onSurfaceMuted,
+        unselectedTextColor = c.onSurfaceMuted,
     )
 }
 

@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,7 +38,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import com.asylo.nexa.core.designsystem.component.nexaNavigationSuiteItemColors
+import com.asylo.nexa.core.designsystem.component.nexaNavigationItemColors
 import com.asylo.nexa.core.designsystem.component.statusbar.GlobalStatusBar
 import com.asylo.nexa.core.designsystem.icon.NexaIcon
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
@@ -110,21 +113,25 @@ fun MainGraph(
     }
 
     val colors = NexaTheme.colors
-    val itemColors = nexaNavigationSuiteItemColors()
+    val itemColors = nexaNavigationItemColors()
+    // Material 3 Expressive navigation: short bar on phones, rail on wider windows.
+    val suiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfo())
     NavigationSuiteScaffold(
-        navigationSuiteItems = {
+        navigationItems = {
             TopLevelDestination.entries.forEach { tab ->
                 val selected = tab == state.topLevel
-                item(
+                NavigationSuiteItem(
                     selected = selected,
                     onClick = { navigator.selectTab(tab) },
                     icon = { NexaIcon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
                     label = { Text(stringResource(tab.label)) },
+                    navigationSuiteType = suiteType,
                     colors = itemColors,
                 )
             }
         },
         modifier = modifier,
+        navigationSuiteType = suiteType,
         navigationSuiteColors = NavigationSuiteDefaults.colors(
             navigationBarContainerColor = colors.surface,
             navigationBarContentColor = colors.onSurfaceMuted,
@@ -188,6 +195,8 @@ private fun FirstRunPrimerEffect(
         offered = true
         val primerDone = deps.uiPreferences.permissionsPrimerDone.value
         if (authGate.pendingDeepLink.value == null && shouldOfferFirstRunPrimer(primerDone, nearbyGranted)) {
+            // Offered once ever: leaving it by any path must not bring it back on every launch.
+            deps.uiPreferences.setPermissionsPrimerDone(true)
             navigator.navigate(NexaRoute.PermissionsPrimer(PrimerReason.FirstRun))
         }
     }

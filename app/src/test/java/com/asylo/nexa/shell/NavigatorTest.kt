@@ -48,6 +48,16 @@ class NavigatorTest {
     }
 
     @Test
+    fun back_from_nearby_root_lands_on_conversations_even_with_a_deep_chats_stack() {
+        navigator.navigate(NexaRoute.Chat("peer-a"))
+        navigator.selectTab(Nearby)
+        assertTrue(navigator.goBack())
+        assertEquals(Chats, state.topLevel)
+        assertEquals(NexaRoute.Conversations, state.currentRoute)
+        assertEquals(listOf<NexaRoute>(NexaRoute.Conversations), stack(Chats))
+    }
+
+    @Test
     fun back_pops_within_a_tab_before_leaving_it() {
         navigator.selectTab(You)
         navigator.navigate(NexaRoute.Settings)

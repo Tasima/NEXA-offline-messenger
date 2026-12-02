@@ -101,7 +101,10 @@ class Navigator(val state: NavigationState) {
                 true
             }
             state.topLevel != TopLevelDestination.Start -> {
+                // Blueprint section 4: Back from the Nearby/You root lands on Conversations itself.
                 state.topLevel = TopLevelDestination.Start
+                val start = state.currentStack
+                while (start.size > 1) start.removeAt(start.lastIndex)
                 true
             }
             else -> false
