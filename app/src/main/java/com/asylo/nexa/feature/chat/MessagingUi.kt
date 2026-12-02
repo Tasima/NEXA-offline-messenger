@@ -35,6 +35,12 @@ object MessagingUiMapper {
 
     private const val MINUTE_MS = 60_000L
 
+    /**
+     * The fixed store-and-forward window the UI promises ("NEXA retries for 1 hour"). It mirrors
+     * the data layer's DTN TTL, which features may not import; summaries don't carry the end time.
+     */
+    const val RELAY_WINDOW_MS = 60 * MINUTE_MS
+
     /** Connected beats in range (discovered with a known device id) beats a stored last-seen time. */
     fun presenceOf(
         peerId: String,
@@ -64,6 +70,12 @@ object MessagingUiMapper {
         PeerVisibility.TRUSTED -> TrustLevel.Trusted
         PeerVisibility.BLOCKED -> TrustLevel.Blocked
         PeerVisibility.OPEN, null -> TrustLevel.Unverified
+    }
+
+    /** End of the relay window for a summary's last message (queued or forwarded only). */
+    fun relayWindowEndsAt(sentAtMillis: Long, delivery: DeliveryState?): Long? = when (delivery) {
+        DeliveryState.QUEUED, DeliveryState.FORWARDED -> sentAtMillis + RELAY_WINDOW_MS
+        else -> null
     }
 
     /** NEXA keeps retrying only while the 1h relay window is open. */

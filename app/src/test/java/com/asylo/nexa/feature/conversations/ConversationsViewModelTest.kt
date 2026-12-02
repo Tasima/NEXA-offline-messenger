@@ -96,6 +96,7 @@ class ConversationsViewModelTest {
         assertEquals(KeyFingerprint.of(THANDI_KEY).short, ghost.title)
         assertTrue(ghost.previewOutgoing)
         assertEquals(DeliveryIndicator.Queued, ghost.lastDelivery)
+        assertEquals(200L + 60 * 60_000L, ghost.lastRelayEndsAt)
         assertEquals(TrustLevel.Trusted, ghost.trust)
 
         val amara = state.rows.last()

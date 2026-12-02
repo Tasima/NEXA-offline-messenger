@@ -41,13 +41,11 @@
     <string name="chat_not_available">Not available yet</string>
 
     <!-- Message list -->
-    <string name="chat_you">You</string>
     <string name="chat_today">Today</string>
     <string name="chat_yesterday">Yesterday</string>
     <string name="chat_unsupported_message">Unsupported message</string>
     <string name="chat_bubble_spoken_outgoing">You, %1$s: %2$s. %3$s</string>
     <string name="chat_bubble_spoken_incoming">%1$s, %2$s: %3$s</string>
-    <string name="chat_bubble_received">received %1$s</string>
     <string name="chat_retry">Retry</string>
     <string name="chat_copy">Copy</string>
     <string name="chat_info">Message info</string>

@@ -77,6 +77,7 @@ fun ConversationsScreen(
     // Back with a query clears it first; otherwise the shell's Back exits from the tab root.
     BackHandler(enabled = state.query.isNotEmpty()) { query.clearText() }
     val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+    val newChat = stringResource(R.string.conversations_new_chat)
 
     Scaffold(
         modifier = modifier
@@ -95,9 +96,11 @@ fun ConversationsScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                text = { Text(stringResource(R.string.conversations_new_chat)) },
+                text = { Text(newChat) },
                 icon = { NexaIcon(NexaIcons.Add, contentDescription = null) },
                 onClick = { onAction(ConversationsAction.OpenNewChat) },
+                // The label must survive the collapsed (icon-only) state for TalkBack.
+                modifier = Modifier.semantics { contentDescription = newChat },
                 expanded = fabExpanded,
                 containerColor = colors.primary,
                 contentColor = colors.onPrimary,

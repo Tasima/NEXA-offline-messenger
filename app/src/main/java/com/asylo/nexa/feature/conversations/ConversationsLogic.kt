@@ -63,7 +63,7 @@ object ConversationsLogic {
             preview = summary.lastBody,
             previewOutgoing = summary.lastIsOutgoing,
             lastDelivery = if (summary.lastIsOutgoing) MessagingUiMapper.deliveryOf(summary.lastDelivery) else null,
-            lastRelayEndsAt = null,
+            lastRelayEndsAt = MessagingUiMapper.relayWindowEndsAt(summary.lastAt, summary.lastDelivery),
             timestampMillis = summary.lastAt,
             presence = MessagingUiMapper.presenceOf(peerId, peers.connectivity, peers.discovered, profile?.lastSeen),
             trust = MessagingUiMapper.trustOf(profile?.visibility),
