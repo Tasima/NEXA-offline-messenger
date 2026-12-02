@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -39,6 +40,7 @@ import com.asylo.nexa.core.designsystem.component.PeerAvatar
 import com.asylo.nexa.core.designsystem.component.PresenceLabel
 import com.asylo.nexa.core.designsystem.component.PresenceState
 import com.asylo.nexa.core.designsystem.component.TrustChip
+import com.asylo.nexa.core.designsystem.component.nexaFocusRing
 import com.asylo.nexa.core.designsystem.icon.NexaIcon
 import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
@@ -135,8 +137,7 @@ private fun Note(text: String, @DrawableRes icon: Int, tint: Color) {
 
 /**
  * One peer. Identified rows open PeerDetail on tap; the trailing button is Message (connected),
- * Connect / Cancel / Retry (in range, not identified) or nothing (blocked). Texts merge into one
- * TalkBack node; the button stays separately focusable.
+ * Connect / Cancel / Retry (in range, not identified) or a chevron (blocked).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -153,14 +154,16 @@ fun NearbyPeerRow(
     val label = peer.label
     val title = label.title.asString()
     val detailsLabel = stringResource(R.string.nearby_peer_details)
+    // One TalkBack node per row (texts merged); the trailing button stays separately focusable.
     val click = if (onOpenPeer != null) {
         Modifier.clickable(onClickLabel = detailsLabel, role = Role.Button, onClick = onOpenPeer)
     } else {
-        Modifier
+        Modifier.semantics(mergeDescendants = true) { }
     }
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .nexaFocusRing(RectangleShape)
             .then(click)
             .heightIn(min = 72.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -173,12 +176,7 @@ fun NearbyPeerRow(
             ghost = label.isGhost,
             initials = if (kind == NearbyRowKind.Unidentified) "?" else title,
         )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .semantics(mergeDescendants = true) { },
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
                 style = if (label.titleIsFingerprint) NexaTheme.textStyles.mono else MaterialTheme.typography.titleMedium,
@@ -285,6 +283,7 @@ fun BlockedHeader(count: Int, expanded: Boolean, onToggle: () -> Unit, modifier:
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .nexaFocusRing(RectangleShape)
             .clickable(onClickLabel = actionLabel, role = Role.Button, onClick = onToggle)
             .heightIn(min = 48.dp)
             .padding(start = 16.dp, end = 16.dp, top = 16.dp)

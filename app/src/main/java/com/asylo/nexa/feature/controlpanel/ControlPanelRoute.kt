@@ -16,7 +16,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.asylo.nexa.core.permissions.PermissionGroup
 import com.asylo.nexa.core.permissions.rememberPermissionGranted
 import com.asylo.nexa.core.ui.ObserveAsEvents
-import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.feature.networking.ConnectivityDependencies
 import kotlinx.coroutines.launch
 
 /**
@@ -72,12 +72,13 @@ fun ControlPanelRoute(
 
 private fun controlPanelViewModelFactory(nearbyPermissionGranted: Boolean) = viewModelFactory {
     initializer {
+        val deps = ConnectivityDependencies.current
         ControlPanelViewModel(
-            networking = AppModule.networkingRepository,
-            mesh = AppModule.meshController,
-            deviceStatus = AppModule.deviceStatusRepository,
-            messaging = AppModule.messagingRepository,
-            selfDeviceId = AppModule.deviceIdProvider,
+            networking = deps.networking(),
+            mesh = deps.mesh(),
+            deviceStatus = deps.deviceStatus(),
+            messaging = deps.messaging(),
+            selfDeviceId = deps.selfDeviceId,
             nearbyPermissionGranted = nearbyPermissionGranted,
             locationRequired = locationProviderRequired,
         )

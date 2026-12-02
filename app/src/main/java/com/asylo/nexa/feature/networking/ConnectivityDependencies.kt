@@ -1,0 +1,41 @@
+// ConnectivityDependencies - Domain dependencies of the Nearby, Connectivity & power and relay queue routes.
+package com.asylo.nexa.feature.networking
+
+import com.asylo.nexa.core.domain.repository.DeviceStatusRepository
+import com.asylo.nexa.core.domain.repository.MeshController
+import com.asylo.nexa.core.domain.repository.MessagingRepository
+import com.asylo.nexa.core.domain.repository.NetworkingRepository
+import com.asylo.nexa.core.domain.repository.UiPreferencesRepository
+import com.asylo.nexa.di.AppModule
+
+/**
+ * Where the three connectivity routes get their domain dependencies: [AppModule] in production.
+ *
+ * Shell Robolectric tests (which render the real routes through `NexaRoot`) swap in fakes with
+ * [override] and restore production wiring with [reset]: the real graph loads libsodium's native
+ * library, which JVM tests don't have. ViewModels still receive plain domain interfaces.
+ */
+object ConnectivityDependencies {
+
+    /** The set of providers; every one is read lazily, when a ViewModel is first created. */
+    class Providers(
+        val networking: () -> NetworkingRepository = { AppModule.networkingRepository },
+        val mesh: () -> MeshController = { AppModule.meshController },
+        val deviceStatus: () -> DeviceStatusRepository = { AppModule.deviceStatusRepository },
+        val messaging: () -> MessagingRepository = { AppModule.messagingRepository },
+        val uiPreferences: () -> UiPreferencesRepository = { AppModule.uiPreferencesRepository },
+        val selfDeviceId: () -> String = { AppModule.deviceIdProvider() },
+    )
+
+    @Volatile
+    var current: Providers = Providers()
+        private set
+
+    fun override(providers: Providers) {
+        current = providers
+    }
+
+    fun reset() {
+        current = Providers()
+    }
+}

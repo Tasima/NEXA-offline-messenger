@@ -25,11 +25,11 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.asylo.nexa.R
@@ -45,6 +45,7 @@ import com.asylo.nexa.core.designsystem.component.ephemeral.deliveryCaption
 import com.asylo.nexa.core.designsystem.component.ephemeral.deliveryCaptionColor
 import com.asylo.nexa.core.designsystem.component.ephemeral.deliveryGlyph
 import com.asylo.nexa.core.designsystem.component.ephemeral.deliveryTint
+import com.asylo.nexa.core.designsystem.component.nexaFocusRing
 import com.asylo.nexa.core.designsystem.icon.NexaIcon
 import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.preview.NexaPreviewMatrix
@@ -134,10 +135,10 @@ private fun QueuedBundleRow(bundle: QueuedBundleUi, now: State<Long>, onClick: (
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .nexaFocusRing(RectangleShape)
             .clickable(onClickLabel = stringResource(R.string.relay_open_chat), role = Role.Button, onClick = onClick)
             .heightIn(min = 72.dp)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .semantics(mergeDescendants = true) { },
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

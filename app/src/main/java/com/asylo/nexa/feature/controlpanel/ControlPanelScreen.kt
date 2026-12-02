@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -24,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.asylo.nexa.R
 import com.asylo.nexa.core.designsystem.component.NexaButton
@@ -81,7 +83,7 @@ fun ControlPanelScreen(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
-                item(key = "radios") { RadiosSection(state, callbacks.onOpenPanel) }
+                radiosSection(state, callbacks.onOpenPanel)
                 item(key = "connected_header") { SectionHeader(stringResource(R.string.control_section_connected)) }
                 if (state.connected.isEmpty()) {
                     item(key = "connected_empty") { MutedLine(stringResource(R.string.control_connected_empty)) }
@@ -96,8 +98,8 @@ fun ControlPanelScreen(
                         )
                     }
                 }
-                item(key = "power") { PowerSection(state.power, callbacks.onOpenPanel) }
-                item(key = "queue") { QueueSection(state.queue, callbacks.onOpenRelayQueue) }
+                powerSection(state.power, callbacks.onOpenPanel)
+                queueSection(state.queue, callbacks.onOpenRelayQueue)
                 item(key = "last_contact") {
                     val now by rememberNow()
                     LastContactRow(
@@ -132,23 +134,26 @@ fun ControlPanelScreen(
     }
 }
 
-@Composable
-private fun RadiosSection(state: ControlPanelUiState, onOpenPanel: (SystemPanel) -> Unit) {
-    Column {
-        SectionHeader(stringResource(R.string.control_section_radios))
+private fun LazyListScope.radiosSection(state: ControlPanelUiState, onOpenPanel: (SystemPanel) -> Unit) {
+    item(key = "radios_header") { SectionHeader(stringResource(R.string.control_section_radios)) }
+    item(key = "radio_bluetooth") {
         SettingsRow(
             title = stringResource(R.string.control_radio_bluetooth),
             icon = if (state.bluetooth == RadioState.Off) NexaIcons.BluetoothDisabled else NexaIcons.Bluetooth,
             trailing = SettingsTrailing.Value(radioLabel(state.bluetooth)),
             onClick = { onOpenPanel(SystemPanel.Bluetooth) },
         )
+    }
+    item(key = "radio_wifi") {
         SettingsRow(
             title = stringResource(R.string.control_radio_wifi),
             icon = if (state.wifi == RadioState.Off) NexaIcons.WifiOff else NexaIcons.Wifi,
             trailing = SettingsTrailing.Value(radioLabel(state.wifi)),
             onClick = { onOpenPanel(SystemPanel.Wifi) },
         )
-        state.location?.let { location ->
+    }
+    state.location?.let { location ->
+        item(key = "radio_location") {
             SettingsRow(
                 title = stringResource(R.string.control_radio_location),
                 subtitle = stringResource(R.string.control_radio_location_note),
@@ -157,11 +162,15 @@ private fun RadiosSection(state: ControlPanelUiState, onOpenPanel: (SystemPanel)
                 onClick = { onOpenPanel(SystemPanel.Location) },
             )
         }
+    }
+    item(key = "radio_tor") {
         SettingsRow(
             title = stringResource(R.string.control_radio_tor),
             subtitle = stringResource(R.string.control_radio_tor_body),
             icon = NexaIcons.LayersClear,
             notAvailable = true,
+            // Not clickable, so merge the title, explanation and Soon badge into one TalkBack node.
+            modifier = Modifier.semantics(mergeDescendants = true) { },
         )
     }
 }
@@ -175,11 +184,10 @@ private fun radioLabel(state: RadioState): String = stringResource(
     },
 )
 
-@Composable
-private fun PowerSection(power: PowerCardUi, onOpenPanel: (SystemPanel) -> Unit) {
-    Column {
-        SectionHeader(stringResource(R.string.control_section_power))
-        PowerCard(power, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+private fun LazyListScope.powerSection(power: PowerCardUi, onOpenPanel: (SystemPanel) -> Unit) {
+    item(key = "power_header") { SectionHeader(stringResource(R.string.control_section_power)) }
+    item(key = "power_card") { PowerCard(power, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+    item(key = "power_battery_settings") {
         SettingsRow(
             title = stringResource(R.string.control_power_battery_settings),
             subtitle = stringResource(R.string.control_power_battery_settings_body),
@@ -187,19 +195,22 @@ private fun PowerSection(power: PowerCardUi, onOpenPanel: (SystemPanel) -> Unit)
             trailing = SettingsTrailing.Chevron,
             onClick = { onOpenPanel(SystemPanel.BatteryOptimization) },
         )
+    }
+    item(key = "power_profiles") {
         SettingsRow(
             title = stringResource(R.string.control_power_profiles),
             subtitle = stringResource(R.string.control_power_profiles_body),
             icon = NexaIcons.Bolt,
             notAvailable = true,
+            // Not clickable, so merge the title, explanation and Soon badge into one TalkBack node.
+            modifier = Modifier.semantics(mergeDescendants = true) { },
         )
     }
 }
 
-@Composable
-private fun QueueSection(queue: QueueSummaryUi, onOpenRelayQueue: () -> Unit) {
-    Column {
-        SectionHeader(stringResource(R.string.control_section_queue))
+private fun LazyListScope.queueSection(queue: QueueSummaryUi, onOpenRelayQueue: () -> Unit) {
+    item(key = "queue_header") { SectionHeader(stringResource(R.string.control_section_queue)) }
+    item(key = "queue_summary") {
         SettingsRow(
             title = stringResource(R.string.control_queue_summary, queue.queued, queue.forwarded, queue.expired),
             subtitle = pluralStringResource(R.plurals.control_queue_carrying, queue.carryingForOthers, queue.carryingForOthers),

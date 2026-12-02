@@ -8,7 +8,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.feature.networking.ConnectivityDependencies
 
 /**
  * Relay queue (blueprint 5.14; [RelayQueueScreen]).
@@ -31,9 +31,7 @@ fun RelayQueueRoute(
 
 private val relayQueueViewModelFactory = viewModelFactory {
     initializer {
-        RelayQueueViewModel(
-            messaging = AppModule.messagingRepository,
-            networking = AppModule.networkingRepository,
-        )
+        val deps = ConnectivityDependencies.current
+        RelayQueueViewModel(messaging = deps.messaging(), networking = deps.networking())
     }
 }

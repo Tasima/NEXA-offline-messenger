@@ -2,7 +2,7 @@
 <resources>
     <!-- Networking (Nearby tab). Add screen copy here, not in strings.xml. -->
     <string name="nearby_title">Nearby</string>
-    <string name="nearby_action_scan">Scan a code</string>
+    <string name="nearby_action_scan">Scan a NEXA code</string>
     <string name="nearby_action_refresh">Restart scanning</string>
 
     <!-- Mesh card -->

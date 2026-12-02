@@ -17,7 +17,6 @@ import com.asylo.nexa.core.permissions.PermissionGroup
 import com.asylo.nexa.core.permissions.PermissionStatus
 import com.asylo.nexa.core.permissions.rememberPermissionState
 import com.asylo.nexa.core.ui.ObserveAsEvents
-import com.asylo.nexa.di.AppModule
 import com.asylo.nexa.feature.controlpanel.locationProviderRequired
 import com.asylo.nexa.feature.controlpanel.rememberSystemPanelOpener
 import kotlinx.coroutines.launch
@@ -43,7 +42,7 @@ fun NearbyRoute(
     onFixPermissions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val permission = rememberPermissionState(PermissionGroup.Nearby, AppModule.uiPreferencesRepository)
+    val permission = rememberPermissionState(PermissionGroup.Nearby, remember { ConnectivityDependencies.current.uiPreferences() })
     val viewModel: NearbyViewModel = viewModel(factory = nearbyViewModelFactory(permission.status))
     val permissionStatus = permission.status
     LaunchedEffect(permissionStatus) { viewModel.onAction(NearbyAction.PermissionChanged(permissionStatus)) }
@@ -83,11 +82,12 @@ fun NearbyRoute(
 
 private fun nearbyViewModelFactory(initialPermission: PermissionStatus) = viewModelFactory {
     initializer {
+        val deps = ConnectivityDependencies.current
         NearbyViewModel(
-            networking = AppModule.networkingRepository,
-            mesh = AppModule.meshController,
-            deviceStatus = AppModule.deviceStatusRepository,
-            selfDeviceId = AppModule.deviceIdProvider,
+            networking = deps.networking(),
+            mesh = deps.mesh(),
+            deviceStatus = deps.deviceStatus(),
+            selfDeviceId = deps.selfDeviceId,
             initialPermission = initialPermission,
             locationRequired = locationProviderRequired,
         )

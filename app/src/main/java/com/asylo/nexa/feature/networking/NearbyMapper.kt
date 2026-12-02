@@ -78,7 +78,14 @@ object NearbyMapper {
         fun isConnected(endpointId: String, deviceId: String?) =
             endpointId in link.connectedEndpointIds || (deviceId != null && deviceId in link.connectedDeviceIds)
 
-        val ordered = inputs.discovered.entries.sortedByDescending { (endpointId, peer) -> isConnected(endpointId, peer.deviceId) }
+        // A connected endpoint first, then any endpoint of a connected device, then the rest.
+        val ordered = inputs.discovered.entries.sortedByDescending { (endpointId, peer) ->
+            when {
+                endpointId in link.connectedEndpointIds -> 2
+                isConnected(endpointId, peer.deviceId) -> 1
+                else -> 0
+            }
+        }
         for ((endpointId, peer) in ordered) {
             val deviceId = peer.deviceId
             val linked = isConnected(endpointId, deviceId)

@@ -18,6 +18,7 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -30,6 +31,7 @@ import com.asylo.nexa.core.designsystem.component.NexaButton
 import com.asylo.nexa.core.designsystem.component.NexaButtonVariant
 import com.asylo.nexa.core.designsystem.component.NexaCard
 import com.asylo.nexa.core.designsystem.component.PeerAvatar
+import com.asylo.nexa.core.designsystem.component.nexaFocusRing
 import com.asylo.nexa.core.designsystem.component.statusbar.PowerProfileIndicator
 import com.asylo.nexa.core.designsystem.icon.NexaIcon
 import com.asylo.nexa.core.designsystem.icon.NexaIcons
@@ -177,11 +179,12 @@ fun ConnectedPeerRow(
     val click = if (onOpenPeer != null) {
         Modifier.clickable(onClickLabel = detailsLabel, role = Role.Button, onClick = onOpenPeer)
     } else {
-        Modifier
+        Modifier.semantics(mergeDescendants = true) { }
     }
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .nexaFocusRing(RectangleShape)
             .then(click)
             .heightIn(min = 64.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -194,7 +197,7 @@ fun ConnectedPeerRow(
             ghost = label.isGhost,
             initials = if (peer.identifying) "?" else title,
         )
-        Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { }) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = if (label.titleIsFingerprint) NexaTheme.textStyles.mono else MaterialTheme.typography.titleMedium,

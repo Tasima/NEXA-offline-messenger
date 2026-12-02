@@ -17,9 +17,17 @@ import com.asylo.nexa.core.designsystem.component.statusbar.GLOBAL_STATUS_BAR_TA
 import com.asylo.nexa.core.domain.model.SessionState
 import com.asylo.nexa.core.navigation.NotificationRoute
 import com.asylo.nexa.core.navigation.NotificationTarget
+import com.asylo.nexa.feature.controlpanel.CONTROL_PANEL_SCREEN_TAG
+import com.asylo.nexa.feature.networking.ConnectivityDependencies
+import com.asylo.nexa.feature.networking.FakeDeviceStatus
+import com.asylo.nexa.feature.networking.FakeMessaging
+import com.asylo.nexa.feature.networking.FakeNetworkingRepository
+import com.asylo.nexa.feature.networking.NEARBY_SCREEN_TAG
 import com.asylo.nexa.feature.stub.ROUTE_STUB_TAG_PREFIX
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,6 +47,22 @@ class NexaRootTest {
 
     private fun stub(title: String) = rule.onNodeWithTag(ROUTE_STUB_TAG_PREFIX + title)
     private fun tab(label: String) = rule.onNode(hasText(label) and isSelectable())
+
+    // The real connectivity routes render here; give them fakes (the real AppModule needs libsodium).
+    @Before
+    fun fakeConnectivityScreens() = ConnectivityDependencies.override(
+        ConnectivityDependencies.Providers(
+            networking = { FakeNetworkingRepository() },
+            mesh = { shell.mesh },
+            deviceStatus = { FakeDeviceStatus() },
+            messaging = { FakeMessaging() },
+            uiPreferences = { shell.prefs },
+            selfDeviceId = { "self" },
+        ),
+    )
+
+    @After
+    fun resetConnectivityScreens() = ConnectivityDependencies.reset()
 
     private fun setRoot(): AuthGateViewModel {
         val gate = AuthGateViewModel(session, SavedStateHandle())
@@ -79,12 +103,12 @@ class NexaRootTest {
 
         tab("Nearby").performClick()
         rule.waitForIdle()
-        stub("Nearby").assertIsDisplayed()
+        rule.onNodeWithTag(NEARBY_SCREEN_TAG).assertIsDisplayed()
         tab("Nearby").assertIsSelected()
 
         rule.onNodeWithTag(GLOBAL_STATUS_BAR_TAG).performClick()
         rule.waitForIdle()
-        stub("Connectivity & power").assertIsDisplayed()
+        rule.onNodeWithTag(CONTROL_PANEL_SCREEN_TAG).assertIsDisplayed()
         rule.onNodeWithTag(GLOBAL_STATUS_BAR_TAG).assertIsDisplayed()
     }
 
