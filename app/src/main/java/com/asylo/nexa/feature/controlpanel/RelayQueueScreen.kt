@@ -129,7 +129,7 @@ private fun QueuedBundleRow(bundle: QueuedBundleUi, now: State<Long>, onClick: (
         { RelayQueueMapper.consumed(bundle.createdAt, bundle.windowEndsAt, now.value) }
     }
     val minutes = RelayQueueMapper.minutesLeft(bundle.windowEndsAt, nowMillis)
-    val retrying = RelayQueueMapper.isRetrying(bundle, nowMillis)
+    val windowOpen = RelayQueueMapper.isWindowOpen(bundle, nowMillis)
     val remaining = pluralStringResource(R.plurals.common_minutes_left, minutes, minutes)
     val to = bundle.to.title.asString()
     Row(
@@ -155,18 +155,20 @@ private fun QueuedBundleRow(bundle: QueuedBundleUi, now: State<Long>, onClick: (
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (retrying) {
+            if (windowOpen) {
+                // Only Queued bundles are retried by this phone; a Forwarded one sits with relays and
+                // its delivery can never be confirmed, so its caption says so.
                 val caption = when (bundle.state) {
                     DeliveryIndicator.Forwarded -> stringResource(R.string.relay_caption_forwarded, remaining)
                     else -> stringResource(R.string.relay_caption_queued, remaining)
                 }
                 EphemeralText(text = caption, consumed = consumed, style = MaterialTheme.typography.labelMedium)
             } else {
-                val windowOver = bundle.state == DeliveryIndicator.Queued || bundle.state == DeliveryIndicator.Forwarded
                 Text(
-                    text = if (windowOver) {
+                    text = if (bundle.state == DeliveryIndicator.Queued) {
                         stringResource(R.string.relay_caption_window_closed)
                     } else {
+                        // Forwarded after the window: "Forwarded · delivery not confirmed" (it may still arrive).
                         deliveryCaption(bundle.state, retrying = false)
                     },
                     style = MaterialTheme.typography.labelMedium,

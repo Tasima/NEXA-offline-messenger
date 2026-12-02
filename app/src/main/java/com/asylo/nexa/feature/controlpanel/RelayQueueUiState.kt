@@ -77,8 +77,11 @@ object RelayQueueMapper {
         return ceil(left / MINUTE_MS.toDouble()).toInt()
     }
 
-    /** NEXA keeps retrying only while the bundle may still move and its window is open. */
-    fun isRetrying(bundle: QueuedBundleUi, now: Long): Boolean =
+    /**
+     * True while a Queued or Forwarded bundle is inside its relay window. This phone retries only
+     * Queued bundles; a Forwarded one is left to the relays that accepted it.
+     */
+    fun isWindowOpen(bundle: QueuedBundleUi, now: Long): Boolean =
         (bundle.state == DeliveryIndicator.Queued || bundle.state == DeliveryIndicator.Forwarded) && now < bundle.windowEndsAt
 
     private const val MINUTE_MS = 60_000L

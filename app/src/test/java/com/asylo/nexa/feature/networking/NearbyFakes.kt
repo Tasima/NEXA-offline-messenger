@@ -4,6 +4,7 @@ package com.asylo.nexa.feature.networking
 import com.asylo.nexa.core.domain.model.ConnectivityState
 import com.asylo.nexa.core.domain.model.ConversationMessage
 import com.asylo.nexa.core.domain.model.ConversationSummary
+import com.asylo.nexa.core.domain.model.DeliveryState
 import com.asylo.nexa.core.domain.model.DeviceStatus
 import com.asylo.nexa.core.domain.model.MeshStatus
 import com.asylo.nexa.core.domain.model.NetworkingEvent
@@ -16,10 +17,12 @@ import com.asylo.nexa.core.domain.repository.DeviceStatusRepository
 import com.asylo.nexa.core.domain.repository.MeshController
 import com.asylo.nexa.core.domain.repository.MessagingRepository
 import com.asylo.nexa.core.domain.repository.NetworkingRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 
 const val SELF_ID = "self-device"
 
@@ -116,12 +119,16 @@ class RecordingMesh : MeshController {
     val disconnects = mutableListOf<String>()
     var failRestart = false
 
+    /** When set, [restartDiscovery] suspends until it completes (to observe the in-progress state). */
+    var restartDiscoveryGate: CompletableDeferred<Unit>? = null
+
     override fun ensureStarted() {
         ensureStartedCalls++
     }
 
     override suspend fun restartDiscovery() {
         restartDiscoveryCalls++
+        restartDiscoveryGate?.await()
     }
 
     override suspend fun restartAll() {
@@ -154,9 +161,38 @@ class FakeDeviceStatus(
 
 class FakeMessaging : MessagingRepository {
     val queue = MutableStateFlow(RelayQueueSnapshot())
+
+    /** Messages stored for the signed-in account, by peer: what [observeConversation] returns. */
+    val conversations = MutableStateFlow<Map<String, List<ConversationMessage>>>(emptyMap())
+
+    /** Peers whose history can't be read: [observeConversation] fails for them. */
+    val unreadable = mutableSetOf<String>()
+
     override val conversationChanges = MutableSharedFlow<String>()
-    override fun observeConversation(peerDeviceId: String, limit: Int): Flow<List<ConversationMessage>> = emptyFlow()
+    override fun observeConversation(peerDeviceId: String, limit: Int): Flow<List<ConversationMessage>> =
+        conversations.map { stored ->
+            if (peerDeviceId in unreadable) error("history unavailable")
+            stored[peerDeviceId].orEmpty()
+        }
     override fun observeConversationSummaries(): Flow<List<ConversationSummary>> = emptyFlow()
     override val relayQueue: Flow<RelayQueueSnapshot> = queue
     override suspend fun sendText(peerDeviceId: String, text: String): SendResult = error("not used")
+
+    /** Queues [snapshot] and stores each of its own bundles as an outgoing message of the signed-in account. */
+    fun queueOwn(snapshot: RelayQueueSnapshot) {
+        conversations.value = snapshot.own.groupBy { it.destinationId }
+            .mapValues { (peer, bundles) -> bundles.map { outgoingMessage(it.bundleId, peer) } }
+        queue.value = snapshot
+    }
 }
+
+/** An outgoing message stored for the signed-in account; its ID is the bundle ID. */
+fun outgoingMessage(id: String, peer: String) = ConversationMessage(
+    id = id,
+    peerDeviceId = peer,
+    body = "hi",
+    timestampMillis = 0L,
+    isOutgoing = true,
+    delivery = DeliveryState.QUEUED,
+    relayWindowEndsAt = null,
+)

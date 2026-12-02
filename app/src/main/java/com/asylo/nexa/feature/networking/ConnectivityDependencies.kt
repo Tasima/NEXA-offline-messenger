@@ -1,6 +1,7 @@
 // ConnectivityDependencies - Domain dependencies of the Nearby, Connectivity & power and relay queue routes.
 package com.asylo.nexa.feature.networking
 
+import androidx.annotation.VisibleForTesting
 import com.asylo.nexa.core.domain.repository.DeviceStatusRepository
 import com.asylo.nexa.core.domain.repository.MeshController
 import com.asylo.nexa.core.domain.repository.MessagingRepository
@@ -34,10 +35,12 @@ object ConnectivityDependencies {
     var current: Providers = Providers()
         private set
 
+    @VisibleForTesting
     fun override(providers: Providers) {
         current = providers
     }
 
+    @VisibleForTesting
     fun reset() {
         current = Providers()
     }

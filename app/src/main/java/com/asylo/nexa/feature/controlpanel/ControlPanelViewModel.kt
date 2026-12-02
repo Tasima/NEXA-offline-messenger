@@ -54,7 +54,8 @@ class ControlPanelViewModel(
     private val _events = Channel<ControlPanelEvent>(Channel.BUFFERED)
     val events: Flow<ControlPanelEvent> = _events.receiveAsFlow()
 
-    private val relayQueue: Flow<RelayQueueSnapshot> = messaging.relayQueue
+    /** Only the signed-in account's bundles count as its own (see [ownRelayQueue]). */
+    private val relayQueue: Flow<RelayQueueSnapshot> = ownRelayQueue(messaging)
         .onStart { emit(RelayQueueSnapshot()) }
         .catch { emit(RelayQueueSnapshot()) }
 

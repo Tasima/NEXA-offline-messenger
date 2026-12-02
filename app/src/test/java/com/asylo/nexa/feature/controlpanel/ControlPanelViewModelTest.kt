@@ -17,6 +17,7 @@ import com.asylo.nexa.feature.networking.RecordingMesh
 import com.asylo.nexa.feature.networking.SELF_ID
 import com.asylo.nexa.feature.networking.endpoint
 import com.asylo.nexa.feature.networking.key
+import com.asylo.nexa.feature.networking.outgoingMessage
 import com.asylo.nexa.feature.networking.profile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -123,21 +124,22 @@ class ControlPanelViewModelTest {
 
     @Test
     fun queue_summary_power_radios_and_last_contact_come_from_their_sources() = runTest(dispatcher) {
-        messaging.queue.value = RelayQueueSnapshot(
-            own = listOf(
-                bundle("b1", DeliveryState.QUEUED),
-                bundle("b2", DeliveryState.FORWARDED),
-                bundle("b3", DeliveryState.FORWARDED),
-                bundle("b4", DeliveryState.EXPIRED),
+        messaging.queueOwn(
+            RelayQueueSnapshot(
+                own = listOf(
+                    bundle("b1", DeliveryState.QUEUED),
+                    bundle("b2", DeliveryState.FORWARDED),
+                    bundle("b3", DeliveryState.FORWARDED),
+                ),
+                carryingForOthers = 3,
             ),
-            carryingForOthers = 3,
         )
         device.status.value = DeviceStatus(batteryPercent = 14, bluetoothEnabled = true, wifiEnabled = false, locationEnabled = null)
         net.peerContacts.value = mapOf("d1" to profile("d1", "A", handshakeAt = 1_000L), "d2" to profile("d2", "B", handshakeAt = 5_000L))
         val (vm) = start(granted = false, locationRequired = true)
         val state = vm.state.value
 
-        assertEquals(QueueSummaryUi(queued = 1, forwarded = 2, expired = 1, carryingForOthers = 3), state.queue)
+        assertEquals(QueueSummaryUi(queued = 1, forwarded = 2, carryingForOthers = 3), state.queue)
         assertEquals(PowerUi.Low(14), state.power.profile)
         assertEquals(RadioState.On, state.bluetooth)
         assertEquals(RadioState.Off, state.wifi)
@@ -150,6 +152,18 @@ class ControlPanelViewModelTest {
         runCurrent()
         assertEquals(9_000L, vm.state.value.lastContactAt)
         assertFalse(vm.state.value.permissionsMissing)
+    }
+
+    @Test
+    fun another_accounts_queued_bundles_only_add_to_the_carried_count() = runTest(dispatcher) {
+        // b1 is stored for the signed-in account; g1 was queued by another account on this phone.
+        messaging.conversations.value = mapOf("d1" to listOf(outgoingMessage("b1", "d1")))
+        messaging.queue.value = RelayQueueSnapshot(
+            own = listOf(bundle("b1", DeliveryState.QUEUED), bundle("g1", DeliveryState.QUEUED)),
+            carryingForOthers = 1,
+        )
+        val (vm) = start()
+        assertEquals(QueueSummaryUi(queued = 1, forwarded = 0, carryingForOthers = 2), vm.state.value.queue)
     }
 
     @Test

@@ -23,6 +23,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -108,6 +109,15 @@ fun MeshPanelCard(
             style = MaterialTheme.typography.labelMedium,
             color = colors.onSurfaceMuted,
         )
+        if (mesh.advertisingPaused) {
+            // Visible off only stops advertising: links and outgoing requests still announce the name.
+            Text(
+                text = stringResource(R.string.control_hidden_note),
+                modifier = Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurface,
+            )
+        }
         mesh.visibleAs?.let { name ->
             Text(
                 text = stringResource(R.string.control_visible_as, name),
@@ -220,9 +230,12 @@ fun ConnectedPeerRow(
                 )
             }
         }
+        // TalkBack names the peer ("Disconnect Thandi"); the button is focused apart from the row.
+        val disconnectLabel = stringResource(R.string.control_disconnect_peer, title)
         NexaButton(
             text = stringResource(R.string.control_disconnect),
             onClick = onDisconnect,
+            modifier = Modifier.semantics { contentDescription = disconnectLabel },
             variant = NexaButtonVariant.Text,
             loading = disconnecting,
         )

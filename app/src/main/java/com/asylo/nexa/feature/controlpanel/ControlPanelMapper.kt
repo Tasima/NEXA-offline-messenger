@@ -118,7 +118,6 @@ object ControlPanelMapper {
     fun queue(snapshot: RelayQueueSnapshot): QueueSummaryUi = QueueSummaryUi(
         queued = snapshot.own.count { it.state == DeliveryState.QUEUED },
         forwarded = snapshot.own.count { it.state == DeliveryState.FORWARDED },
-        expired = snapshot.own.count { it.state == DeliveryState.EXPIRED },
         carryingForOthers = snapshot.carryingForOthers,
     )
 

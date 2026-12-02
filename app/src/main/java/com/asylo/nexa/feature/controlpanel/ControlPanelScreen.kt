@@ -212,7 +212,7 @@ private fun LazyListScope.queueSection(queue: QueueSummaryUi, onOpenRelayQueue: 
     item(key = "queue_header") { SectionHeader(stringResource(R.string.control_section_queue)) }
     item(key = "queue_summary") {
         SettingsRow(
-            title = stringResource(R.string.control_queue_summary, queue.queued, queue.forwarded, queue.expired),
+            title = stringResource(R.string.control_queue_summary, queue.queued, queue.forwarded),
             subtitle = pluralStringResource(R.plurals.control_queue_carrying, queue.carryingForOthers, queue.carryingForOthers),
             icon = NexaIcons.Schedule,
             trailing = SettingsTrailing.Value(stringResource(R.string.control_queue_see_all)),

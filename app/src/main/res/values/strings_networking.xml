@@ -8,7 +8,8 @@
     <!-- Mesh card -->
     <string name="nearby_mesh_visible_as">Visible as “%1$s”</string>
     <string name="nearby_mesh_visible">Visible to phones nearby</string>
-    <string name="nearby_mesh_hidden">Hidden from phones nearby</string>
+    <string name="nearby_mesh_hidden">New phones nearby can\'t find you</string>
+    <string name="nearby_mesh_hidden_note">Phones already connected, and any phone you connect to, still see your name.</string>
     <string name="nearby_mesh_not_visible">Not visible yet</string>
     <string name="nearby_mesh_discoverable">Discoverable</string>
     <string name="nearby_mesh_not_discoverable">Not discoverable</string>
@@ -38,11 +39,17 @@
     <string name="nearby_action_message">Message</string>
     <string name="nearby_action_connect">Connect</string>
     <string name="nearby_action_retry">Retry</string>
+    <!-- TalkBack labels of the trailing row buttons, so each one names its peer. -->
+    <string name="nearby_action_message_peer">Message %1$s</string>
+    <string name="nearby_action_connect_peer">Connect to %1$s</string>
+    <string name="nearby_action_cancel_peer">Cancel connecting to %1$s</string>
+    <string name="nearby_action_retry_peer">Retry connecting to %1$s</string>
     <string name="nearby_connect_requesting">Connecting…</string>
     <string name="nearby_connect_handshaking">Exchanging keys…</string>
     <string name="nearby_connect_failed">Couldn\'t connect</string>
     <string name="nearby_connect_timed_out">No response</string>
-    <string name="nearby_connect_blocked">That\'s a device you blocked, so NEXA didn\'t open a chat.</string>
+    <string name="nearby_connect_blocked">That\'s a device you blocked, so NEXA disconnected and didn\'t open a chat.</string>
+    <string name="nearby_error_disconnect_blocked">Couldn\'t disconnect from the device you blocked.</string>
 
     <!-- Gates -->
     <string name="nearby_gate_permissions_title">Allow nearby devices</string>
@@ -61,7 +68,7 @@
     <string name="nearby_gate_location_settings">Location settings</string>
     <string name="nearby_gate_starting_title">Starting nearby…</string>
     <string name="nearby_gate_failed_title">Nearby couldn\'t start</string>
-    <string name="nearby_gate_failed_body">NEXA couldn\'t start looking for phones nearby. Messages you send wait in the relay queue for up to 1 hour.</string>
+    <string name="nearby_gate_failed_body">NEXA couldn\'t start looking for phones nearby.</string>
     <string name="nearby_gate_retry">Try again</string>
     <string name="nearby_gate_not_scanning_title">Not looking for phones</string>
     <string name="nearby_gate_not_scanning_body">NEXA isn\'t scanning right now, so new phones won\'t show up here.</string>

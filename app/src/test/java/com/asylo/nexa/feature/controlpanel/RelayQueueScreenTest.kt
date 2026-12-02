@@ -4,9 +4,12 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.asylo.nexa.core.designsystem.component.ephemeral.DeliveryIndicator
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
@@ -56,6 +59,7 @@ class RelayQueueScreenTest {
                     bundle("a", DeliveryIndicator.Queued, ageMinutes = 18, tried = 2),
                     bundle("b", DeliveryIndicator.Forwarded, ageMinutes = 50, tried = 1),
                     bundle("c", DeliveryIndicator.Queued, ageMinutes = 70, tried = 0),
+                    bundle("d", DeliveryIndicator.Forwarded, ageMinutes = 65, tried = 3),
                 ),
                 carryingForOthers = 3,
             ),
@@ -63,7 +67,8 @@ class RelayQueueScreenTest {
         rule.onNodeWithText("Messages wait up to 1 hour for a route, then NEXA stops trying.").assertIsDisplayed()
         rule.onNodeWithText("Queued · 42 minutes left").assertIsDisplayed()
         rule.onNodeWithText("Tried 2 relays").assertIsDisplayed()
-        rule.onNodeWithText("Forwarded · retrying, 10 minutes left").assertIsDisplayed()
+        // A relay holds a Forwarded bundle: never "retrying", always "delivery not confirmed".
+        rule.onNodeWithText("Forwarded · delivery not confirmed · 10 minutes left").assertIsDisplayed()
         rule.onNodeWithText("Relay window over · NEXA stopped retrying").assertIsDisplayed()
         rule.onNodeWithText("No relay tried yet").assertIsDisplayed()
         // The ring states the same time left for TalkBack.
@@ -72,6 +77,10 @@ class RelayQueueScreenTest {
 
         rule.onNodeWithText("To Thandi a").performClick()
         assertEquals(listOf("dest-a"), opened)
+
+        // After the window a Forwarded bundle may still arrive: it keeps "delivery not confirmed".
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Tried 3 relays"))
+        rule.onNodeWithText("Forwarded · delivery not confirmed").assertIsDisplayed()
     }
 
     @Test

@@ -2,6 +2,7 @@
 package com.asylo.nexa.feature.networking
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -105,6 +107,9 @@ fun MeshCard(mesh: MeshCardUi, modifier: Modifier = Modifier) {
         }
         if (mesh.advertising) {
             Note(text = stringResource(R.string.nearby_mesh_name_note), icon = NexaIcons.Info, tint = colors.onSurfaceMuted)
+        } else if (mesh.advertisingPaused) {
+            // Pausing only stops advertising: links and outgoing requests still announce the name.
+            Note(text = stringResource(R.string.nearby_mesh_hidden_note), icon = NexaIcons.Info, tint = colors.onSurfaceMuted)
         }
         if (mesh.batterySaver) {
             Note(text = stringResource(R.string.nearby_mesh_battery_saver), icon = NexaIcons.EnergySavingsLeaf, tint = colors.warning)
@@ -201,7 +206,7 @@ fun NearbyPeerRow(
                 RowStatus(peer, kind)
             }
         }
-        RowAction(peer, kind, onConnect = onConnect, onCancel = onCancel, onMessage = onMessage, onOpenPeer = onOpenPeer)
+        RowAction(peer, kind, title, onConnect = onConnect, onCancel = onCancel, onMessage = onMessage, onOpenPeer = onOpenPeer)
     }
 }
 
@@ -246,32 +251,41 @@ private fun StatusText(@DrawableRes icon: Int, iconTint: Color, text: String, te
     }
 }
 
+/** The trailing button; its TalkBack label names the peer ("Connect to Ben"), the visible text stays short. */
 @Composable
 private fun RowAction(
     peer: NearbyPeerUi,
     kind: NearbyRowKind,
+    title: String,
     onConnect: () -> Unit,
     onCancel: () -> Unit,
     onMessage: () -> Unit,
     onOpenPeer: (() -> Unit)?,
 ) {
     when (kind) {
-        NearbyRowKind.Connected -> NexaButton(
-            text = stringResource(R.string.nearby_action_message),
-            onClick = onMessage,
-            variant = NexaButtonVariant.Text,
-        )
+        NearbyRowKind.Connected -> PeerAction(R.string.nearby_action_message, R.string.nearby_action_message_peer, title, onMessage)
         NearbyRowKind.InRange, NearbyRowKind.Unidentified -> when (peer.connect) {
-            ConnectUi.Idle -> NexaButton(stringResource(R.string.nearby_action_connect), onConnect, variant = NexaButtonVariant.Text)
+            ConnectUi.Idle -> PeerAction(R.string.nearby_action_connect, R.string.nearby_action_connect_peer, title, onConnect)
             ConnectUi.Requesting, ConnectUi.Handshaking ->
-                NexaButton(stringResource(R.string.common_cancel), onCancel, variant = NexaButtonVariant.Text)
+                PeerAction(R.string.common_cancel, R.string.nearby_action_cancel_peer, title, onCancel)
             ConnectUi.Failed, ConnectUi.TimedOut ->
-                NexaButton(stringResource(R.string.nearby_action_retry), onConnect, variant = NexaButtonVariant.Text)
+                PeerAction(R.string.nearby_action_retry, R.string.nearby_action_retry_peer, title, onConnect)
         }
         NearbyRowKind.Blocked -> if (onOpenPeer != null) {
             NexaIcon(NexaIcons.ChevronRight, contentDescription = null, tint = NexaTheme.colors.onSurfaceMuted)
         }
     }
+}
+
+@Composable
+private fun PeerAction(@StringRes text: Int, @StringRes spoken: Int, peerTitle: String, onClick: () -> Unit) {
+    val description = stringResource(spoken, peerTitle)
+    NexaButton(
+        text = stringResource(text),
+        onClick = onClick,
+        modifier = Modifier.semantics { contentDescription = description },
+        variant = NexaButtonVariant.Text,
+    )
 }
 
 /** "BLOCKED (n)" header that expands / collapses the blocked rows (collapsed by default). */

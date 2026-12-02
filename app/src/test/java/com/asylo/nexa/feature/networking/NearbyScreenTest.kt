@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -98,6 +99,22 @@ class NearbyScreenTest {
     }
 
     @Test
+    fun paused_visibility_says_connected_phones_still_see_the_name() {
+        show(NearbyUiState(gate = NearbyGate.Empty, mesh = MeshCardUi(advertisingPaused = true, discovering = true)))
+        rule.onNodeWithText("New phones nearby can't find you").assertIsDisplayed()
+        rule.onNodeWithText("Not discoverable").assertIsDisplayed()
+        rule.onNodeWithText("Phones already connected, and any phone you connect to, still see your name.").assertIsDisplayed()
+        rule.onNodeWithText("Any NEXA device in range can see this name.").assertDoesNotExist()
+    }
+
+    @Test
+    fun failed_gate_does_not_promise_queueing() {
+        show(NearbyUiState(gate = NearbyGate.Failed))
+        scrollTo("Nearby couldn't start")
+        rule.onNodeWithText("NEXA couldn't start looking for phones nearby.").assertIsDisplayed()
+    }
+
+    @Test
     fun paused_and_failed_gates_send_their_actions() {
         var state by mutableStateOf(NearbyUiState(gate = NearbyGate.ScanningPaused))
         rule.setContent { NexaTheme(reducedMotion = true) { NearbyScreen(state, { actions += it }, callbacks) } }
@@ -121,18 +138,23 @@ class NearbyScreenTest {
                 ),
             ),
         )
+        // Each trailing button names its peer for TalkBack; the visible text stays short.
         scrollTo("Thandi")
         rule.onNodeWithText("Thandi").assertIsDisplayed()
         rule.onNodeWithText("Trusted by you").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Message Thandi").assertIsDisplayed()
         rule.onNodeWithText("Message").performClick()
         scrollTo("Connect")
         rule.onNodeWithText("Ben").performClick()
+        rule.onNodeWithContentDescription("Connect to Ben").assertIsDisplayed()
         rule.onNodeWithText("Connect").performClick()
         scrollTo("Cancel")
         rule.onNodeWithText("Connecting…").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Cancel connecting to Pixel 7").assertIsDisplayed()
         rule.onNodeWithText("Cancel").performClick()
         scrollTo("Retry")
         rule.onNodeWithText("Couldn't connect").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Retry connecting to Moto").assertIsDisplayed()
         rule.onNodeWithText("Retry").performClick()
 
         assertEquals(listOf("chat:d1", "peer:d2"), calls)

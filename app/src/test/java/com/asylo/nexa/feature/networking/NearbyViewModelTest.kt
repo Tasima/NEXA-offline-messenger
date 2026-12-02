@@ -8,8 +8,11 @@ import com.asylo.nexa.core.domain.model.NetworkingEvent
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.permissions.PermissionStatus
 import com.asylo.nexa.core.ui.UiText
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -25,6 +28,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NearbyViewModelTest {
@@ -46,8 +50,28 @@ class NearbyViewModelTest {
 
     private class Harness(val vm: NearbyViewModel, val events: MutableList<NearbyEvent>)
 
-    private fun TestScope.start(permission: PermissionStatus = PermissionStatus.Granted): Harness {
-        val vm = NearbyViewModel(net, mesh, device, { SELF_ID }, permission, locationRequired = false, mainDispatcher = dispatcher)
+    /** Wraps [delegate] and knows whether code is running inside one of its own dispatches. */
+    private class TrackingDispatcher(private val delegate: CoroutineDispatcher) : CoroutineDispatcher() {
+        var running = false
+            private set
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            delegate.dispatch(context) {
+                running = true
+                try {
+                    block.run()
+                } finally {
+                    running = false
+                }
+            }
+        }
+    }
+
+    private fun TestScope.start(
+        permission: PermissionStatus = PermissionStatus.Granted,
+        main: CoroutineDispatcher = dispatcher,
+    ): Harness {
+        val vm = NearbyViewModel(net, mesh, device, { SELF_ID }, permission, locationRequired = false, mainDispatcher = main)
         val events = mutableListOf<NearbyEvent>()
         backgroundScope.launch { vm.state.collect { } }
         backgroundScope.launch { vm.events.collect { events += it } }
@@ -61,11 +85,17 @@ class NearbyViewModelTest {
     @Test
     fun connect_requests_on_main_then_handshakes_then_opens_the_chat() = runTest(dispatcher) {
         net.discoveredPeers.value = mapOf("e1" to endpoint("e1", "Ben"))
-        val h = start()
+        // A main dispatcher distinct from the ViewModel scope's, to see where the request ran.
+        val main = TrackingDispatcher(StandardTestDispatcher(testScheduler, name = "main"))
+        val requestedOnMain = mutableListOf<Boolean>()
+        net.onRequest = { requestedOnMain += main.running }
+        val h = start(main = main)
 
         h.vm.onAction(NearbyAction.Connect("e1"))
         runCurrent()
         assertEquals(listOf("e1"), net.requested)
+        assertEquals(listOf(true), requestedOnMain)
+        assertFalse(main.running)
         assertEquals(ConnectUi.Requesting, h.row("e1").connect)
 
         net.connectivity.value = ConnectivityState(connectedEndpointIds = setOf("e1"))
@@ -122,6 +152,25 @@ class NearbyViewModelTest {
         runCurrent()
         assertEquals(ConnectUi.TimedOut, h.row("e1").connect)
         assertTrue(h.events.isEmpty())
+        // No link came up, so there is nothing to drop.
+        assertTrue(net.disconnected.isEmpty())
+    }
+
+    @Test
+    fun a_timeout_during_the_key_exchange_drops_the_half_open_link() = runTest(dispatcher) {
+        net.discoveredPeers.value = mapOf("e1" to endpoint("e1", "Ben"))
+        val h = start()
+        h.vm.onAction(NearbyAction.Connect("e1"))
+        runCurrent()
+        net.connectivity.value = ConnectivityState(connectedEndpointIds = setOf("e1"))
+        runCurrent()
+        assertEquals(ConnectUi.Handshaking, h.row("e1").connect)
+
+        advanceTimeBy(NearbyViewModel.CONNECT_TIMEOUT_MS + 1)
+        runCurrent()
+        assertEquals(listOf("e1"), net.disconnected)
+        assertEquals(ConnectUi.TimedOut, h.row("e1").connect)
+        assertTrue(h.events.isEmpty())
     }
 
     @Test
@@ -146,7 +195,7 @@ class NearbyViewModelTest {
     }
 
     @Test
-    fun a_connect_that_resolves_to_a_blocked_device_never_opens_the_chat() = runTest(dispatcher) {
+    fun a_connect_that_resolves_to_a_blocked_device_disconnects_and_never_opens_the_chat() = runTest(dispatcher) {
         net.discoveredPeers.value = mapOf("e1" to endpoint("e1", "Spam"))
         net.peerContacts.value = mapOf("d4" to profile("d4", "Spam", PeerVisibility.BLOCKED))
         val h = start()
@@ -156,6 +205,7 @@ class NearbyViewModelTest {
         net.connectivity.value = ConnectivityState(connectedEndpointIds = setOf("e1"), connectedDeviceIds = setOf("d4"))
         runCurrent()
         assertEquals(listOf<NearbyEvent>(NearbyEvent.ShowMessage(UiText.Res(R.string.nearby_connect_blocked))), h.events)
+        assertEquals(listOf("d4"), mesh.disconnects)
 
         // A known blocked device is never connected from Nearby.
         net.requested.clear()
@@ -166,9 +216,20 @@ class NearbyViewModelTest {
 
     @Test
     fun refresh_restarts_discovery_only_and_reports_progress() = runTest(dispatcher) {
+        val restart = CompletableDeferred<Unit>()
+        mesh.restartDiscoveryGate = restart
         val h = start()
         h.vm.onAction(NearbyAction.Refresh)
-        assertTrue(h.vm.state.value.isRefreshing || mesh.restartDiscoveryCalls == 0)
+        runCurrent()
+        assertTrue(h.vm.state.value.isRefreshing)
+        assertEquals(1, mesh.restartDiscoveryCalls)
+
+        // A second pull while the restart runs is ignored.
+        h.vm.onAction(NearbyAction.Refresh)
+        runCurrent()
+        assertEquals(1, mesh.restartDiscoveryCalls)
+
+        restart.complete(Unit)
         advanceUntilIdle()
         assertEquals(1, mesh.restartDiscoveryCalls)
         assertEquals(0, mesh.restartAllCalls)

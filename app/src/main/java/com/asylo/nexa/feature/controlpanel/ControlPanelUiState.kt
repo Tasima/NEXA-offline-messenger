@@ -68,11 +68,15 @@ data class PowerCardUi(
     val profile: PowerUi = PowerUi.Normal,
 )
 
+/**
+ * The signed-in user's queued and forwarded bundles plus the carried count. No "Expired" count:
+ * the DTN layer drops a bundle from its pending list when it expires, so the snapshot never holds
+ * one and the number would always read 0.
+ */
 @Immutable
 data class QueueSummaryUi(
     val queued: Int = 0,
     val forwarded: Int = 0,
-    val expired: Int = 0,
     val carryingForOthers: Int = 0,
 )
 

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -50,7 +51,7 @@ class ControlPanelScreenTest {
             ConnectedPeerUi("endpoint:e2", null, "e2", PeerLabels.unidentified("Pixel 7"), identifying = true),
         ),
         power = PowerCardUi(batteryPercent = 64, profile = PowerUi.Normal),
-        queue = QueueSummaryUi(queued = 1, forwarded = 2, expired = 0, carryingForOthers = 3),
+        queue = QueueSummaryUi(queued = 1, forwarded = 2, carryingForOthers = 3),
     )
 
     private fun show(state: ControlPanelUiState) = rule.setContent {
@@ -67,6 +68,15 @@ class ControlPanelScreenTest {
         rule.onNode(isToggleable() and hasText("Visible")).assertIsOn().performClick()
         rule.onNode(isToggleable() and hasText("Scanning")).assertIsOn()
         assertEquals(listOf<ControlPanelAction>(ControlPanelAction.SetVisible(false)), actions)
+        rule.onNodeWithText(HIDDEN_NOTE).assertDoesNotExist()
+    }
+
+    @Test
+    fun visible_off_reads_not_discoverable_and_says_what_connected_phones_still_see() {
+        show(running.copy(mesh = running.mesh.copy(advertising = false, advertisingPaused = true, visibleAs = null)))
+        rule.onNodeWithText("Not discoverable · Scanning · 1 connected · 5 nearby").assertIsDisplayed()
+        rule.onNode(isToggleable() and hasText("Visible")).assertIsOff()
+        rule.onNodeWithText(HIDDEN_NOTE).assertIsDisplayed()
     }
 
     @Test
@@ -97,16 +107,19 @@ class ControlPanelScreenTest {
     fun connected_rows_disconnect_and_open_the_peer() {
         show(running)
         scrollTo("Thandi")
+        // TalkBack hears which phone each Disconnect drops.
+        rule.onNodeWithContentDescription("Disconnect Thandi").assertExists()
         rule.onNodeWithText("Thandi").performClick()
         scrollTo("Pixel 7")
         rule.onNodeWithText("Exchanging keys…").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Disconnect Pixel 7").assertIsDisplayed()
         rule.onAllNodes(hasText("Disconnect"))[1].performClick()
         assertEquals(listOf("peer:d1"), calls)
         assertEquals(listOf<ControlPanelAction>(ControlPanelAction.Disconnect("endpoint:e2")), actions)
     }
 
     @Test
-    fun queue_summary_opens_the_relay_queue_and_restart_is_confirmed() {
+    fun restart_confirm_dialog_sends_confirm_restart() {
         show(running.copy(confirmRestart = true))
         rule.onNodeWithText("Restart radios?").assertIsDisplayed()
         rule.onNodeWithText("Restart").performClick()
@@ -114,10 +127,10 @@ class ControlPanelScreenTest {
     }
 
     @Test
-    fun queue_and_last_contact_rows() {
+    fun queue_summary_opens_the_relay_queue_and_restart_asks_first() {
         show(running)
-        scrollTo("Queued 1 · Forwarded 2 · Expired 0")
-        rule.onNodeWithText("Queued 1 · Forwarded 2 · Expired 0").performClick()
+        scrollTo("Queued 1 · Forwarded 2")
+        rule.onNodeWithText("Queued 1 · Forwarded 2").performClick()
         rule.onNodeWithText("Carrying 3 messages for others").assertIsDisplayed()
         scrollTo("Last contact with a peer: no contact yet")
         rule.onNodeWithText("Last contact with a peer: no contact yet").assertIsDisplayed()
@@ -125,5 +138,10 @@ class ControlPanelScreenTest {
         rule.onNodeWithText("Restart radios").performClick()
         assertEquals(listOf("queue"), calls)
         assertEquals(listOf<ControlPanelAction>(ControlPanelAction.RequestRestart), actions)
+    }
+
+    private companion object {
+        const val HIDDEN_NOTE = "Not discoverable: new phones can't find you. " +
+            "Phones already connected, and any phone you connect to, still see your name."
     }
 }
