@@ -105,14 +105,23 @@ private fun LicenseRow(entry: LicenseEntry, expanded: Boolean, onToggle: () -> U
             )
         }
         AnimatedVisibility(visible = expanded) {
-            Text(
-                text = stringResource(entry.description),
-                modifier = Modifier.padding(top = 4.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurface,
-            )
+            Column(modifier = Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(entry.description),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurface,
+                )
+                entry.licenseUrls.forEach { url -> LicenseLink(stringResource(R.string.licenses_text_label, url)) }
+                entry.sourceUrls.forEach { url -> LicenseLink(stringResource(R.string.licenses_source_label, url)) }
+            }
         }
     }
+}
+
+/** A licence or source address, shown as text: NEXA works offline and opens no browser here. */
+@Composable
+private fun LicenseLink(text: String) {
+    Text(text = text, style = MaterialTheme.typography.bodySmall, color = NexaTheme.colors.onSurfaceMuted)
 }
 
 @NexaPreviews

@@ -1,6 +1,7 @@
 // GhostOnboardingScreen - Stateless Ghost setup: Intro, Creating, Ready and Error steps.
 package com.asylo.nexa.feature.onboarding.ghost
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,10 +22,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -47,8 +52,8 @@ import com.asylo.nexa.core.designsystem.theme.NexaTheme
 
 /**
  * Ghost setup (blueprint 5.3). Callers wrap it in `NexaTheme(NexaIdentityMode.Ghost)`, so the
- * accent is violet. The top bar's Back is hidden while Creating and on Ready (the route also
- * intercepts system Back there).
+ * accent is violet. The top bar's Back is hidden while Creating and on Ready. System Back is
+ * ignored while Creating; on Ready the user is already signed in, so it calls [onEnter].
  */
 @Composable
 fun GhostOnboardingScreen(
@@ -63,6 +68,9 @@ fun GhostOnboardingScreen(
     val colors = NexaTheme.colors
     val dimens = NexaTheme.dimens
     val canGoBack = state !is GhostSetupUiState.Creating && state !is GhostSetupUiState.Ready
+    BackHandler(enabled = !canGoBack) {
+        if (state is GhostSetupUiState.Ready) onEnter()
+    }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -128,14 +136,21 @@ private fun CreatingContent(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(NexaTheme.dimens.spaceXl, Alignment.CenterVertically),
     ) {
         if (NexaTheme.motion.reduced) {
-            CircularWavyProgressIndicator(
-                progress = { STATIC_PROGRESS },
-                modifier = Modifier.size(72.dp),
-                color = colors.accent,
-                trackColor = colors.outlineVariant,
-                amplitude = { 0f },
-                waveSpeed = 0.dp,
-            )
+            // The static ring stands in for the animation: announce "busy", never a fake 75 %.
+            Box(
+                modifier = Modifier
+                    .testTag(GHOST_CREATING_PROGRESS_TAG)
+                    .clearAndSetSemantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate },
+            ) {
+                CircularWavyProgressIndicator(
+                    progress = { STATIC_PROGRESS },
+                    modifier = Modifier.size(72.dp),
+                    color = colors.accent,
+                    trackColor = colors.outlineVariant,
+                    amplitude = { 0f },
+                    waveSpeed = 0.dp,
+                )
+            }
         } else {
             CircularWavyProgressIndicator(
                 modifier = Modifier.size(72.dp),
@@ -187,6 +202,14 @@ private fun ReadyContent(state: GhostSetupUiState.Ready, onEnter: () -> Unit, mo
                     modifier = Modifier.padding(top = 4.dp),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.onSurface,
+                )
+                // Sign-in only logs a failed key set-up (blueprint 5.2 "key init failure"); here the
+                // missing key is visible, so say what it means.
+                Text(
+                    text = stringResource(R.string.ghost_setup_ready_keys_failed),
+                    modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceMuted,
                 )
             }
             Text(
@@ -254,6 +277,9 @@ private fun ErrorContent(
 }
 
 private const val STATIC_PROGRESS = 0.75f
+
+/** Test tag of the static (reduced-motion) progress ring on the Creating step. */
+internal const val GHOST_CREATING_PROGRESS_TAG = "ghost_creating_progress"
 
 @NexaPreviews
 @Composable

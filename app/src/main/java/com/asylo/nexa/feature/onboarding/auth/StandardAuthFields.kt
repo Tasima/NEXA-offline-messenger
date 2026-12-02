@@ -171,7 +171,8 @@ private fun UsernameField(state: StandardAuthUiState, username: TextFieldState, 
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,
-                keyboardType = KeyboardType.Ascii,
+                // Usernames may use any script (UsernamePolicy), so never force an ASCII keyboard.
+                keyboardType = KeyboardType.Text,
                 imeAction = ImeAction.Next,
             ),
             contentType = if (state.isCreate) ContentType.NewUsername else ContentType.Username,

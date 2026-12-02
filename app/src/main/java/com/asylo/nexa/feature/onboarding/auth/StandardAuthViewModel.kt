@@ -43,7 +43,8 @@ import kotlinx.coroutines.launch
  *  unavailable" as a snackbar after landing when key initialisation fails. SessionController
  *  swallows that failure (`completeSignIn` only logs it), so nothing can show it yet. Needed:
  *  expose it on the session (e.g. `LocalAccount.keysReady` or a `SessionRepository.events` flow)
- *  and show the snackbar from the signed-in graph, since this screen is gone by then.
+ *  and show the snackbar from the signed-in graph, since this screen is gone by then. (GhostSetup's
+ *  Ready step already shows the same sentence when the device key is missing.)
  */
 class StandardAuthViewModel(
     private val sessionRepository: SessionRepository,

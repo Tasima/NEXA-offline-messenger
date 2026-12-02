@@ -107,8 +107,11 @@ internal fun GhostIntroContent(
             )
         }
         if (!state.acknowledged) {
+            // Resume needs no acknowledgement; only creating or starting a new Ghost does.
             Text(
-                text = stringResource(R.string.ghost_setup_acknowledge_needed),
+                text = stringResource(
+                    if (resumable == null) R.string.ghost_setup_acknowledge_needed else R.string.ghost_setup_acknowledge_needed_new,
+                ),
                 style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurfaceMuted,
             )

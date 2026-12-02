@@ -38,7 +38,9 @@
     <string name="licenses_isc" translatable="false">ISC License</string>
     <string name="licenses_mpl2" translatable="false">Mozilla Public License 2.0</string>
     <string name="licenses_apache2_or_lgpl" translatable="false">Apache License 2.0 or LGPL 2.1 or later</string>
-    <string name="licenses_google_terms">Google APIs Terms of Service</string>
+    <string name="licenses_android_sdk" translatable="false">Android Software Development Kit License</string>
+    <string name="licenses_text_label">Licence text: %1$s</string>
+    <string name="licenses_source_label">Source code: %1$s</string>
     <string name="licenses_androidx_name" translatable="false">AndroidX and Jetpack Compose</string>
     <string name="licenses_androidx_body">Android Jetpack libraries: Compose UI, Material 3, Navigation 3, Lifecycle, Activity, Core, Splash screen, Security (EncryptedSharedPreferences) and the legacy View libraries still used by older screens. By the Android Open Source Project.</string>
     <string name="licenses_kotlin_name" translatable="false">Kotlin and kotlinx</string>
@@ -62,5 +64,5 @@
     <string name="licenses_circleimageview_name" translatable="false">CircleImageView</string>
     <string name="licenses_circleimageview_body">Round profile pictures on older screens. By Henning Dodenhof.</string>
     <string name="licenses_play_services_name" translatable="false">Google Play services: Nearby Connections</string>
-    <string name="licenses_play_services_body">Finds and connects to phones nearby over Bluetooth and Wi-Fi. Closed source; provided by Google under its terms.</string>
+    <string name="licenses_play_services_body">Finds and connects to phones nearby over Bluetooth and Wi-Fi. Closed source; provided by Google under the Android SDK licence terms.</string>
 </resources>

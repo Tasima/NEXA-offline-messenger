@@ -1,10 +1,13 @@
 package com.asylo.nexa.feature.about
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.asylo.nexa.core.designsystem.component.FingerprintUi
@@ -74,6 +77,19 @@ class AboutScreensTest {
         rule.onNodeWithText("libsodium").performScrollTo().performClick()
         rule.onNodeWithText("The cryptography library", substring = true).assertExists()
         rule.onNodeWithText("Material Symbols").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun licence_rows_point_to_the_licence_text_and_source() {
+        rule.setContent { NexaTheme(reducedMotion = true) { LicensesScreen(onBack = {}) } }
+        val list = rule.onNode(hasScrollAction())
+        list.performScrollToNode(hasText("Lazysodium for Android"))
+        rule.onNodeWithText("Lazysodium for Android").performClick()
+        rule.onNodeWithText("Licence text: https://www.mozilla.org/MPL/2.0/").assertExists()
+        rule.onNodeWithText("Source code: https://github.com/terl/lazysodium-android").assertExists()
+        list.performScrollToNode(hasText("Licence: Android Software Development Kit License"))
+        rule.onNodeWithText("Licence: Android Software Development Kit License").assertIsDisplayed()
+        rule.onNodeWithText("Google APIs Terms of Service", substring = true).assertDoesNotExist()
     }
 
     @Test

@@ -1,9 +1,18 @@
 package com.asylo.nexa.feature.onboarding.ghost
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -12,6 +21,8 @@ import com.asylo.nexa.core.designsystem.component.FingerprintUi
 import com.asylo.nexa.core.designsystem.theme.NexaIdentityMode
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,8 +37,10 @@ class GhostOnboardingScreenTest {
 
     private val actions = mutableListOf<GhostSetupAction>()
     private val calls = mutableListOf<String>()
+    private lateinit var backDispatcher: OnBackPressedDispatcher
 
     private fun setScreen(state: GhostSetupUiState) = rule.setContent {
+        backDispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
         NexaTheme(NexaIdentityMode.Ghost, reducedMotion = true) {
             GhostOnboardingScreen(
                 state = state,
@@ -81,6 +94,38 @@ class GhostOnboardingScreenTest {
         setScreen(GhostSetupUiState.Creating)
         rule.onNodeWithText("Creating your Ghost identity…").assertExists()
         rule.onNodeWithContentDescription("Back").assertDoesNotExist()
+        // System Back is swallowed (an unhandled Back would finish the Activity mid-creation).
+        rule.runOnIdle {
+            assertTrue(backDispatcher.hasEnabledCallbacks())
+            backDispatcher.onBackPressed()
+        }
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun reduced_motion_ring_is_announced_as_busy_not_as_progress() {
+        setScreen(GhostSetupUiState.Creating)
+        rule.onNodeWithTag(GHOST_CREATING_PROGRESS_TAG)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate))
+        val determinate = SemanticsMatcher("determinate progress") {
+            val info = it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)
+            info != null && info != ProgressBarRangeInfo.Indeterminate
+        }
+        rule.onAllNodes(determinate, useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun intro_leaves_system_back_to_the_navigator() {
+        setScreen(GhostSetupUiState.Intro())
+        rule.runOnIdle { assertFalse(backDispatcher.hasEnabledCallbacks()) }
+    }
+
+    @Test
+    fun a_vault_hint_names_start_new_not_create() {
+        setScreen(GhostSetupUiState.Intro(resumable = ResumableGhostUi("A1B2 C3D4 E5F6 0718")))
+        rule.onNodeWithText("Tick \"I understand\" to start a new Ghost.", substring = true).performScrollTo().assertExists()
+        rule.onNodeWithText("Tick \"I understand\" to create a Ghost.").assertDoesNotExist()
+        rule.onNodeWithText("Resume Ghost · A1B2 C3D4 E5F6 0718").performScrollTo().assertIsEnabled()
     }
 
     @Test
@@ -97,6 +142,20 @@ class GhostOnboardingScreenTest {
         rule.onNodeWithContentDescription("Back").assertDoesNotExist()
         rule.onNodeWithText("Enter NEXA").performScrollTo().performClick()
         assertEquals(listOf("enter"), calls)
+    }
+
+    @Test
+    fun system_back_on_ready_enters_nexa() {
+        setScreen(GhostSetupUiState.Ready(fingerprint = null, handle = "ghost-0123456789"))
+        rule.runOnIdle { backDispatcher.onBackPressed() }
+        assertEquals(listOf("enter"), calls)
+    }
+
+    @Test
+    fun ready_without_a_key_says_encrypted_chats_are_unavailable() {
+        setScreen(GhostSetupUiState.Ready(fingerprint = null, handle = "ghost-0123456789"))
+        rule.onNodeWithText("No key yet").assertExists()
+        rule.onNodeWithText("Encryption keys couldn't be set up; encrypted chats are unavailable.").assertExists()
     }
 
     @Test
