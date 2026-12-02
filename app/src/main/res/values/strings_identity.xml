@@ -1,14 +1,128 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Identity (You tab, Scanner, FindDevice, ProfileEdit, ChangePassword). Add screen copy here, not in strings.xml. -->
-    <!-- P4 route stubs: delete each block when its real screen lands. -->
-    <string name="stub_title_you">You</string>
+    <!-- You tab (blueprint 5.10) -->
+    <string name="identity_you_title">You</string>
+    <string name="identity_you_settings">Settings</string>
+    <string name="identity_you_ghost_title">Ghost</string>
+    <string name="identity_you_username">\@%1$s</string>
+    <string name="identity_you_chip_standard">Standard</string>
+    <string name="identity_you_chip_ghost">Ghost</string>
+    <string name="identity_you_fp_heading">Device fingerprint</string>
+    <string name="identity_you_fp_shared">Shared by every account on this phone</string>
+    <string name="identity_you_fp_copied">Fingerprint copied</string>
+    <string name="identity_you_key_missing_title">This phone has no key yet</string>
+    <string name="identity_you_key_missing_body">Without a key, nobody can verify you and Trusted-only messages can\'t reach you.</string>
+    <string name="identity_you_set_up_keys">Set up keys</string>
+    <string name="identity_you_keys_failed">Couldn\'t set up keys. Restart NEXA and try again.</string>
+    <string name="identity_you_qr_heading">Your code</string>
+    <string name="identity_you_qr_body">Scan to connect. Contains only your device ID. It doesn\'t verify you; compare codes for that.</string>
+    <string name="identity_you_qr_description">QR code with your device ID</string>
+    <string name="identity_you_qr_loading">Making your code</string>
+    <string name="identity_you_qr_error">Couldn\'t make your code</string>
+    <string name="identity_you_qr_retry">Try again</string>
+    <string name="identity_you_scan">Scan a code</string>
+    <string name="identity_you_share">Share</string>
+    <string name="identity_you_share_title">Share your NEXA code</string>
+    <string name="identity_you_share_text">Scan this in NEXA to connect with me. It contains only my device ID.</string>
+    <string name="identity_you_share_failed">Couldn\'t share your code. Try again.</string>
+    <string name="identity_you_row_edit_profile">Edit profile</string>
+    <string name="identity_you_row_control_panel">Connectivity &amp; power</string>
+    <string name="identity_you_row_safety">Safety</string>
+    <string name="identity_you_row_groups">Groups</string>
+    <string name="identity_you_row_about">About</string>
 
-    <string name="stub_title_scanner">Scan a NEXA code</string>
+    <!-- Scanner (blueprint 5.11) -->
+    <string name="identity_scanner_title">Scan a NEXA code</string>
+    <string name="identity_scanner_torch_on">Turn on flashlight</string>
+    <string name="identity_scanner_torch_off">Turn off flashlight</string>
+    <string name="identity_scanner_hint">Point at the QR code on their phone</string>
+    <string name="identity_scanner_hint_verify">Point at the QR code on their phone to check their device ID</string>
+    <string name="identity_scanner_not_nexa">Not a NEXA code</string>
+    <string name="identity_scanner_own_code">That\'s your own code. Scan the code on their phone.</string>
+    <string name="identity_scanner_permission_title">Allow the camera to scan codes</string>
+    <string name="identity_scanner_permission_body">NEXA uses the camera only to read the QR code. No pictures are saved.</string>
+    <string name="identity_scanner_permission_blocked_body">Camera access is off for NEXA. Turn it on in Settings to scan codes.</string>
+    <string name="identity_scanner_allow">Allow camera</string>
+    <string name="identity_scanner_open_settings">Open settings</string>
+    <string name="identity_scanner_no_camera_title">No camera on this phone</string>
+    <string name="identity_scanner_no_camera_body">Ask them to scan your code instead.</string>
+    <string name="identity_scanner_show_my_code">Show my code</string>
 
-    <string name="stub_title_find_device">Find device</string>
+    <!-- FindDevice (blueprint 5.12) -->
+    <string name="identity_find_title">Find device</string>
+    <string name="identity_find_device_label">Device %1$s</string>
+    <string name="identity_find_device_note">Part of the device ID, not a security code</string>
+    <string name="identity_find_searching">Looking for this phone nearby…</string>
+    <string name="identity_find_blocked_title">You blocked this device</string>
+    <string name="identity_find_blocked_body">Unblock it to connect. While it\'s blocked, NEXA doesn\'t send to it or relay through it.</string>
+    <string name="identity_find_unblock">Unblock</string>
+    <string name="identity_find_unblock_failed">Couldn\'t unblock this device. Try again.</string>
+    <string name="identity_find_not_found_title">Not identified nearby</string>
+    <string name="identity_find_not_found_short">NEXA can only connect to a device it has already identified nearby.</string>
+    <string name="identity_find_not_found_body">NEXA can only connect to a device it has already identified. Make sure NEXA is open on their phone, then tap their name in Nearby.</string>
+    <string name="identity_find_try_again">Try again</string>
+    <string name="identity_find_options">Other options</string>
+    <string name="identity_find_open_nearby">Open Nearby</string>
+    <string name="identity_find_save_anyway">Save &amp; message anyway</string>
+    <string name="identity_find_message_anyway">Message anyway</string>
+    <string name="identity_find_save_warning">Not encrypted. Any device claiming this ID could receive it.</string>
+    <string name="identity_find_save_disabled_trusted">Trusted-only is on, so NEXA won\'t send to a device you haven\'t verified. Meet them in Nearby first.</string>
+    <string name="identity_find_save_failed">Couldn\'t save this device. Try again.</string>
+    <!-- ProfileEdit (blueprint 5.17) -->
+    <string name="identity_profile_title">Edit profile</string>
+    <string name="identity_profile_save">Save</string>
+    <string name="identity_profile_saved">Profile saved</string>
+    <string name="identity_profile_save_failed">Couldn\'t save your profile. Try again.</string>
+    <string name="identity_profile_load_failed">Couldn\'t load your profile. Go back and try again.</string>
+    <string name="identity_profile_signed_out">You\'re signed out. Sign in again to make changes.</string>
+    <string name="identity_profile_change_photo">Change photo</string>
+    <string name="identity_profile_photo_note">Your photo stays on this phone. Peers never receive it.</string>
+    <string name="identity_profile_photo_failed">Couldn\'t use that photo. Try another one.</string>
+    <string name="identity_profile_username">Username</string>
+    <string name="identity_profile_username_checking">Checking…</string>
+    <string name="identity_profile_username_available">Available on this phone</string>
+    <string name="identity_profile_username_taken">Another account on this phone uses this name</string>
+    <string name="identity_profile_username_blank">Enter a username</string>
+    <plurals name="identity_profile_username_too_long">
+        <item quantity="one">Use %1$d character or fewer</item>
+        <item quantity="other">Use %1$d characters or fewer</item>
+    </plurals>
+    <string name="identity_profile_username_reserved">Names starting with \"ghost-\" are kept for Ghost identities</string>
+    <string name="identity_profile_username_check_failed">Couldn\'t check this name. Saving checks it again.</string>
+    <string name="identity_profile_first_name">First name</string>
+    <string name="identity_profile_last_name">Last name</string>
+    <string name="identity_profile_name_note">Your name is sent in plain text to any NEXA device in range.</string>
+    <string name="identity_profile_name_reserved">A name can\'t start with \"ghost-\": peers would see you as a Ghost.</string>
+    <string name="identity_profile_security">Security</string>
+    <string name="identity_profile_change_password">Change password</string>
+    <string name="identity_profile_discard_title">Discard changes?</string>
+    <string name="identity_profile_discard_body">Your edits to this profile haven\'t been saved.</string>
+    <string name="identity_profile_discard_confirm">Discard</string>
+    <string name="identity_profile_keep_editing">Keep editing</string>
+    <string name="identity_ghost_not_applicable_title">Not part of Ghost mode</string>
+    <string name="identity_profile_ghost_body">A Ghost identity has no name, photo or password, so there\'s nothing to edit here. Nearby devices still see this phone\'s device ID and key, the same as your other accounts on this phone.</string>
 
-    <string name="stub_title_profile_edit">Edit profile</string>
-
-    <string name="stub_title_change_password">Change password</string>
+    <!-- ChangePassword (blueprint 5.18) -->
+    <string name="identity_password_title">Change password</string>
+    <string name="identity_password_note">Passwords can\'t be recovered; there is no server.</string>
+    <string name="identity_password_current">Current password</string>
+    <string name="identity_password_new">New password</string>
+    <plurals name="identity_password_new_hint">
+        <item quantity="one">At least %1$d character</item>
+        <item quantity="other">At least %1$d characters</item>
+    </plurals>
+    <string name="identity_password_confirm">Confirm new password</string>
+    <string name="identity_password_submit">Change password</string>
+    <string name="identity_password_current_required">Enter your current password</string>
+    <string name="identity_password_incorrect">That isn\'t your current password</string>
+    <plurals name="identity_password_too_short">
+        <item quantity="one">Use at least %1$d character</item>
+        <item quantity="other">Use at least %1$d characters</item>
+    </plurals>
+    <string name="identity_password_mismatch">The passwords don\'t match</string>
+    <string name="identity_password_changed">Password changed</string>
+    <string name="identity_password_failed">Couldn\'t change your password. Try again.</string>
+    <string name="identity_password_signed_out">You\'re signed out. Sign in again to change your password.</string>
+    <string name="identity_password_ghost_body">A Ghost identity has no password, so there\'s nothing to change here.</string>
 </resources>
