@@ -143,6 +143,7 @@
     <string name="status_impact_moderate">Estimated battery impact moderate</string>
     <string name="status_impact_high">Estimated battery impact high</string>
     <string name="status_last_contact">Last contact %1$s</string>
+    <string name="status_last_contact_none">No contact yet</string>
 </resources>
 
 
