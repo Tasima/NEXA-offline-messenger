@@ -108,13 +108,18 @@ class SettingsViewModel(
         local.update { it.copy(rememberMeVersion = it.rememberMeVersion + 1) }
     }
 
+    // TODO(P5-merge): blueprint 5.15 also wants the snackbar "Message security is Open (not
+    //  encrypted)" after the next sign-in when logout reset Trusted-only. Needs a persisted flag
+    //  (e.g. UiPreferencesRepository.securityResetNoticePending, set by SessionController.signOut
+    //  when the mode was REQUIRE_TRUSTED) that the shell shows and clears after SignedIn.
     private fun logout() {
         if (local.value.isLoggingOut) return
         local.update { it.copy(showLogoutConfirm = false, isLoggingOut = true) }
         viewModelScope.launch {
             // The session store (and this ViewModel) is cleared once signed out; finish regardless.
-            withContext(NonCancellable) { runCatching { session.signOut(SignOutMode.NORMAL) } }
-            local.update { it.copy(isLoggingOut = false) }
+            val signedOut = withContext(NonCancellable) { runCatching { session.signOut(SignOutMode.NORMAL) }.isSuccess }
+            // On failure, let the person try again.
+            if (!signedOut) local.update { it.copy(isLoggingOut = false) }
         }
     }
 

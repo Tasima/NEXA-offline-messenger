@@ -31,6 +31,11 @@ import kotlinx.coroutines.launch
  *   [onScannedDeviceIdConsumed] is called. A QR only proves the device ID.
  * - No key -> both compare buttons disabled.
  *
+ * TODO(P5-merge): when Verify is opened from Chat (composer "Verify & trust") nothing announces
+ *  "<name> is trusted" after the pop: only PeerDetail observes the change. Needs a shell-owned
+ *  snackbar host (or a Navigator result like ScanResult) that [VerifyPeerEvent.Verified] can post
+ *  to before calling [onVerified].
+ *
  * @param scannedDeviceId device ID returned by a Verify scan for this peer, or null.
  * @param onScannedDeviceIdConsumed tell the shell the scan result was read.
  * @param onVerified pops back after a successful match.

@@ -59,6 +59,9 @@ fun KeyFingerprint.toUi(): FingerprintUi = FingerprintUi(hex)
 /**
  * Identicon seed derived from the fingerprint bytes, so UI state never carries a key ByteArray.
  * A recognition aid only; verification always compares codes.
+ *
+ * TODO(P5-merge): Chats, Chat and Nearby must seed PeerAvatar the same way (fingerprint bytes,
+ *  i.e. SHA-256 of the public key) or the same peer shows different identicons per screen.
  */
 fun FingerprintUi.identiconSeed(): ByteArray =
     hex.chunked(2).mapNotNull { it.toIntOrNull(HEX_RADIX)?.toByte() }.toByteArray()
