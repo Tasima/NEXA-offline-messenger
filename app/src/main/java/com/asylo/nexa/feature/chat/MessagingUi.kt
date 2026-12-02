@@ -38,6 +38,8 @@ object MessagingUiMapper {
     /**
      * The fixed store-and-forward window the UI promises ("NEXA retries for 1 hour"). It mirrors
      * the data layer's DTN TTL, which features may not import; summaries don't carry the end time.
+     * TODO(P5-merge): add `lastRelayWindowEndsAt` to ConversationSummary (set in DeliveryMapper.toSummary)
+     *  and drop this copy of the window length.
      */
     const val RELAY_WINDOW_MS = 60 * MINUTE_MS
 
