@@ -15,10 +15,13 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.asylo.nexa.R
@@ -87,6 +90,28 @@ class SafetyScreenUiTest {
         rule.onNodeWithText(str(R.string.safety_panic_limit)).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText(str(R.string.safety_panic_step_auto_login)).assertExists()
         rule.onAllNodesWithText(str(R.string.placeholder_soon), useUnmergedTree = true).assertCountEquals(3)
+    }
+
+    @Test
+    fun standard_panic_card_has_no_ghost_resume_warning() {
+        setSafety(SafetyUiState())
+        rule.onNodeWithText(str(R.string.safety_panic_ghost_resume)).assertDoesNotExist()
+        rule.onNodeWithText(str(R.string.safety_soon_app_lock_body)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun ghost_panic_says_anyone_with_the_phone_can_resume_it() {
+        setSafety(SafetyUiState(isGhost = true, screenSecurity = true, screenSecurityLocked = true))
+        rule.onNodeWithText(str(R.string.safety_panic_ghost_resume)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.safety_soon_app_lock_body_ghost)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.safety_soon_app_lock_body)).assertDoesNotExist()
+
+        // TalkBack's click opens the confirm dialog: its text carries the same warning.
+        rule.onNodeWithContentDescription(str(R.string.safety_panic_hold))
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText(str(R.string.safety_panic_confirm_body_ghost)).assertIsDisplayed()
+        assertEquals(emptyList<SafetyAction>(), actions)
     }
 
     @Test

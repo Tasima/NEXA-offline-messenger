@@ -104,20 +104,31 @@ fun SafetyScreen(
             )
 
             SectionHeader(stringResource(R.string.safety_section_emergency))
-            PanicCard(running = state.panic == PanicState.Running, onPanic = { onAction(SafetyAction.Panic) })
+            PanicCard(
+                running = state.panic == PanicState.Running,
+                isGhost = state.isGhost,
+                onPanic = { onAction(SafetyAction.Panic) },
+            )
 
             SectionHeader(stringResource(R.string.safety_section_coming_soon))
             ComingSoonRow(R.string.safety_soon_wipe, R.string.safety_soon_wipe_body)
-            ComingSoonRow(R.string.safety_soon_app_lock, R.string.safety_soon_app_lock_body)
+            ComingSoonRow(
+                R.string.safety_soon_app_lock,
+                if (state.isGhost) R.string.safety_soon_app_lock_body_ghost else R.string.safety_soon_app_lock_body,
+            )
             ComingSoonRow(R.string.safety_soon_disappearing, R.string.safety_soon_disappearing_body)
         }
     }
     SafetyDialogs(dialog = state.dialog, onAction = onAction, onVerifySomeone = onVerifySomeone)
 }
 
-/** Panic sign-out (1dp Error outline): what it does, what it doesn't, and a hold-to-confirm control. */
+/**
+ * Panic sign-out (1dp Error outline): what it does, what it doesn't, and a hold-to-confirm
+ * control. A Ghost has no password and resumes with one tap from Welcome, so for Ghost the card
+ * and the confirm text say that signing out doesn't keep anyone holding the phone out.
+ */
 @Composable
-private fun PanicCard(running: Boolean, onPanic: () -> Unit) {
+private fun PanicCard(running: Boolean, isGhost: Boolean, onPanic: () -> Unit) {
     val colors = NexaTheme.colors
     val shape = MaterialTheme.shapes.medium
     Column(
@@ -155,6 +166,13 @@ private fun PanicCard(running: Boolean, onPanic: () -> Unit) {
             style = MaterialTheme.typography.titleSmall,
             color = colors.onSurface,
         )
+        if (isGhost) {
+            Text(
+                text = stringResource(R.string.safety_panic_ghost_resume),
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.onSurface,
+            )
+        }
         if (running) {
             Text(
                 text = stringResource(R.string.safety_panic_running),
@@ -167,7 +185,9 @@ private fun PanicCard(running: Boolean, onPanic: () -> Unit) {
                 text = stringResource(R.string.safety_panic_hold),
                 onConfirmed = onPanic,
                 modifier = Modifier.padding(top = 8.dp),
-                confirmBody = stringResource(R.string.safety_panic_confirm_body),
+                confirmBody = stringResource(
+                    if (isGhost) R.string.safety_panic_confirm_body_ghost else R.string.safety_panic_confirm_body,
+                ),
             )
         }
     }

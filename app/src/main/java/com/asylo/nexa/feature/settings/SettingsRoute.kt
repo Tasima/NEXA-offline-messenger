@@ -10,10 +10,13 @@ import android.os.Build
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -65,12 +68,22 @@ fun SettingsRoute(
     val nearby = rememberPermissionState(PermissionGroup.Nearby, askedFlags)
     val camera = rememberPermissionState(PermissionGroup.Camera, askedFlags)
     val notifications = rememberPermissionState(PermissionGroup.Notifications, askedFlags)
+    val notificationsEnabled = rememberNotificationsEnabled()
     val permissionStates = mapOf(
         PermissionKind.Nearby to nearby,
         PermissionKind.Camera to camera,
         PermissionKind.Notifications to notifications,
     )
-    val permissions = permissionStates.map { (kind, permission) -> PermissionRowUi(kind, permission.status) }
+    val permissions = permissionStates.map { (kind, permission) ->
+        PermissionRowUi(
+            kind = kind,
+            status = permission.status,
+            // Below Android 13 there is no runtime permission, so "granted" says nothing on its own.
+            turnedOffInSystem = kind == PermissionKind.Notifications &&
+                permission.status == PermissionStatus.Granted &&
+                !notificationsEnabled,
+        )
+    }
     val appVersion = remember(context) { readAppVersion(context) }
 
     SettingsScreen(
@@ -82,10 +95,28 @@ fun SettingsRoute(
         onOpenProfileEdit = onOpenProfileEdit,
         onOpenSafety = onOpenSafety,
         onOpenAbout = onOpenAbout,
-        onPermissionAction = { kind -> permissionStates[kind]?.let(::resolvePermission) },
+        onPermissionAction = { kind ->
+            if (permissions.any { it.kind == kind && it.turnedOffInSystem }) {
+                openNotificationSettings(context)
+            } else {
+                permissionStates[kind]?.let(::resolvePermission)
+            }
+        },
         onOpenNotificationSettings = { openNotificationSettings(context) },
         modifier = modifier,
     )
+}
+
+/** Whether NEXA's notifications are switched on in system settings, re-read on every resume. */
+@Composable
+private fun rememberNotificationsEnabled(): Boolean {
+    val context = LocalContext.current
+    val enabled = remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
+    LifecycleResumeEffect(Unit) {
+        enabled.value = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        onPauseOrDispose { }
+    }
+    return enabled.value
 }
 
 /** Shows the system dialog, or app settings once Android no longer shows it. */

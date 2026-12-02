@@ -16,7 +16,7 @@
     <string name="settings_logout_title">Log out?</string>
     <string name="settings_logout_ghost_title">Sign out of Ghost?</string>
     <string name="settings_logout_body">Nearby connections close and NEXA stops relaying until you sign in again. Your messages stay in NEXA on this phone. Message security resets to Open.</string>
-    <string name="settings_logout_ghost_body">Nearby connections close and NEXA stops relaying until you sign in again. Your messages stay in NEXA on this phone. Message security resets to Open. You can resume this Ghost from the welcome screen.</string>
+    <string name="settings_logout_ghost_body">Nearby connections close and NEXA stops relaying until you sign in again. Your messages stay in NEXA on this phone. Message security resets to Open. Anyone with this phone can resume this Ghost from the welcome screen: it has no password.</string>
 
     <string name="settings_section_security">Security</string>
     <string name="settings_message_security">Message security</string>
@@ -30,6 +30,7 @@
     <string name="settings_permission_allowed">Allowed</string>
     <string name="settings_permission_not_allowed">Not allowed</string>
     <string name="settings_permission_blocked">Blocked in system settings</string>
+    <string name="settings_notifications_turned_off">Turned off in system settings</string>
     <string name="settings_permission_allow">Allow</string>
     <string name="settings_permission_open_settings">Open settings</string>
 

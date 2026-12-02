@@ -1,5 +1,6 @@
 package com.asylo.nexa.feature.settings
 
+import com.asylo.nexa.core.designsystem.component.FingerprintUi
 import com.asylo.nexa.core.domain.model.AccountType
 import com.asylo.nexa.core.domain.model.MessagingSecurityMode
 import com.asylo.nexa.core.domain.model.ReduceMotion
@@ -16,8 +17,10 @@ import com.asylo.nexa.feature.peers.signedIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -59,7 +62,7 @@ class SettingsViewModelTest {
         assertEquals("Amara Okafor", state.account?.displayName)
         assertEquals("amara", state.account?.username)
         assertFalse(state.account!!.isGhost)
-        assertNull(state.account?.ghostFingerprint)
+        assertNull(state.account?.ghostKey)
         assertTrue(state.rememberMe)
         assertFalse(state.rememberMeLocked)
     }
@@ -89,16 +92,32 @@ class SettingsViewModelTest {
     @Test
     fun ghost_shows_the_device_fingerprint_and_locks_remember_me() = runTest(dispatcher) {
         session.session.value = signedIn(AccountType.GHOST)
+        settings.rememberMe = true
+        settings.rememberedId = OWNER
         val vm = viewModel()
         val state = vm.state.value
         assertTrue(state.account!!.isGhost)
-        assertEquals(KeyFingerprint.of(key(9)).short, state.account?.ghostFingerprint)
+        assertEquals(GhostKeyUi.Ready(FingerprintUi(KeyFingerprint.of(key(9)).hex)), state.account?.ghostKey)
         assertTrue(state.rememberMe)
         assertTrue(state.rememberMeLocked)
 
         vm.onAction(SettingsAction.SetRememberMe(false))
-        assertFalse(settings.rememberMe) // untouched: Ghost always stays signed in
+        // Untouched: Ghost always stays signed in.
+        assertTrue(settings.rememberMe)
+        assertEquals(OWNER, settings.rememberedId)
         assertTrue(vm.state.value.rememberMe)
+    }
+
+    @Test
+    fun ghost_key_is_loading_until_read_then_missing_when_absent() = runTest(dispatcher) {
+        session.session.value = signedIn(AccountType.GHOST)
+        keys.deviceKey = null
+        val io = StandardTestDispatcher(testScheduler)
+        val vm = SettingsViewModel(session, settings, keys, prefs, io)
+        backgroundScope.launch { vm.state.collect {} }
+        assertEquals(GhostKeyUi.Loading, vm.state.value.account?.ghostKey)
+        advanceUntilIdle()
+        assertEquals(GhostKeyUi.Missing, vm.state.value.account?.ghostKey)
     }
 
     @Test

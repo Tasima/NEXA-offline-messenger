@@ -16,9 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.asylo.nexa.R
+import com.asylo.nexa.core.designsystem.component.FingerprintText
 import com.asylo.nexa.core.designsystem.component.NexaButton
 import com.asylo.nexa.core.designsystem.component.NexaButtonVariant
 import com.asylo.nexa.core.designsystem.component.SettingsRadioGroup
@@ -39,11 +41,7 @@ internal fun AccountSection(
 ) {
     val account = state.account ?: return
     if (account.isGhost) {
-        SettingsRow(
-            title = stringResource(R.string.settings_ghost_identity),
-            subtitle = account.ghostFingerprint ?: stringResource(R.string.settings_ghost_key_missing),
-            icon = NexaIcons.VisibilityOff,
-        )
+        GhostIdentityRow(account.ghostKey)
     } else {
         SettingsRow(
             title = account.displayName,
@@ -67,6 +65,38 @@ internal fun AccountSection(
         loggingOut = state.isLoggingOut,
         onClick = { onAction(SettingsAction.LogoutClicked) },
     )
+}
+
+/**
+ * "Ghost identity" with this device's Short fingerprint: monospace and read group by group
+ * (FingerprintText). Nothing under the title while the key is still being read.
+ */
+@Composable
+private fun GhostIdentityRow(key: GhostKeyUi?) {
+    val colors = NexaTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        NexaIcon(NexaIcons.VisibilityOff, contentDescription = null, tint = colors.onSurfaceMuted)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(R.string.settings_ghost_identity), style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+            when (key) {
+                is GhostKeyUi.Ready -> FingerprintText(fp = key.fingerprint, color = colors.onSurfaceMuted)
+                GhostKeyUi.Missing -> Text(
+                    text = stringResource(R.string.settings_ghost_key_missing),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceMuted,
+                )
+                GhostKeyUi.Loading, null -> Unit
+            }
+        }
+    }
 }
 
 /** Destructive row in ErrorText (SettingsRow has no destructive style). */
@@ -95,7 +125,7 @@ private fun LogoutRow(label: String, loggingOut: Boolean, onClick: () -> Unit) {
 
 /**
  * Text status (never a fake switch): Allowed; Not allowed + [Allow]; Blocked in system settings +
- * [Open settings].
+ * [Open settings]; Notifications turned off in system settings + [Open settings].
  */
 @Composable
 internal fun PermissionRow(row: PermissionRowUi, onAction: () -> Unit) {
@@ -105,10 +135,11 @@ internal fun PermissionRow(row: PermissionRowUi, onAction: () -> Unit) {
         PermissionKind.Camera -> R.string.settings_permission_camera to NexaIcons.PhotoCamera
         PermissionKind.Notifications -> R.string.settings_permission_notifications to NexaIcons.Notifications
     }
-    val status = when (row.status) {
-        PermissionStatus.Granted -> R.string.settings_permission_allowed
-        PermissionStatus.NotRequested, PermissionStatus.Denied -> R.string.settings_permission_not_allowed
-        PermissionStatus.PermanentlyDenied -> R.string.settings_permission_blocked
+    val status = when {
+        row.turnedOffInSystem -> R.string.settings_notifications_turned_off
+        row.status == PermissionStatus.Granted -> R.string.settings_permission_allowed
+        row.status == PermissionStatus.PermanentlyDenied -> R.string.settings_permission_blocked
+        else -> R.string.settings_permission_not_allowed
     }
     Row(
         modifier = Modifier
@@ -126,15 +157,15 @@ internal fun PermissionRow(row: PermissionRowUi, onAction: () -> Unit) {
             Text(stringResource(title), style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
             Text(stringResource(status), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceMuted)
         }
-        when (row.status) {
-            PermissionStatus.Granted -> Unit
-            PermissionStatus.NotRequested, PermissionStatus.Denied -> NexaButton(
-                text = stringResource(R.string.settings_permission_allow),
+        when {
+            row.turnedOffInSystem || row.status == PermissionStatus.PermanentlyDenied -> NexaButton(
+                text = stringResource(R.string.settings_permission_open_settings),
                 onClick = onAction,
                 variant = NexaButtonVariant.Text,
             )
-            PermissionStatus.PermanentlyDenied -> NexaButton(
-                text = stringResource(R.string.settings_permission_open_settings),
+            row.status == PermissionStatus.Granted -> Unit
+            else -> NexaButton(
+                text = stringResource(R.string.settings_permission_allow),
                 onClick = onAction,
                 variant = NexaButtonVariant.Text,
             )
@@ -146,7 +177,10 @@ internal fun PermissionRow(row: PermissionRowUi, onAction: () -> Unit) {
 internal fun ReduceMotionGroup(selected: ReduceMotion, onSelect: (ReduceMotion) -> Unit) {
     Text(
         text = stringResource(R.string.settings_reduce_motion),
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        // A heading, so a radio focused on its own ("On", "Off") is heard in context.
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .semantics { heading() },
         style = MaterialTheme.typography.titleSmall,
         color = NexaTheme.colors.onSurface,
     )

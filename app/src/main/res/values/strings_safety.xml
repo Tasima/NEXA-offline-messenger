@@ -45,7 +45,9 @@
     <string name="safety_panic_step_auto_login">Turns off automatic sign-in</string>
     <string name="safety_panic_limit">Doesn\'t erase messages; a full wipe isn\'t available yet.</string>
     <string name="safety_panic_hold">Hold to sign out now</string>
+    <string name="safety_panic_ghost_resume">Ghost has no password: anyone with this phone can resume it from the welcome screen and read its messages.</string>
     <string name="safety_panic_confirm_body">NEXA stops its radios, signs you out and turns off automatic sign-in. Your messages stay in NEXA on this phone.</string>
+    <string name="safety_panic_confirm_body_ghost">NEXA stops its radios, signs you out and turns off automatic sign-in. Your messages stay in NEXA on this phone. Ghost has no password: anyone with this phone can resume it from the welcome screen and read its messages.</string>
     <string name="safety_panic_running">Signing out…</string>
 
     <string name="safety_section_coming_soon">Coming soon</string>
@@ -53,6 +55,7 @@
     <string name="safety_soon_wipe_body">NEXA can\'t erase its messages yet. Signing out keeps them on this phone.</string>
     <string name="safety_soon_app_lock">App lock and duress PIN</string>
     <string name="safety_soon_app_lock_body">While you stay signed in, anyone who can unlock this phone can open NEXA.</string>
+    <string name="safety_soon_app_lock_body_ghost">Anyone who can unlock this phone can open NEXA. Signing out doesn\'t stop them: Ghost has no password, so they can resume it from the welcome screen.</string>
     <string name="safety_soon_disappearing">Disappearing messages</string>
     <string name="safety_soon_disappearing_body">Messages don\'t disappear. They stay in NEXA on this phone.</string>
 </resources>

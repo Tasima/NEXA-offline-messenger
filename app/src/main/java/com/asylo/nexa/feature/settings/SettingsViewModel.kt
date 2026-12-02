@@ -3,6 +3,7 @@ package com.asylo.nexa.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.asylo.nexa.core.designsystem.component.FingerprintUi
 import com.asylo.nexa.core.domain.model.AccountType
 import com.asylo.nexa.core.domain.model.LocalAccount
 import com.asylo.nexa.core.domain.model.SessionState
@@ -23,7 +24,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -54,18 +54,20 @@ class SettingsViewModel(
     private val account: Flow<LocalAccount?> =
         session.session.map { (it as? SessionState.SignedIn)?.account }.distinctUntilChanged()
 
-    private val deviceFingerprint: Flow<String?> = flow {
+    /** Loading until the IO read returns, so "not set up" is never shown just because it's early. */
+    private val deviceKey: Flow<GhostKeyUi> = flow {
+        emit(GhostKeyUi.Loading)
         val key = withContext(ioDispatcher) { runCatching { identity.getDevicePublicKey() }.getOrNull() }
-        emit(KeyFingerprint.ofOrNull(key)?.short)
-    }.onStart { emit(null) }
+        emit(KeyFingerprint.ofOrNull(key)?.let { GhostKeyUi.Ready(FingerprintUi(it.hex)) } ?: GhostKeyUi.Missing)
+    }
 
     val state: StateFlow<SettingsUiState> = combine(
         account,
-        deviceFingerprint,
+        deviceKey,
         settings.messagingSecurityModeFlow,
         uiPreferences.reduceMotion,
         local,
-    ) { account, fingerprint, mode, reduceMotion, local ->
+    ) { account, deviceKey, mode, reduceMotion, local ->
         val ghost = account?.type == AccountType.GHOST
         SettingsUiState(
             account = account?.let {
@@ -73,7 +75,7 @@ class SettingsViewModel(
                     isGhost = ghost,
                     displayName = it.displayName,
                     username = it.username,
-                    ghostFingerprint = if (ghost) fingerprint else null,
+                    ghostKey = if (ghost) deviceKey else null,
                 )
             },
             rememberMe = ghost || (account != null && isRemembered(account.userId)),

@@ -152,7 +152,7 @@ private fun SettingsScreenPreview() {
     NexaPreviewMatrix {
         SettingsScreen(
             state = SettingsUiState(
-                account = SettingsAccountUi(isGhost = false, displayName = "Amara Okafor", username = "amara", ghostFingerprint = null),
+                account = SettingsAccountUi(isGhost = false, displayName = "Amara Okafor", username = "amara"),
                 rememberMe = true,
             ),
             permissions = listOf(

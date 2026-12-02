@@ -129,8 +129,18 @@ class SafetyViewModelTest {
         assertTrue(vm.state.value.isGhost)
         assertTrue(vm.state.value.screenSecurity)
         assertTrue(vm.state.value.screenSecurityLocked)
+        vm.onAction(SafetyAction.SetScreenSecurity(true))
+        assertFalse(prefs.screenSecurity.value) // a Ghost doesn't write the Standard preference
+        assertTrue(vm.state.value.screenSecurity)
+    }
+
+    @Test
+    fun ghost_cannot_turn_screen_security_off() = runTest(dispatcher) {
+        prefs.setScreenSecurity(true)
+        session.session.value = signedIn(AccountType.GHOST)
+        val vm = viewModel()
         vm.onAction(SafetyAction.SetScreenSecurity(false))
-        assertFalse(prefs.screenSecurity.value) // the Standard preference is untouched
+        assertTrue(prefs.screenSecurity.value) // untouched
         assertTrue(vm.state.value.screenSecurity)
     }
 
