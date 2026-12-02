@@ -1,9 +1,7 @@
 // PeerLabels - Title / subtitle of a peer row from its name and key (blueprint 5 "Identity display").
 package com.asylo.nexa.feature.networking
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.remember
 import com.asylo.nexa.R
 import com.asylo.nexa.core.domain.util.GhostHandle
 import com.asylo.nexa.core.domain.util.KeyFingerprint
@@ -11,7 +9,7 @@ import com.asylo.nexa.core.ui.UiText
 
 /**
  * How a peer is named in a row. The fingerprint is carried as hex only (never the key bytes) so
- * the state stays comparable; [identiconSeed] turns it back into avatar bits in the UI.
+ * the state stays comparable; `rememberIdenticonSeed` (core/ui) turns it back into avatar bits.
  *
  * @property subtitleIsFingerprint render [subtitle] in the monospace fingerprint style.
  */
@@ -75,16 +73,4 @@ object PeerLabels {
         deviceId.replace("-", "").uppercase().take(DEVICE_PREFIX).chunked(KeyFingerprint.GROUP).joinToString(" ")
 
     private const val DEVICE_PREFIX = 8
-}
-
-/** Identicon bits for an avatar, decoded from the fingerprint hex (null when there is no key). */
-@Composable
-fun identiconSeed(fingerprintHex: String?): ByteArray? = remember(fingerprintHex) {
-    fingerprintHex?.let(::hexToBytes)
-}
-
-internal fun hexToBytes(hex: String): ByteArray? {
-    if (hex.isEmpty() || hex.length % 2 != 0) return null
-    return runCatching { ByteArray(hex.length / 2) { i -> hex.substring(i * 2, i * 2 + 2).toInt(16).toByte() } }
-        .getOrNull()
 }

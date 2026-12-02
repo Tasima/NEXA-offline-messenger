@@ -14,7 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,13 +44,14 @@ import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 import com.asylo.nexa.core.ui.RelativeTime
 import com.asylo.nexa.core.ui.label
+import com.asylo.nexa.core.ui.rememberIdenticonSeed
 import com.asylo.nexa.core.ui.spokenLabel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PeerHeader(state: PeerDetailUiState.Content, nowMillis: Long, onCopied: () -> Unit) {
     val colors = NexaTheme.colors
-    val seed = remember(state.fingerprint) { state.fingerprint?.identiconSeed() }
+    val seed = rememberIdenticonSeed(state.fingerprint?.hex)
     val title = state.title
     Column(
         modifier = Modifier.fillMaxWidth(),

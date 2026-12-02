@@ -41,6 +41,7 @@ import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.preview.NexaPreviews
 import com.asylo.nexa.core.designsystem.theme.NexaIdentityMode
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
+import com.asylo.nexa.core.ui.rememberIdenticonSeed
 
 /** Navigation out of the You tab; the shell decides where each one goes. */
 class YouNavigation(
@@ -107,7 +108,7 @@ private fun IdentityCard(state: YouUiState, onAction: (YouAction) -> Unit, onFin
     val title = if (state.isGhost) stringResource(R.string.identity_you_ghost_title) else state.displayName.orEmpty()
     NexaCard(modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            val seed = remember(state.fingerprint) { IdentityUi.identiconSeed(state.fingerprint?.hex) }
+            val seed = rememberIdenticonSeed(state.fingerprint?.hex)
             PeerAvatar(
                 seed = seed,
                 photo = state.avatar,

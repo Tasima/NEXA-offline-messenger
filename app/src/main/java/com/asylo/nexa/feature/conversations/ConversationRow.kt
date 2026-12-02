@@ -45,6 +45,7 @@ import com.asylo.nexa.core.designsystem.component.fingerprintGroups
 import com.asylo.nexa.core.designsystem.component.fingerprintSpoken
 import com.asylo.nexa.core.designsystem.component.nexaFocusRing
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
+import com.asylo.nexa.core.ui.rememberIdenticonSeed
 import com.asylo.nexa.feature.chat.MessagingUiMapper
 import com.asylo.nexa.feature.chat.PeerPresenceUi
 import com.asylo.nexa.feature.chat.formatListTimestamp
@@ -83,7 +84,7 @@ internal fun ConversationRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val seed = remember(row.fingerprintHex) { MessagingUiMapper.identiconSeed(row.fingerprintHex) }
+        val seed = rememberIdenticonSeed(row.fingerprintHex)
         PeerAvatar(
             seed = seed,
             presence = if (row.presence == PeerPresenceUi.Connected) true else null,

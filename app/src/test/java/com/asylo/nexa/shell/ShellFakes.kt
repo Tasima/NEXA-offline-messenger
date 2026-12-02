@@ -3,8 +3,6 @@ package com.asylo.nexa.shell
 
 import com.asylo.nexa.core.domain.model.AccountType
 import com.asylo.nexa.core.domain.model.AuthenticationResult
-import com.asylo.nexa.core.domain.model.ConnectivityState
-import com.asylo.nexa.core.domain.model.DeviceStatus
 import com.asylo.nexa.core.domain.model.GhostResult
 import com.asylo.nexa.core.domain.model.GhostStatus
 import com.asylo.nexa.core.domain.model.LocalAccount
@@ -15,7 +13,6 @@ import com.asylo.nexa.core.domain.model.SignOutMode
 import com.asylo.nexa.core.domain.model.UsernameCheck
 import com.asylo.nexa.core.domain.repository.MeshController
 import com.asylo.nexa.core.domain.repository.SessionRepository
-import com.asylo.nexa.data.session.FakeUiPrefs
 import kotlinx.coroutines.flow.MutableStateFlow
 
 fun account(userId: String = "user-1", type: AccountType = AccountType.STANDARD) =
@@ -60,18 +57,4 @@ class FakeMeshController : MeshController {
     override fun setDiscoveryPaused(paused: Boolean) = Unit
     override suspend fun disconnect(deviceId: String) = Unit
     override suspend fun stopForSignOut() = Unit
-}
-
-class FakeShell(knownPeers: Set<String> = emptySet()) {
-    val device = MutableStateFlow(DeviceStatus(batteryPercent = 80, bluetoothEnabled = true, wifiEnabled = true))
-    val connectivity = MutableStateFlow(ConnectivityState())
-    val mesh = FakeMeshController()
-    val prefs = FakeUiPrefs().apply { setPermissionsPrimerDone(true) }
-    val deps = ShellDependencies(
-        deviceStatus = device,
-        connectivity = connectivity,
-        meshController = mesh,
-        uiPreferences = prefs,
-        peerExists = { id, _ -> id in knownPeers },
-    )
 }

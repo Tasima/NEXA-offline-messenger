@@ -12,7 +12,6 @@ import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.util.KeyFingerprint
 import com.asylo.nexa.core.permissions.PermissionStatus
 import com.asylo.nexa.core.ui.UiText
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -159,14 +158,5 @@ class NearbyMapperTest {
         val unidentified = PeerLabels.unidentified("  ")
         assertEquals(UiText.Res(R.string.nearby_peer_unknown_name), unidentified.title)
         assertEquals(UiText.Res(R.string.nearby_peer_self_declared), unidentified.subtitle)
-    }
-
-    @Test
-    fun hex_round_trips_to_identicon_seed_bytes() {
-        val bytes = key(5)
-        val hex = bytes.joinToString("") { "%02X".format(it) }
-        assertArrayEquals(bytes, hexToBytes(hex))
-        assertNull(hexToBytes("ABC"))
-        assertNull(hexToBytes("ZZ"))
     }
 }
