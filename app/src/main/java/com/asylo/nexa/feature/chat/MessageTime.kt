@@ -1,6 +1,8 @@
 // MessageTime - Local-day bucketing and DateUtils formatting for message times (no java.time on minSdk 24).
 package com.asylo.nexa.feature.chat
 
+// TODO(P5-merge): shared with feature/conversations; move to core/ui with MessagingUi.kt (see there).
+
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.runtime.Composable

@@ -20,6 +20,10 @@
     <string name="chat_banner_chip_open">Not encrypted</string>
     <string name="chat_banner_chip_encrypted">Encrypted · incoming not checked</string>
 
+    <!-- Mesh strip above the composer (no action: the chat has no route to Nearby or permissions) -->
+    <string name="chat_mesh_off">Mesh off. Messages you send wait on this phone for up to 1 hour, then NEXA stops retrying.</string>
+    <string name="chat_radios_off">Bluetooth and Wi-Fi are off. Messages you send wait on this phone for up to 1 hour, then NEXA stops retrying.</string>
+
     <!-- Composer gates (replace the composer) -->
     <string name="chat_gate_not_trusted">Trusted-only is on and %1$s isn\'t trusted. Nothing can be sent.</string>
     <string name="chat_gate_verify">Verify &amp; trust</string>
@@ -85,7 +89,8 @@
     <string name="chat_info_from">From</string>
     <string name="chat_info_cant_confirm">NEXA can\'t confirm when a message reaches them.</string>
     <string name="chat_info_incoming_unchecked">NEXA can\'t check who sent this message. Another device could have sent it.</string>
-    <string name="chat_info_not_stored">This message wasn\'t sent and isn\'t saved. Retry it, or copy it before leaving the chat.</string>
+    <string name="chat_info_not_stored">This message wasn\'t sent and isn\'t saved. NEXA keeps it here only until the app closes: retry it, or copy it.</string>
+    <string name="chat_info_still_sending">NEXA is still sending this. Leaving the chat doesn\'t stop it.</string>
     <string name="chat_info_relay_window_left">Relay window · %1$s</string>
     <string name="chat_info_verify">Verify</string>
 

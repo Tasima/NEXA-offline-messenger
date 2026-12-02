@@ -1,6 +1,11 @@
 // MessagingUi - UI models and pure mappers shared by the Chats list and the Chat screen.
 package com.asylo.nexa.feature.chat
 
+// TODO(P5-merge): features may depend only on core (blueprint section 1), but feature/conversations
+//  imports this file and MessageTime.kt. Move both (PeerPresenceUi, MessagingUiMapper,
+//  toPresenceState, reasonRes, MessageDays, formatListTimestamp, ...) to core/ui (package
+//  com.asylo.nexa.core.ui.messaging) and update the imports in feature/chat and feature/conversations.
+
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable

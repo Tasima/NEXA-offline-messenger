@@ -18,6 +18,14 @@
     <string name="conversations_open_chat">Open chat</string>
     <string name="conversations_loading">Loading chats</string>
 
+    <!-- Short delivery captions next to a row's glyph (the chat and Message info give the full caption) -->
+    <string name="conversations_delivery_sending">Sending</string>
+    <string name="conversations_delivery_queued">Queued</string>
+    <string name="conversations_delivery_forwarded">Forwarded</string>
+    <string name="conversations_delivery_sent_directly">Sent directly</string>
+    <string name="conversations_delivery_expired">Expired</string>
+    <string name="conversations_delivery_not_sent">Not sent</string>
+
     <!-- Empty, search and error states -->
     <string name="conversations_empty_title">No conversations yet</string>
     <string name="conversations_empty_body">Find someone nearby, or scan their NEXA code, to start a chat.</string>
@@ -42,7 +50,7 @@
     <string name="conversations_banner_radios_off_body">Turn on at least one so NEXA can reach people nearby.</string>
     <string name="conversations_banner_turn_on">Turn on</string>
     <string name="conversations_banner_mesh_off_title">Mesh off</string>
-    <string name="conversations_banner_mesh_off_body">NEXA isn\'t looking for nearby devices, and they can\'t find you. Messages wait on this phone until it\'s back on.</string>
+    <string name="conversations_banner_mesh_off_body">NEXA isn\'t looking for nearby devices, and they can\'t find you. Messages you send wait on this phone for up to 1 hour, then NEXA stops retrying.</string>
     <string name="conversations_banner_open_nearby">Open Nearby</string>
 
     <!-- New-chat sheet -->

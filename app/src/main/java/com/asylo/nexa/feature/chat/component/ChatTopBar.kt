@@ -119,6 +119,8 @@ private fun HeaderTitle(peer: PeerHeaderUi) {
     } else {
         peer.title
     }
+    // A fingerprint title is the peer's only identity (Ghost / nameless): it wraps between groups
+    // and is never cut off. A name may ellipsize: its fingerprint is in the subtitle.
     Text(
         text = peer.title,
         modifier = Modifier.semantics {
@@ -127,8 +129,8 @@ private fun HeaderTitle(peer: PeerHeaderUi) {
         },
         style = if (peer.titleIsFingerprint) NexaTheme.textStyles.monoVerify else MaterialTheme.typography.headlineMedium,
         color = colors.onSurface,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+        maxLines = if (peer.titleIsFingerprint) Int.MAX_VALUE else 1,
+        overflow = if (peer.titleIsFingerprint) TextOverflow.Clip else TextOverflow.Ellipsis,
     )
 }
 

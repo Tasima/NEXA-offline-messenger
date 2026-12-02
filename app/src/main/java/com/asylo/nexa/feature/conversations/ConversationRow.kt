@@ -1,6 +1,7 @@
 // ConversationRow - One Chats-tab row (identicon, title, fingerprint, preview, delivery, time) and its skeleton.
 package com.asylo.nexa.feature.conversations
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -37,7 +38,9 @@ import com.asylo.nexa.core.designsystem.component.PeerAvatar
 import com.asylo.nexa.core.designsystem.component.PresenceLabel
 import com.asylo.nexa.core.designsystem.component.TrustChip
 import com.asylo.nexa.core.designsystem.component.TrustLevel
+import com.asylo.nexa.core.designsystem.component.ephemeral.DeliveryIndicator
 import com.asylo.nexa.core.designsystem.component.ephemeral.DeliveryStateIcon
+import com.asylo.nexa.core.designsystem.component.ephemeral.deliveryCaptionColor
 import com.asylo.nexa.core.designsystem.component.fingerprintGroups
 import com.asylo.nexa.core.designsystem.component.fingerprintSpoken
 import com.asylo.nexa.core.designsystem.component.nexaFocusRing
@@ -121,13 +124,12 @@ internal fun PeerTitle(title: String, titleIsFingerprint: Boolean, modifier: Mod
             R.string.identity_fingerprint_spoken,
             fingerprintSpoken(fingerprintGroups(title, FingerprintForm.Short)),
         )
+        // The fingerprint is this peer's only identity: wrap between groups, never cut it off.
         Text(
             text = title,
             modifier = modifier.clearAndSetSemantics { contentDescription = spoken },
             style = NexaTheme.textStyles.mono,
             color = colors.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     } else {
         Text(
@@ -188,27 +190,54 @@ private fun MutedLabel(text: String) {
     )
 }
 
+/**
+ * Preview, then the delivery glyph with a short visible caption ("Sent directly", never a bare
+ * check that reads as "Delivered"). The preview ellipsizes first so the caption always shows.
+ */
 @Composable
 private fun PreviewLine(row: ConversationRowUi, nowMillis: Long) {
     val colors = NexaTheme.colors
     val body = row.preview ?: stringResource(R.string.conversations_preview_unsupported)
     val text = if (row.previewOutgoing) stringResource(R.string.conversations_preview_you, body) else body
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        val delivery = row.lastDelivery
-        if (delivery != null) {
-            DeliveryStateIcon(
-                state = delivery,
-                retrying = MessagingUiMapper.isRetrying(row.lastRelayEndsAt, nowMillis),
-            )
-        }
         Text(
             text = text,
+            modifier = Modifier.weight(1f, fill = false),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.onSurfaceMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        val delivery = row.lastDelivery
+        val caption = delivery?.let(::shortDeliveryCaptionRes)
+        if (delivery != null && caption != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                DeliveryStateIcon(
+                    state = delivery,
+                    retrying = MessagingUiMapper.isRetrying(row.lastRelayEndsAt, nowMillis),
+                    contentDescription = null,
+                )
+                Text(
+                    text = stringResource(caption),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = deliveryCaptionColor(delivery, colors),
+                    maxLines = 1,
+                )
+            }
+        }
     }
+}
+
+/** One-word caption for a row; Unknown shows neither glyph nor caption. */
+@StringRes
+internal fun shortDeliveryCaptionRes(state: DeliveryIndicator): Int? = when (state) {
+    DeliveryIndicator.Sending -> R.string.conversations_delivery_sending
+    DeliveryIndicator.Queued -> R.string.conversations_delivery_queued
+    DeliveryIndicator.Forwarded -> R.string.conversations_delivery_forwarded
+    DeliveryIndicator.Delivered -> R.string.conversations_delivery_sent_directly
+    DeliveryIndicator.Expired -> R.string.conversations_delivery_expired
+    DeliveryIndicator.Failed -> R.string.conversations_delivery_not_sent
+    DeliveryIndicator.Unknown -> null
 }
 
 /** Static placeholder row shown while loading takes longer than 300ms (no shimmer: motion-safe). */

@@ -49,7 +49,7 @@ const val MESSAGE_INFO_SHEET_TAG = "message_info_sheet"
 /**
  * Message info (local state, not a route): preview, delivery state + caption, the relay-window
  * ring (queued only, bound to the real 1h window), sent/received time and the other party.
- * Outgoing: "NEXA can't confirm when a message reaches them." Incoming: the sender isn't checked.
+ * Notes per state come from [infoNoteRes] (not sent / still sending / can't confirm / sender unchecked).
  * Actions: Copy (sensitive) and Close; Retry for a local failure; Verify when Trusted-only refused it.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -119,8 +119,7 @@ fun MessageInfoSheet(
                 color = colors.onSurface,
             )
             Party(bubble.outgoing, peer, peerName)
-            InfoNote(stringResource(if (bubble.outgoing) R.string.chat_info_cant_confirm else R.string.chat_info_incoming_unchecked))
-            if (bubble.local) InfoNote(stringResource(R.string.chat_info_not_stored))
+            infoNoteRes(bubble).forEach { InfoNote(stringResource(it)) }
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
@@ -160,6 +159,20 @@ private fun Party(outgoing: Boolean, peer: PeerHeaderUi, peerName: String) {
             FingerprintText(fp = FingerprintUi(hex), color = colors.onSurfaceMuted)
         }
     }
+}
+
+/**
+ * What not to assume about [bubble]:
+ * - Failed locally (never stored): it wasn't sent and lives only in memory. "Can't confirm when
+ *   it reaches them" would imply it was sent, so it is left out.
+ * - Still sending (local, no failure): the send runs in the app scope, so leaving doesn't stop it.
+ * - Outgoing: NEXA can't confirm delivery. Incoming: the sender isn't checked.
+ */
+internal fun infoNoteRes(bubble: ChatItem.Bubble): List<Int> = when {
+    bubble.canRetry -> listOf(R.string.chat_info_not_stored)
+    bubble.local -> listOf(R.string.chat_info_still_sending, R.string.chat_info_cant_confirm)
+    bubble.outgoing -> listOf(R.string.chat_info_cant_confirm)
+    else -> listOf(R.string.chat_info_incoming_unchecked)
 }
 
 /** Neutral note (what not to assume); never Warning or Error colours. */
