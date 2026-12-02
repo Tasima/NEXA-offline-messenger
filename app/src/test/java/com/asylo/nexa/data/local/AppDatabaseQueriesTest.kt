@@ -1,0 +1,172 @@
+package com.asylo.nexa.data.local
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import com.asylo.nexa.core.domain.model.PeerVisibility
+import com.asylo.nexa.core.domain.model.StoredMessageEntity
+import com.asylo.nexa.data.repository.DatabaseRepository
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Plain Application: NexaApp would load libsodium, which is not available on the JVM.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = Application::class)
+class AppDatabaseQueriesTest {
+
+    private lateinit var db: AppDatabase
+
+    @Before
+    fun setUp() {
+        resetSingleton()
+        db = AppDatabase.getDatabase(ApplicationProvider.getApplicationContext())
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+        resetSingleton()
+    }
+
+    /** AppDatabase is a process-wide singleton; each Robolectric test gets a fresh context. */
+    private fun resetSingleton() {
+        val field = AppDatabase::class.java.getDeclaredField("instance")
+        field.isAccessible = true
+        field.set(null, null)
+    }
+
+    private fun message(
+        id: String,
+        sender: String,
+        receiver: String,
+        timestamp: Long,
+        payloadType: Int = 1,
+        owner: String = OWNER,
+    ) = StoredMessageEntity(id, sender, receiver, payloadType, id.toByteArray(), timestamp, sender == LOCAL, owner)
+
+    @Test
+    fun conversation_withLimit_returnsNewestNAscending() {
+        (1..10).forEach { i ->
+            val outgoing = i % 2 == 0
+            db.insertMessage(message("m$i", if (outgoing) LOCAL else PEER_A, if (outgoing) PEER_A else LOCAL, i * 100L))
+        }
+        db.insertMessage(message("other", PEER_B, LOCAL, 5_000))
+
+        val limited = db.getConversationMessages(LOCAL, PEER_A, OWNER, 3)
+        assertEquals(listOf("m8", "m9", "m10"), limited.map { it.messageId })
+
+        val all = db.getConversationMessages(LOCAL, PEER_A, OWNER, null)
+        assertEquals((1..10).map { "m$it" }, all.map { it.messageId })
+    }
+
+    @Test
+    fun latestPerPeer_oneRowPerPeerNewestFirst_textOnly_ownerScoped() {
+        db.insertMessage(message("a1", PEER_A, LOCAL, 100))
+        db.insertMessage(message("a2", LOCAL, PEER_A, 300, payloadType = 0))
+        db.insertMessage(message("b1", PEER_B, LOCAL, 200))
+        db.insertMessage(message("b-bin", PEER_B, LOCAL, 900, payloadType = 4))
+        db.insertMessage(message("c1", "peer-c", LOCAL, 999, owner = "someone-else"))
+
+        val latest = db.getLatestMessagePerPeer(OWNER, LOCAL)
+
+        assertEquals(listOf("a2", "b1"), latest.map { it.messageId })
+    }
+
+    @Test
+    fun latestPerPeer_timestampTie_yieldsExactlyOneRow() {
+        db.insertMessage(message("t1", PEER_A, LOCAL, 500))
+        db.insertMessage(message("t2", LOCAL, PEER_A, 500, payloadType = 0))
+        db.insertMessage(message("t0", PEER_A, LOCAL, 100))
+
+        val latest = db.getLatestMessagePerPeer(OWNER, LOCAL)
+
+        assertEquals(1, latest.size)
+        // The most recently inserted of the tied rows wins.
+        assertEquals("t2", latest.single().messageId)
+    }
+
+    @Test
+    fun updatePeerVisibility_preservesEveryOtherField() {
+        val key = byteArrayOf(1, 2, 3)
+        db.upsertPeer(
+            deviceId = PEER_A,
+            displayName = "Alice",
+            lastEndpoint = "ep-1",
+            lastSeen = 1_111,
+            visibility = PeerVisibility.OPEN,
+            handshakeTimestamp = 2_222,
+            publicKey = key,
+            serviceId = "svc",
+            identityHash = "hash",
+            ownerUserId = OWNER,
+            lastInteraction = 3_333,
+            lastRelayAttempt = 4_444,
+        )
+
+        val updated = runBlocking {
+            DatabaseRepository(ApplicationProvider.getApplicationContext())
+                .updatePeerVisibility(PEER_A, OWNER, PeerVisibility.TRUSTED)
+        }!!
+
+        assertEquals(PeerVisibility.TRUSTED, updated.visibility)
+        assertEquals("Alice", updated.displayName)
+        assertEquals("ep-1", updated.lastEndpointId)
+        assertEquals(1_111, updated.lastSeen)
+        assertEquals(2_222L, updated.handshakeTimestamp)
+        assertArrayEquals(key, updated.publicKey)
+        assertEquals("svc", updated.serviceId)
+        assertEquals("hash", updated.identityHash)
+        assertEquals(3_333, updated.lastInteraction)
+        assertEquals(4_444, updated.lastRelayAttempt)
+    }
+
+    @Test
+    fun updatePeerVisibility_unknownPeerOrOtherOwner_isNull() {
+        db.upsertPeer(PEER_A, "A", null, 1, PeerVisibility.OPEN, null, null, null, null, OWNER, 1, 0)
+        assertNull(db.updatePeerVisibility(PEER_B, OWNER, PeerVisibility.BLOCKED))
+        assertNull(db.updatePeerVisibility(PEER_A, "someone-else", PeerVisibility.BLOCKED))
+        assertEquals(PeerVisibility.OPEN, db.getPeer(PEER_A, OWNER)!!.visibility)
+    }
+
+    @Test
+    fun resetLegacyTrust_turnsOnlyTrustedIntoOpen() {
+        db.upsertPeer(PEER_A, "A", null, 1, PeerVisibility.TRUSTED, null, null, null, null, OWNER, 1, 0)
+        db.upsertPeer(PEER_B, "B", null, 1, PeerVisibility.BLOCKED, null, null, null, null, OWNER, 1, 0)
+        db.upsertPeer("peer-c", "C", null, 1, PeerVisibility.TRUSTED, null, null, null, null, "other", 1, 0)
+
+        assertEquals(2, db.resetLegacyTrust())
+
+        assertEquals(PeerVisibility.OPEN, db.getPeer(PEER_A, OWNER)!!.visibility)
+        assertEquals(PeerVisibility.BLOCKED, db.getPeer(PEER_B, OWNER)!!.visibility)
+        assertEquals(PeerVisibility.OPEN, db.getPeer("peer-c", "other")!!.visibility)
+        assertEquals(0, db.resetLegacyTrust())
+    }
+
+    @Test
+    fun isUsernameAvailable_allowsTheExcludedOwner() = runBlocking {
+        val repo = DatabaseRepository(ApplicationProvider.getApplicationContext())
+        val user = com.asylo.nexa.core.domain.model.UserEntity(id = "u-1", username = "dana", passwordHash = "x")
+        assertTrue(db.insertUser(user))
+        assertEquals(false, repo.isUsernameAvailable("dana"))
+        assertEquals(false, repo.isUsernameAvailable(" dana ", excludeUserId = "u-2"))
+        assertEquals(true, repo.isUsernameAvailable("dana", excludeUserId = "u-1"))
+        assertEquals(true, repo.isUsernameAvailable("erin"))
+    }
+
+    private companion object {
+        const val OWNER = "owner-1"
+        const val LOCAL = "local-dev"
+        const val PEER_A = "peer-a"
+        const val PEER_B = "peer-b"
+    }
+}

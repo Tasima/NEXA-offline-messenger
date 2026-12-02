@@ -1,0 +1,255 @@
+package com.asylo.nexa.data.session
+
+import com.asylo.nexa.core.domain.model.AccountType
+import com.asylo.nexa.core.domain.model.AuthenticationResult
+import com.asylo.nexa.core.domain.model.GhostResult
+import com.asylo.nexa.core.domain.model.MeshPhase
+import com.asylo.nexa.core.domain.model.RegistrationResult
+import com.asylo.nexa.core.domain.model.SessionState
+import com.asylo.nexa.core.domain.model.SignOutMode
+import com.asylo.nexa.core.domain.util.GhostHandle
+import com.asylo.nexa.data.local.GhostCredentials
+import com.asylo.nexa.shell.FakeMeshHost
+import com.asylo.nexa.shell.NexaMeshController
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SessionControllerTest {
+
+    private val log = CallLog()
+    private val accounts = FakeAccounts(log)
+    private val settings = FakeSettings(log)
+    private val identity = FakeIdentity(log)
+    private val vault = FakeGhostVault()
+    private val uiPrefs = FakeUiPrefs()
+    private val ownerChanges = mutableListOf<String?>()
+    private var signedInHooks = 0
+    private var signedOutHook: suspend () -> Unit = { log += "meshStop" }
+    private var legacyResets = 0
+
+    private fun TestScope.controller(): SessionController {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        return SessionController(
+            accounts = accounts,
+            settings = settings,
+            identity = identity,
+            messages = FakeMessages(log),
+            peers = FakePeers(log),
+            ghostStore = vault,
+            uiPrefs = uiPrefs,
+            deviceId = { "dev" },
+            deviceFingerprint = { null },
+            onActiveUserChanged = { owner ->
+                ownerChanges += owner
+                log += "owner:$owner"
+            },
+            onSignedIn = { signedInHooks++ },
+            onSignedOut = { signedOutHook() },
+            clearShareCache = { log += "clearShareCache" },
+            resetLegacyTrust = { legacyResets++; 0 },
+            scope = backgroundScope,
+            ioDispatcher = dispatcher,
+            ghostSecretEncoder = { bytes -> bytes.joinToString("") { "%02x".format(it) } },
+        )
+    }
+
+    private fun seed(id: String, password: String = "pw123456") {
+        accounts.users[id] = user(id) to password
+    }
+
+    // --- restore / remember-me ---
+
+    @Test
+    fun restore_ignoresCurrentRowThatIsNotTheRememberedAccount() = runTest(UnconfinedTestDispatcher()) {
+        seed("alice")
+        seed("bob")
+        accounts.current = accounts.users["alice"]!!.first
+        settings.rememberMe = true
+        settings.rememberedId = "bob"
+
+        val state = controller().restore()
+
+        assertEquals("bob", (state as SessionState.SignedIn).account.userId)
+        assertEquals(listOf("bob"), accounts.restoreCalls)
+        assertEquals(listOf<String?>("bob"), ownerChanges)
+    }
+
+    @Test
+    fun restore_reusesCurrentRowWhenItMatches() = runTest(UnconfinedTestDispatcher()) {
+        seed("alice")
+        accounts.current = accounts.users["alice"]!!.first
+        settings.rememberMe = true
+        settings.rememberedId = "alice"
+
+        val state = controller().restore()
+
+        assertEquals("alice", (state as SessionState.SignedIn).account.userId)
+        assertTrue(accounts.restoreCalls.isEmpty())
+    }
+
+    @Test
+    fun restore_unknownRememberedUser_clearsAndSignsOut() = runTest(UnconfinedTestDispatcher()) {
+        settings.rememberMe = true
+        settings.rememberedId = "ghost-of-the-past"
+
+        val controller = controller()
+        assertEquals(SessionState.SignedOut, controller.restore())
+        assertNull(settings.rememberedId)
+        assertNull(controller.activeUserId.value)
+    }
+
+    @Test
+    fun restore_runsLegacyTrustResetOnlyOnce() = runTest(UnconfinedTestDispatcher()) {
+        controller().restore()
+        controller().restore()
+        assertEquals(1, legacyResets)
+        assertTrue(uiPrefs.legacyTrustResetDone)
+    }
+
+    // --- sign-in / registration ---
+
+    @Test
+    fun signIn_failure_doesNotWriteRememberMe() = runTest(UnconfinedTestDispatcher()) {
+        seed("alice", "correct-horse")
+        val result = controller().signIn("alice", "wrong-pass", rememberMe = true)
+        assertEquals(AuthenticationResult.InvalidCredentials, result)
+        assertTrue(settings.writes.isEmpty())
+        assertEquals(0, signedInHooks)
+    }
+
+    @Test
+    fun signIn_success_writesRememberMeAndNeverTrimsThePassword() = runTest(UnconfinedTestDispatcher()) {
+        seed("alice", " spaced pw ")
+        val controller = controller()
+        val result = controller.signIn("  alice ", " spaced pw ", rememberMe = true)
+
+        assertTrue(result is AuthenticationResult.Success)
+        assertEquals("alice" to " spaced pw ", accounts.authCalls.single())
+        assertEquals(listOf("rememberMe=true", "remember=alice"), settings.writes)
+        assertEquals("alice", controller.activeUserId.value)
+        assertEquals(1, identity.initializeCount)
+        assertEquals(1, signedInHooks)
+    }
+
+    @Test
+    fun signIn_reservedGhostName_isRejectedLocally() = runTest(UnconfinedTestDispatcher()) {
+        val result = controller().signIn("ghost-0123456789", "whatever", rememberMe = false)
+        assertEquals(AuthenticationResult.UserNotFound, result)
+        assertTrue(accounts.authCalls.isEmpty())
+    }
+
+    @Test
+    fun registerStandard_withoutRememberMe_clearsRememberedUser() = runTest(UnconfinedTestDispatcher()) {
+        val controller = controller()
+        val result = controller.registerStandard("carol", "secret123", rememberMe = false)
+        assertTrue(result is RegistrationResult.Success)
+        assertEquals(listOf("rememberMe=false", "clearRemembered"), settings.writes)
+        val account = (controller.session.value as SessionState.SignedIn).account
+        assertEquals(AccountType.STANDARD, account.type)
+    }
+
+    // --- Ghost ---
+
+    @Test
+    fun ghost_create_writesVaultBeforeRegisteringAndRerollsTakenHandles() = runTest(UnconfinedTestDispatcher()) {
+        accounts.registrationQueue += RegistrationResult.UsernameTaken
+        val controller = controller()
+
+        val result = controller.continueAsGhost(newIdentity = true)
+
+        val account = (result as GhostResult.Ready).account
+        assertEquals(AccountType.GHOST, account.type)
+        assertEquals(2, vault.credentialWrites.size)
+        assertTrue(vault.credentialWrites.all { GhostHandle.isGhostHandle(it) })
+        val stored = vault.stored!!
+        assertEquals(account.userId, stored.userId)
+        assertEquals(stored.handle, account.username)
+        assertTrue(settings.rememberMe)
+        assertEquals(account.userId, settings.rememberedId)
+        assertEquals(account.userId, controller.activeUserId.value)
+    }
+
+    @Test
+    fun ghost_resume_restoresByUserId() = runTest(UnconfinedTestDispatcher()) {
+        seed("ghost-user")
+        vault.stored = GhostCredentials("ghost-aaaaaaaaaa", "s", "ghost-user", 1L)
+
+        val result = controller().continueAsGhost(newIdentity = false)
+
+        assertEquals("ghost-user", (result as GhostResult.Ready).account.userId)
+        assertEquals(AccountType.GHOST, result.account.type)
+        assertEquals(listOf("ghost-user"), accounts.restoreCalls)
+        assertTrue(vault.credentialWrites.isEmpty())
+    }
+
+    @Test
+    fun ghost_orphanedVault_isClearedAndReported() = runTest(UnconfinedTestDispatcher()) {
+        vault.stored = GhostCredentials("ghost-bbbbbbbbbb", "s", null, 1L)
+
+        val result = controller().continueAsGhost(newIdentity = false)
+
+        assertEquals(GhostResult.Orphaned, result)
+        assertNull(vault.stored)
+        assertEquals(1, vault.clearCount)
+    }
+
+    @Test
+    fun ghost_withoutSecureStorage_isUnavailable() = runTest(UnconfinedTestDispatcher()) {
+        vault.available = false
+        assertEquals(GhostResult.SecureStorageUnavailable, controller().continueAsGhost(newIdentity = true))
+        assertTrue(accounts.users.isEmpty())
+    }
+
+    // --- sign-out ---
+
+    @Test
+    fun signOut_runsInTheBlueprintOrder() = runTest(UnconfinedTestDispatcher()) {
+        seed("alice")
+        val controller = controller()
+        controller.signIn("alice", "pw123456", rememberMe = true)
+        log.calls.clear()
+
+        controller.signOut(SignOutMode.NORMAL)
+
+        assertEquals(
+            listOf(
+                "meshStop",
+                "cleanupMessages:alice",
+                "cleanupPeers:alice",
+                "logout",
+                "clearSession",
+                "owner:null",
+                "clearKeyCache",
+                "clearShareCache",
+            ),
+            log.calls,
+        )
+        assertEquals(SessionState.SignedOut, controller.session.value)
+        assertNull(controller.activeUserId.value)
+    }
+
+    @Test
+    fun signOut_stopsRadiosButNeverTearsDownTheMesh() = runTest(UnconfinedTestDispatcher()) {
+        val host = FakeMeshHost()
+        val mesh = NexaMeshController(host, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+        signedOutHook = { mesh.stopForSignOut() }
+        seed("alice")
+        val controller = controller()
+        controller.signIn("alice", "pw123456", rememberMe = false)
+
+        controller.signOut(SignOutMode.PANIC)
+
+        assertEquals(listOf("stopAdvertising", "stopDiscovery", "disconnectAll", "stopMessagingService"), host.calls)
+        assertFalse(host.calls.any { it.contains("shutdown") || it == "stopDtn" })
+        assertEquals(MeshPhase.Stopped, mesh.status.value.phase)
+        assertTrue(vault.clearCount == 0)
+    }
+}

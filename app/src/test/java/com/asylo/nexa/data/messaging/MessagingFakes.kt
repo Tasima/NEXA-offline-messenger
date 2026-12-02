@@ -1,0 +1,105 @@
+// MessagingFakes - In-memory fakes for the MessagingEngine seams (no libsodium, no Android).
+package com.asylo.nexa.data.messaging
+
+import com.asylo.nexa.core.domain.model.MessageEntity
+import com.asylo.nexa.core.domain.model.StoredMessageEntity
+import com.asylo.nexa.data.network.dtn.DTNMessageState
+import com.asylo.nexa.data.network.dtn.RelayQueueSnapshotRaw
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+
+class FakeOwnerCenter(val owner: String) : OwnerMessageCenter {
+    override val messageEvents = MutableSharedFlow<MessageEntity>(extraBufferCapacity = 16)
+    val saved = mutableListOf<StoredMessageEntity>()
+    var detachCount = 0
+
+    override suspend fun saveOutgoingMessage(
+        messageId: String,
+        receiverId: String,
+        payloadType: Int,
+        content: ByteArray,
+        timestamp: Long,
+    ): Boolean {
+        saved += StoredMessageEntity(messageId, LOCAL_DEVICE, receiverId, payloadType, content, timestamp, true, owner)
+        return true
+    }
+
+    override fun detach() {
+        detachCount++
+    }
+}
+
+class FakeConversationStore : ConversationStore {
+    val messages = mutableListOf<StoredMessageEntity>()
+    var lastLimit: Int? = -1
+
+    override suspend fun getConversationMessages(
+        localDeviceId: String,
+        peerDeviceId: String,
+        ownerUserId: String,
+        limit: Int?,
+    ): List<StoredMessageEntity> {
+        lastLimit = limit
+        return messages.filter {
+            it.ownerUserId == ownerUserId &&
+                (it.senderId == peerDeviceId || it.receiverId == peerDeviceId)
+        }.sortedBy { it.timestamp }
+    }
+
+    override suspend fun getLatestMessagesByPeer(localDeviceId: String, ownerUserId: String): List<StoredMessageEntity> =
+        messages.filter { it.ownerUserId == ownerUserId }
+            .groupBy { if (it.senderId == localDeviceId) it.receiverId else it.senderId }
+            .map { (_, rows) -> rows.maxBy { it.timestamp } }
+}
+
+class FakeTransport : OutboundTransport {
+    /** Id returned by the next send; null simulates a transport/encryption failure. */
+    var nextBundleId: String? = "bundle-1"
+    /** When set, the returned bundle is immediately marked with this state (DTN policy backstop). */
+    var stateOnSend: DTNMessageState? = null
+    val sentOpen = mutableListOf<Pair<String, ByteArray>>()
+    val sentSigned = mutableListOf<Pair<String, ByteArray>>()
+    var snapshot = RelayQueueSnapshotRaw()
+
+    override val deliveryStatus = MutableStateFlow<Map<String, DTNMessageState>>(emptyMap())
+
+    override suspend fun sendOpen(peerDeviceId: String, bytes: ByteArray): String? {
+        sentOpen += peerDeviceId to bytes
+        return finish()
+    }
+
+    override suspend fun sendSigned(peerDeviceId: String, bytes: ByteArray): String? {
+        sentSigned += peerDeviceId to bytes
+        return finish()
+    }
+
+    private fun finish(): String? {
+        val id = nextBundleId ?: return null
+        stateOnSend?.let { state -> deliveryStatus.value = deliveryStatus.value + (id to state) }
+        return id
+    }
+
+    override fun relayQueueSnapshot(): RelayQueueSnapshotRaw = snapshot
+}
+
+const val LOCAL_DEVICE = "local-device"
+const val PEER = "peer-device"
+
+fun stored(
+    id: String,
+    sender: String,
+    receiver: String,
+    body: String,
+    timestamp: Long,
+    payloadType: Int,
+    owner: String = "u1",
+) = StoredMessageEntity(
+    messageId = id,
+    senderId = sender,
+    receiverId = receiver,
+    payloadType = payloadType,
+    content = body.toByteArray(Charsets.UTF_8),
+    timestamp = timestamp,
+    isSentByLocalDevice = sender == LOCAL_DEVICE,
+    ownerUserId = owner,
+)

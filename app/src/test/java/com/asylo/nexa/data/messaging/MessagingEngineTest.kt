@@ -1,0 +1,178 @@
+package com.asylo.nexa.data.messaging
+
+import com.asylo.nexa.core.domain.model.DeliveryState
+import com.asylo.nexa.core.domain.model.MessagingSecurityMode
+import com.asylo.nexa.core.domain.model.PeerVisibility
+import com.asylo.nexa.core.domain.model.SendFailure
+import com.asylo.nexa.core.domain.model.SendResult
+import com.asylo.nexa.data.network.dtn.DTNMessageState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MessagingEngineTest {
+
+    private val owner = MutableStateFlow<String?>("u1")
+    private val mode = MutableStateFlow(MessagingSecurityMode.OPEN)
+    private val store = FakeConversationStore()
+    private val transport = FakeTransport()
+    private val centers = mutableListOf<FakeOwnerCenter>()
+    private var visibility: PeerVisibility? = PeerVisibility.OPEN
+    private var hasKey = true
+
+    private fun TestScope.engine(): MessagingEngine = engineIn(backgroundScope, UnconfinedTestDispatcher(testScheduler))
+
+    private fun engineIn(scope: CoroutineScope, io: TestDispatcher) = MessagingEngine(
+        deviceId = { LOCAL_DEVICE },
+        activeOwner = owner,
+        store = store,
+        transport = transport,
+        peerKeyPresent = { hasKey },
+        peerVisibility = { _, _ -> visibility },
+        securityMode = mode,
+        centerFactory = { id -> FakeOwnerCenter(id).also { centers += it } },
+        appScope = scope,
+        ioDispatcher = io,
+        clock = { 1_234L },
+    )
+
+    private fun failure(result: SendResult): SendFailure = (result as SendResult.Failed).reason
+
+    @Test
+    fun sendText_persistsOutgoingUnderTheBundleId() = runTest(UnconfinedTestDispatcher()) {
+        val engine = engine()
+        transport.nextBundleId = "bundle-42"
+
+        val result = engine.sendText(PEER, "hello")
+
+        assertEquals(SendResult.Sent("bundle-42"), result)
+        assertEquals(1, transport.sentOpen.size)
+        val saved = centers.single().saved.single()
+        assertEquals("bundle-42", saved.messageId)
+        assertEquals(PEER, saved.receiverId)
+        assertEquals(0, saved.payloadType)
+        assertEquals(1_234L, saved.timestamp)
+        assertEquals("hello", String(saved.content, Charsets.UTF_8))
+    }
+
+    @Test
+    fun sendText_noOwner_isNoSession() = runTest(UnconfinedTestDispatcher()) {
+        owner.value = null
+        val result = engine().sendText(PEER, "x")
+        assertEquals(SendFailure.NO_SESSION, failure(result))
+        assertTrue(transport.sentOpen.isEmpty())
+    }
+
+    @Test
+    fun sendText_blockedPeer_isPeerBlocked() = runTest(UnconfinedTestDispatcher()) {
+        visibility = PeerVisibility.BLOCKED
+        assertEquals(SendFailure.PEER_BLOCKED, failure(engine().sendText(PEER, "x")))
+        assertTrue(transport.sentOpen.isEmpty())
+    }
+
+    @Test
+    fun sendText_requireTrusted_untrustedPeer_isRecipientNotTrusted() = runTest(UnconfinedTestDispatcher()) {
+        mode.value = MessagingSecurityMode.REQUIRE_TRUSTED
+        visibility = PeerVisibility.OPEN
+        assertEquals(SendFailure.RECIPIENT_NOT_TRUSTED, failure(engine().sendText(PEER, "x")))
+        assertTrue(transport.sentSigned.isEmpty())
+    }
+
+    @Test
+    fun sendText_requireTrusted_missingKey_isNoPeerKey() = runTest(UnconfinedTestDispatcher()) {
+        mode.value = MessagingSecurityMode.REQUIRE_TRUSTED
+        visibility = PeerVisibility.TRUSTED
+        hasKey = false
+        assertEquals(SendFailure.NO_PEER_KEY, failure(engine().sendText(PEER, "x")))
+        assertTrue(transport.sentSigned.isEmpty())
+    }
+
+    @Test
+    fun sendText_requireTrusted_trustedWithKey_sendsSigned() = runTest(UnconfinedTestDispatcher()) {
+        mode.value = MessagingSecurityMode.REQUIRE_TRUSTED
+        visibility = PeerVisibility.TRUSTED
+        val result = engine().sendText(PEER, "secret")
+        assertEquals(SendResult.Sent("bundle-1"), result)
+        assertEquals(1, transport.sentSigned.size)
+        assertTrue(transport.sentOpen.isEmpty())
+    }
+
+    @Test
+    fun sendText_transportFailure_mapsByMode() = runTest(UnconfinedTestDispatcher()) {
+        val engine = engine()
+        transport.nextBundleId = null
+        assertEquals(SendFailure.UNKNOWN, failure(engine.sendText(PEER, "x")))
+
+        mode.value = MessagingSecurityMode.REQUIRE_TRUSTED
+        visibility = PeerVisibility.TRUSTED
+        assertEquals(SendFailure.ENCRYPTION_UNAVAILABLE, failure(engine.sendText(PEER, "x")))
+        assertTrue(centers.single().saved.isEmpty())
+    }
+
+    @Test
+    fun sendText_dtnPolicyBackstop_isNotPersisted() = runTest(UnconfinedTestDispatcher()) {
+        transport.stateOnSend = DTNMessageState.FAILED
+        val result = engine().sendText(PEER, "x")
+        assertTrue(result is SendResult.Failed)
+        assertTrue(centers.single().saved.isEmpty())
+    }
+
+    @Test
+    fun observeConversation_decodesBothTextPayloadTypes() = runTest(UnconfinedTestDispatcher()) {
+        store.messages += stored("out-1", LOCAL_DEVICE, PEER, "sent text", 10, payloadType = 0)
+        store.messages += stored("in-1", PEER, LOCAL_DEVICE, "received text", 20, payloadType = 1)
+        store.messages += stored("bin-1", PEER, LOCAL_DEVICE, "binary", 30, payloadType = 5)
+        transport.deliveryStatus.value = mapOf("out-1" to DTNMessageState.DELIVERED)
+
+        val messages = engine().observeConversation(PEER, limit = 50).first()
+
+        assertEquals(listOf("out-1", "in-1", "bin-1"), messages.map { it.id })
+        assertEquals("sent text", messages[0].body)
+        assertEquals(DeliveryState.DELIVERED, messages[0].delivery)
+        assertEquals("received text", messages[1].body)
+        assertNull(messages[1].delivery)
+        assertNull(messages[2].body)
+        assertEquals(50, store.lastLimit)
+    }
+
+    @Test
+    fun observeConversation_signedOut_isEmpty() = runTest(UnconfinedTestDispatcher()) {
+        owner.value = null
+        store.messages += stored("in-1", PEER, LOCAL_DEVICE, "x", 20, payloadType = 1)
+        assertTrue(engine().observeConversation(PEER).first().isEmpty())
+    }
+
+    @Test
+    fun observeConversationSummaries_newestFirst() = runTest(UnconfinedTestDispatcher()) {
+        store.messages += stored("a", LOCAL_DEVICE, "p1", "old", 10, payloadType = 0)
+        store.messages += stored("b", "p2", LOCAL_DEVICE, "new", 50, payloadType = 1)
+        val summaries = engine().observeConversationSummaries().first()
+        assertEquals(listOf("p2", "p1"), summaries.map { it.peerDeviceId })
+    }
+
+    @Test
+    fun ownerChanges_detachThePreviousCentre() = runTest(UnconfinedTestDispatcher()) {
+        engine()
+        val first = centers.single()
+        assertEquals("u1", first.owner)
+
+        owner.value = null
+        assertEquals(1, first.detachCount)
+        assertEquals(1, centers.size)
+
+        owner.value = "u2"
+        assertEquals(2, centers.size)
+        assertEquals("u2", centers.last().owner)
+        assertEquals(0, centers.last().detachCount)
+    }
+}
