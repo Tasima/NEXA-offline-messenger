@@ -1,26 +1,34 @@
 // YouRoute - Entry point of the You tab (own identity, fingerprint, QR code).
 package com.asylo.nexa.feature.identity
 
+import android.os.Build
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.asylo.nexa.R
-import com.asylo.nexa.feature.stub.RouteStub
+import com.asylo.nexa.core.ui.ObserveAsEvents
+import com.asylo.nexa.di.AppModule
+import kotlinx.coroutines.launch
 
 /**
- * You tab root (blueprint 5.10; `YouScreen.kt`). Back returns to Chats (shell rule).
+ * You tab root (blueprint 5.10; [YouScreen]). Back returns to Chats (shell rule).
  *
- * P5 builds:
- * - Top bar "You" with [settings] -> [onOpenSettings].
  * - Identity card: photo (Standard) or identicon, name, @username, Standard / Ghost chip;
  *   "Device fingerprint" FingerprintText(Full, Grid) with copy; "Shared by every account on this
  *   phone". Key missing -> [Set up keys] (`initializeDeviceKeys`).
- * - QR card (240dp, dark modules on #E8E8EC): "Scan to connect. Contains only your device ID. It
- *   doesn't verify you; compare codes for that." [Scan a code] -> [onOpenScanner]; [Share]
- *   (hidden in Ghost; FileProvider `cacheDir/images/nexa_qr_code.png`, no storage permission).
- * - Rows: Edit profile (Standard only) -> [onOpenProfileEdit]; Connectivity & power ->
- *   [onOpenControlPanel]; Safety -> [onOpenSafety]; Groups -> [onOpenGroups]; About -> [onOpenAbout].
- * - QR generation stays in `QRCodeGenerator`; bitmaps decoded off main, never recycled while shown.
+ * - QR card (240dp, dark modules on #E8E8EC): honest copy that it only contains the device ID.
+ *   [Scan a code] -> [onOpenScanner]; [Share] (hidden in Ghost; FileProvider
+ *   `cacheDir/images/nexa_qr_code.png`, no storage permission).
+ * - Rows: Edit profile (Standard only), Connectivity & power, Safety, Groups, About.
  */
 @Composable
 fun YouRoute(
@@ -33,5 +41,62 @@ fun YouRoute(
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    RouteStub(title = stringResource(R.string.stub_title_you), onBack = null, modifier = modifier)
+    val context = LocalContext.current
+    val viewModel: YouViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                YouViewModel(
+                    session = AppModule.sessionRepository,
+                    accounts = AppModule.accountRepository,
+                    identity = AppModule.identityRepository,
+                    deviceId = AppModule.deviceIdProvider,
+                    images = AndroidIdentityImages(context.applicationContext.contentResolver),
+                )
+            }
+        },
+    )
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    // Each return to this tab re-reads the photo: Edit profile may have replaced it.
+    LaunchedEffect(Unit) { viewModel.onAction(YouAction.Refresh) }
+
+    ObserveAsEvents(viewModel.events) { event ->
+        when (event) {
+            is YouEvent.ShareQr -> scope.launch {
+                var shared = false
+                try {
+                    shared = shareQrImage(context, event.bitmap)
+                } finally {
+                    viewModel.onAction(YouAction.ShareFinished(shared))
+                }
+            }
+            is YouEvent.ShowMessage -> scope.launch {
+                snackbarHostState.showSnackbar(event.message.asString(context))
+            }
+        }
+    }
+
+    YouScreen(
+        state = state,
+        onAction = viewModel::onAction,
+        navigation = YouNavigation(
+            onOpenSettings = onOpenSettings,
+            onOpenScanner = onOpenScanner,
+            onOpenProfileEdit = onOpenProfileEdit,
+            onOpenControlPanel = onOpenControlPanel,
+            onOpenSafety = onOpenSafety,
+            onOpenGroups = onOpenGroups,
+            onOpenAbout = onOpenAbout,
+        ),
+        onFingerprintCopied = {
+            // Android 13+ confirms clipboard copies itself; a snackbar would duplicate it.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.identity_you_fp_copied)) }
+            }
+        },
+        modifier = modifier,
+        snackbarHostState = snackbarHostState,
+    )
 }
