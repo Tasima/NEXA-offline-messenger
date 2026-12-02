@@ -27,13 +27,21 @@ import com.asylo.nexa.feature.chat.FakeNetworkingRepository
 import com.asylo.nexa.feature.chat.FakePeerKeys
 import com.asylo.nexa.feature.chat.FakeSecuritySettings
 import com.asylo.nexa.feature.chat.LocalChatDependencies
+import com.asylo.nexa.feature.controlpanel.CONTROL_PANEL_SCREEN_TAG
 import com.asylo.nexa.feature.conversations.CONVERSATIONS_SCREEN_TAG
 import com.asylo.nexa.feature.conversations.ConversationsDependencies
 import com.asylo.nexa.feature.conversations.LocalConversationsDependencies
+import com.asylo.nexa.feature.networking.ConnectivityDependencies
+import com.asylo.nexa.feature.networking.FakeMessaging
+import com.asylo.nexa.feature.networking.NEARBY_SCREEN_TAG
 import com.asylo.nexa.feature.stub.ROUTE_STUB_TAG_PREFIX
 import kotlinx.coroutines.MainScope
+import org.junit.After
+import com.asylo.nexa.feature.networking.FakeDeviceStatus as NetFakeDeviceStatus
+import com.asylo.nexa.feature.networking.FakeNetworkingRepository as NetFakeNetworkingRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,6 +73,22 @@ class NexaRootTest {
         ChatOutbox(MainScope(), session.activeUserId),
     )
     private fun tab(label: String) = rule.onNode(hasText(label) and isSelectable())
+
+    // The real connectivity routes render here; give them fakes (the real AppModule needs libsodium).
+    @Before
+    fun fakeConnectivityScreens() = ConnectivityDependencies.override(
+        ConnectivityDependencies.Providers(
+            networking = { NetFakeNetworkingRepository() },
+            mesh = { shell.mesh },
+            deviceStatus = { NetFakeDeviceStatus() },
+            messaging = { FakeMessaging() },
+            uiPreferences = { shell.prefs },
+            selfDeviceId = { "self" },
+        ),
+    )
+
+    @After
+    fun resetConnectivityScreens() = ConnectivityDependencies.reset()
 
     private fun setRoot(): AuthGateViewModel {
         val gate = AuthGateViewModel(session, SavedStateHandle())
@@ -110,12 +134,12 @@ class NexaRootTest {
 
         tab("Nearby").performClick()
         rule.waitForIdle()
-        stub("Nearby").assertIsDisplayed()
+        rule.onNodeWithTag(NEARBY_SCREEN_TAG).assertIsDisplayed()
         tab("Nearby").assertIsSelected()
 
         rule.onNodeWithTag(GLOBAL_STATUS_BAR_TAG).performClick()
         rule.waitForIdle()
-        stub("Connectivity & power").assertIsDisplayed()
+        rule.onNodeWithTag(CONTROL_PANEL_SCREEN_TAG).assertIsDisplayed()
         rule.onNodeWithTag(GLOBAL_STATUS_BAR_TAG).assertIsDisplayed()
     }
 
