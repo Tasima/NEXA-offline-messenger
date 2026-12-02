@@ -171,7 +171,7 @@ class StandardAuthViewModel(
             UsernameCheck.Blank -> usernameError = UiText.Res(R.string.onboarding_auth_username_blank)
             UsernameCheck.Reserved -> usernameError = UiText.Res(R.string.onboarding_auth_username_reserved)
             UsernameCheck.TooLong -> usernameError = if (create) {
-                UiText.Res(R.string.onboarding_auth_username_too_long, UsernamePolicy.MAX_LENGTH)
+                UiText.Plural(R.plurals.onboarding_auth_username_too_long, UsernamePolicy.MAX_LENGTH, UsernamePolicy.MAX_LENGTH)
             } else {
                 null // no such account can exist; the session answers "not found"
             }
@@ -183,7 +183,11 @@ class StandardAuthViewModel(
         val passwordError = when {
             secret.isEmpty() && !create -> UiText.Res(R.string.onboarding_auth_password_blank)
             create && secret.length < UsernamePolicy.MIN_PASSWORD_LENGTH ->
-                UiText.Res(R.string.onboarding_auth_password_too_short, UsernamePolicy.MIN_PASSWORD_LENGTH)
+                UiText.Plural(
+                    R.plurals.onboarding_auth_password_too_short,
+                    UsernamePolicy.MIN_PASSWORD_LENGTH,
+                    UsernamePolicy.MIN_PASSWORD_LENGTH,
+                )
             else -> null
         }
         val confirmError = if (create && confirm != secret) UiText.Res(R.string.onboarding_auth_confirm_mismatch) else null

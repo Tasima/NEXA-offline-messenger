@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -117,7 +118,11 @@ internal fun AuthFields(
             modifier = Modifier.fillMaxWidth().testTag(StandardAuthTags.PASSWORD),
             supportingText = state.passwordError?.asString()
                 ?: if (state.isCreate) {
-                    stringResource(R.string.onboarding_auth_password_hint, UsernamePolicy.MIN_PASSWORD_LENGTH)
+                    pluralStringResource(
+                        R.plurals.onboarding_auth_password_hint,
+                        UsernamePolicy.MIN_PASSWORD_LENGTH,
+                        UsernamePolicy.MIN_PASSWORD_LENGTH,
+                    )
                 } else {
                     null
                 },
@@ -198,7 +203,8 @@ private fun usernameStatusText(status: UsernameStatus, create: Boolean): String?
     UsernameStatus.Available -> stringResource(R.string.onboarding_auth_username_available)
     UsernameStatus.Taken -> stringResource(R.string.onboarding_auth_username_taken)
     UsernameStatus.Reserved -> stringResource(R.string.onboarding_auth_username_reserved)
-    UsernameStatus.Invalid -> stringResource(R.string.onboarding_auth_username_too_long, UsernamePolicy.MAX_LENGTH)
+    UsernameStatus.Invalid ->
+        pluralStringResource(R.plurals.onboarding_auth_username_too_long, UsernamePolicy.MAX_LENGTH, UsernamePolicy.MAX_LENGTH)
     UsernameStatus.CheckFailed -> stringResource(R.string.onboarding_auth_username_check_failed)
 }
 

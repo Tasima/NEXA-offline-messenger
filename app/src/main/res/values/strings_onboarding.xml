@@ -26,12 +26,21 @@
     <string name="onboarding_auth_username_available">Available in NEXA on this phone</string>
     <string name="onboarding_auth_username_taken">Already used on this phone</string>
     <string name="onboarding_auth_username_reserved">Names starting with ghost- are reserved</string>
-    <string name="onboarding_auth_username_too_long">Use %1$d characters or fewer</string>
     <string name="onboarding_auth_username_blank">Enter a username</string>
     <string name="onboarding_auth_username_check_failed">Couldn\'t check this name. You can still try it.</string>
     <string name="onboarding_auth_username_not_found">No account with this name on this phone</string>
-    <string name="onboarding_auth_password_hint">At least %1$d characters. Passwords can\'t be recovered.</string>
-    <string name="onboarding_auth_password_too_short">Use at least %1$d characters</string>
+    <plurals name="onboarding_auth_username_too_long">
+        <item quantity="one">Use %1$d character or fewer</item>
+        <item quantity="other">Use %1$d characters or fewer</item>
+    </plurals>
+    <plurals name="onboarding_auth_password_hint">
+        <item quantity="one">At least %1$d character. Passwords can\'t be recovered.</item>
+        <item quantity="other">At least %1$d characters. Passwords can\'t be recovered.</item>
+    </plurals>
+    <plurals name="onboarding_auth_password_too_short">
+        <item quantity="one">Use at least %1$d character</item>
+        <item quantity="other">Use at least %1$d characters</item>
+    </plurals>
     <string name="onboarding_auth_password_blank">Enter your password</string>
     <string name="onboarding_auth_password_wrong">Wrong password</string>
     <string name="onboarding_auth_confirm_mismatch">Passwords don\'t match</string>

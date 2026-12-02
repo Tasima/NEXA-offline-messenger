@@ -93,8 +93,8 @@ fun GhostOnboardingScreen(
                     onUseStandard = onUseStandard,
                     modifier = content,
                 )
-                GhostSetupUiState.Creating -> CreatingContent(content)
-                is GhostSetupUiState.Ready -> ReadyContent(state, onEnter, content)
+                GhostSetupUiState.Creating -> CreatingContent(modifier = content)
+                is GhostSetupUiState.Ready -> ReadyContent(state = state, onEnter = onEnter, modifier = content)
                 is GhostSetupUiState.Error -> ErrorContent(
                     reason = state.reason,
                     onTryAgain = { onAction(GhostSetupAction.TryAgain) },
@@ -120,7 +120,7 @@ fun GhostOnboardingScreen(
 
 /** Static ring when Reduce motion is on (an infinite wave would also stall UI tests). */
 @Composable
-private fun CreatingContent(modifier: Modifier) {
+private fun CreatingContent(modifier: Modifier = Modifier) {
     val colors = NexaTheme.colors
     Column(
         modifier = modifier.heightIn(min = 320.dp),
@@ -154,7 +154,7 @@ private fun CreatingContent(modifier: Modifier) {
 }
 
 @Composable
-private fun ReadyContent(state: GhostSetupUiState.Ready, onEnter: () -> Unit, modifier: Modifier) {
+private fun ReadyContent(state: GhostSetupUiState.Ready, onEnter: () -> Unit, modifier: Modifier = Modifier) {
     val colors = NexaTheme.colors
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(NexaTheme.dimens.spaceL)) {
         Box(modifier = Modifier.fillMaxWidth().padding(top = NexaTheme.dimens.spaceXl), contentAlignment = Alignment.Center) {
@@ -206,7 +206,12 @@ private fun ReadyContent(state: GhostSetupUiState.Ready, onEnter: () -> Unit, mo
 }
 
 @Composable
-private fun ErrorContent(reason: GhostSetupError, onTryAgain: () -> Unit, onUseStandard: () -> Unit, modifier: Modifier) {
+private fun ErrorContent(
+    reason: GhostSetupError,
+    onTryAgain: () -> Unit,
+    onUseStandard: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = NexaTheme.colors
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(NexaTheme.dimens.spaceL)) {
         NexaCard(modifier = Modifier.fillMaxWidth().padding(top = NexaTheme.dimens.spaceL), critical = true) {
@@ -271,7 +276,7 @@ private fun GhostOnboardingReadyPreview() {
         GhostOnboardingScreen(
             state = GhostSetupUiState.Ready(
                 fingerprint = FingerprintUi("A1B2C3D4E5F607187F3A91C20BD4E8155A0C33D1B8E04F7A2C6D91E0B3A85F44"),
-                handle = "ghost-7k2a9c0d1e",
+                handle = "ghost-7c2a9c0d1e",
             ),
             onAction = {},
             onUseStandard = {},

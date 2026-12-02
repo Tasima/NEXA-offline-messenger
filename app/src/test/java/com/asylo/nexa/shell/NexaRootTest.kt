@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config
 
 /** Robolectric: NexaRoot over a fake session swaps graphs and draws the signed-in chrome. */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [36])
+@Config(sdk = [36], qualifiers = "w411dp-h891dp")
 class NexaRootTest {
 
     @get:Rule
@@ -49,7 +49,7 @@ class NexaRootTest {
     @Test
     fun signed_out_shows_welcome_without_status_bar() {
         setRoot()
-        rule.onNodeWithText("I already have an account").assertIsDisplayed()
+        rule.onNodeWithText("Messages that travel without the internet.").assertIsDisplayed()
         rule.onNodeWithTag(GLOBAL_STATUS_BAR_TAG).assertDoesNotExist()
         rule.onNodeWithText("About NEXA").performClick()
         rule.waitForIdle()
@@ -95,7 +95,7 @@ class NexaRootTest {
         stub("Chats").assertIsDisplayed()
         session.session.value = SessionState.SignedOut
         rule.waitForIdle()
-        rule.onNodeWithText("I already have an account").assertIsDisplayed()
+        rule.onNodeWithText("Messages that travel without the internet.").assertIsDisplayed()
     }
 
     @Test
@@ -104,7 +104,7 @@ class NexaRootTest {
         val intent = NotificationRoute.intentFor(ApplicationProvider.getApplicationContext(), NotificationTarget.Chat(peer))
         DeepLinkHandler.handle(intent, gate)
         rule.waitForIdle()
-        rule.onNodeWithText("I already have an account").assertIsDisplayed()
+        rule.onNodeWithText("Messages that travel without the internet.").assertIsDisplayed()
         assertEquals(NotificationTarget.Chat(peer), gate.pendingDeepLink.value)
 
         session.session.value = SessionState.SignedIn(account())
