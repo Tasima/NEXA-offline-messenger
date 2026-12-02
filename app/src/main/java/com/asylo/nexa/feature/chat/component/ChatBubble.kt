@@ -46,10 +46,10 @@ import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.theme.NexaBubbleShapes
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 import com.asylo.nexa.feature.chat.ChatItem
-import com.asylo.nexa.feature.chat.MessagingUiMapper
-import com.asylo.nexa.feature.chat.dayHeaderLabel
-import com.asylo.nexa.feature.chat.formatClockTime
-import com.asylo.nexa.feature.chat.reasonRes
+import com.asylo.nexa.core.ui.messaging.MessagingUiMapper
+import com.asylo.nexa.core.ui.messaging.dayHeaderLabel
+import com.asylo.nexa.core.ui.messaging.formatClockTime
+import com.asylo.nexa.core.ui.messaging.reasonRes
 
 /** Width cap of a bubble relative to the list. */
 private const val BUBBLE_MAX_WIDTH_FRACTION = 0.8f

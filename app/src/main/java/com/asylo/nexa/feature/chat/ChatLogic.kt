@@ -9,6 +9,9 @@ import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.model.SendFailure
 import com.asylo.nexa.core.domain.util.IdentityDisplay
 import com.asylo.nexa.core.domain.util.KeyFingerprint
+import com.asylo.nexa.core.ui.messaging.MessageDays
+import com.asylo.nexa.core.ui.messaging.MessagingUiMapper
+import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
 
 /** The parts of a stored peer profile the chat uses (no key bytes, comparable by value). */
 data class PeerSnapshot(

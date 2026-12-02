@@ -18,6 +18,11 @@ import com.asylo.nexa.core.domain.repository.NetworkingRepository
 import com.asylo.nexa.core.domain.repository.SettingsRepository
 import com.asylo.nexa.core.domain.util.KeyFingerprint
 import com.asylo.nexa.core.ui.UiText
+import com.asylo.nexa.core.ui.messaging.MeshProblem
+import com.asylo.nexa.core.ui.messaging.MessageDays
+import com.asylo.nexa.core.ui.messaging.MessagingUiMapper
+import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
@@ -40,7 +45,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 
 private sealed interface MessagesLoad {
     data object Loading : MessagesLoad

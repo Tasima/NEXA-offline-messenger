@@ -1,9 +1,9 @@
 package com.asylo.nexa.feature.chat
 
+import androidx.lifecycle.viewModelScope
 import com.asylo.nexa.R
 import com.asylo.nexa.core.designsystem.component.TrustLevel
 import com.asylo.nexa.core.designsystem.component.ephemeral.DeliveryIndicator
-import androidx.lifecycle.viewModelScope
 import com.asylo.nexa.core.domain.model.ConnectivityState
 import com.asylo.nexa.core.domain.model.DeviceStatus
 import com.asylo.nexa.core.domain.model.MeshPhase
@@ -14,6 +14,9 @@ import com.asylo.nexa.core.domain.model.SendFailure
 import com.asylo.nexa.core.domain.model.SendResult
 import com.asylo.nexa.core.domain.util.KeyFingerprint
 import com.asylo.nexa.core.ui.UiText
+import com.asylo.nexa.core.ui.messaging.MeshProblem
+import com.asylo.nexa.core.ui.messaging.MessageDays
+import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
 import com.asylo.nexa.shell.FakeMeshController
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers

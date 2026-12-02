@@ -8,6 +8,8 @@ import com.asylo.nexa.core.designsystem.component.ephemeral.DeliveryIndicator
 import com.asylo.nexa.core.designsystem.preview.NexaPreviews
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 import com.asylo.nexa.core.domain.model.SendFailure
+import com.asylo.nexa.core.ui.messaging.MeshProblem
+import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
 
 private const val PREVIEW_NOW = 1_764_000_000_000L
 

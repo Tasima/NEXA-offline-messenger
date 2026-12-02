@@ -17,7 +17,7 @@ import com.asylo.nexa.feature.chat.FakeDeviceStatus
 import com.asylo.nexa.feature.chat.FakeMessagingRepository
 import com.asylo.nexa.feature.chat.FakeNetworkingRepository
 import com.asylo.nexa.feature.chat.LOCAL_ID
-import com.asylo.nexa.feature.chat.PeerPresenceUi
+import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
 import com.asylo.nexa.feature.chat.THANDI
 import com.asylo.nexa.feature.chat.THANDI_KEY
 import com.asylo.nexa.feature.chat.peerProfile

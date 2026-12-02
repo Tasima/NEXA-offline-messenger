@@ -8,7 +8,7 @@ import com.asylo.nexa.core.designsystem.component.ephemeral.DeliveryIndicator
 import com.asylo.nexa.core.designsystem.preview.NexaPreviews
 import com.asylo.nexa.core.designsystem.theme.NexaIdentityMode
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
-import com.asylo.nexa.feature.chat.PeerPresenceUi
+import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
 
 private val PreviewRows = listOf(
     ConversationRowUi(

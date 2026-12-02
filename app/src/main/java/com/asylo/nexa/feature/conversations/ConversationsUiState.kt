@@ -4,7 +4,7 @@ package com.asylo.nexa.feature.conversations
 import androidx.compose.runtime.Immutable
 import com.asylo.nexa.core.designsystem.component.TrustLevel
 import com.asylo.nexa.core.designsystem.component.ephemeral.DeliveryIndicator
-import com.asylo.nexa.feature.chat.PeerPresenceUi
+import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
 
 /** The filter chips. [All] never shows blocked peers; [Blocked] is the only way to see them. */
 enum class ConversationFilter { All, Connected, Trusted, Blocked }

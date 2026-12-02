@@ -37,8 +37,8 @@ import com.asylo.nexa.core.designsystem.component.TrustLevel
 import com.asylo.nexa.core.designsystem.component.nexaFocusRing
 import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
-import com.asylo.nexa.feature.chat.MessagingUiMapper
-import com.asylo.nexa.feature.chat.PeerPresenceUi
+import com.asylo.nexa.core.ui.messaging.MessagingUiMapper
+import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
 
 /** Test tag on the sheet's content column. */
 const val NEW_CHAT_SHEET_TAG = "new_chat_sheet"

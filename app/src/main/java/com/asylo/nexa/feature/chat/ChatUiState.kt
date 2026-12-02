@@ -6,6 +6,8 @@ import com.asylo.nexa.core.designsystem.component.TrustLevel
 import com.asylo.nexa.core.designsystem.component.ephemeral.DeliveryIndicator
 import com.asylo.nexa.core.domain.model.SendFailure
 import com.asylo.nexa.core.ui.UiText
+import com.asylo.nexa.core.ui.messaging.MeshProblem
+import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
 
 /**
  * Header identity. [title] is the display name, or the Short fingerprint for Ghost and nameless

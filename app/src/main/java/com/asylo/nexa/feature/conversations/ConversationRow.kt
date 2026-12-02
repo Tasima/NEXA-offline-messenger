@@ -45,10 +45,10 @@ import com.asylo.nexa.core.designsystem.component.fingerprintGroups
 import com.asylo.nexa.core.designsystem.component.fingerprintSpoken
 import com.asylo.nexa.core.designsystem.component.nexaFocusRing
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
-import com.asylo.nexa.feature.chat.MessagingUiMapper
-import com.asylo.nexa.feature.chat.PeerPresenceUi
-import com.asylo.nexa.feature.chat.formatListTimestamp
-import com.asylo.nexa.feature.chat.toPresenceState
+import com.asylo.nexa.core.ui.messaging.MessagingUiMapper
+import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
+import com.asylo.nexa.core.ui.messaging.formatListTimestamp
+import com.asylo.nexa.core.ui.messaging.toPresenceState
 
 /**
  * A merged row node. Tap opens the chat; long-press and the "Peer details" custom action open
