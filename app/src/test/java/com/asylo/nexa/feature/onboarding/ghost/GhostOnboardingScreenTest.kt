@@ -10,7 +10,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -108,10 +107,11 @@ class GhostOnboardingScreenTest {
         rule.onNodeWithTag(GHOST_CREATING_PROGRESS_TAG)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate))
         val determinate = SemanticsMatcher("determinate progress") {
-            val info = it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)
+            val info = it.config.getOrElseNullable(SemanticsProperties.ProgressBarRangeInfo) { null }
             info != null && info != ProgressBarRangeInfo.Indeterminate
         }
-        rule.onAllNodes(determinate, useUnmergedTree = true).assertCountEquals(0)
+        // The merged tree is what TalkBack reads; clearAndSetSemantics hides the ring's own 0.75.
+        rule.onAllNodes(determinate).assertCountEquals(0)
     }
 
     @Test
