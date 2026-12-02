@@ -34,7 +34,6 @@ import com.asylo.nexa.core.designsystem.component.NexaConfirmDialog
 import com.asylo.nexa.core.designsystem.component.NexaSnackbarHost
 import com.asylo.nexa.core.designsystem.component.NexaTextField
 import com.asylo.nexa.core.designsystem.component.NexaTopBar
-import com.asylo.nexa.core.designsystem.component.NotAvailableScreen
 import com.asylo.nexa.core.designsystem.component.PeerAvatar
 import com.asylo.nexa.core.designsystem.component.SectionHeader
 import com.asylo.nexa.core.designsystem.component.SettingsRow
@@ -62,7 +61,7 @@ fun ProfileEditScreen(
 ) {
     val title = stringResource(R.string.identity_profile_title)
     if (state.isGhost) {
-        NotAvailableScreen(
+        GhostNotApplicableScreen(
             title = title,
             body = stringResource(R.string.identity_profile_ghost_body),
             onBack = { onAction(ProfileEditAction.Back) },

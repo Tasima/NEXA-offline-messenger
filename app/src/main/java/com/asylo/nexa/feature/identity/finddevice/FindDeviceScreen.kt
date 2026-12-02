@@ -216,15 +216,18 @@ private fun MessageAnyway(state: FindDeviceUiState, onAction: (FindDeviceAction)
         enabled = state.canMessageAnyway,
         loading = state.busy,
     )
+    // Open mode sends unencrypted to whoever claims this ID, known peer or not, so the warning
+    // always shows there. Trusted-only explains why a new device can't be saved; a known peer's
+    // chat applies the Trusted-only rules itself.
     val note = when {
+        !state.trustedOnly -> R.string.identity_find_save_warning
         !state.canMessageAnyway -> R.string.identity_find_save_disabled_trusted
-        state.knownPeer -> null
-        else -> R.string.identity_find_save_warning
+        else -> null
     }
     if (note != null) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NexaIcon(
-                icon = if (state.canMessageAnyway) NexaIcons.Warning else NexaIcons.Info,
+                icon = if (!state.trustedOnly) NexaIcons.Warning else NexaIcons.Info,
                 contentDescription = null,
                 tint = colors.onSurfaceMuted,
                 size = 20.dp,

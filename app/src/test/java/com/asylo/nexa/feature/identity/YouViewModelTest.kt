@@ -2,6 +2,7 @@ package com.asylo.nexa.feature.identity
 
 import com.asylo.nexa.R
 import com.asylo.nexa.core.domain.model.AccountType
+import com.asylo.nexa.core.domain.model.SessionState
 import com.asylo.nexa.core.domain.model.UserEntity
 import com.asylo.nexa.core.domain.util.KeyFingerprint
 import com.asylo.nexa.core.ui.UiText
@@ -149,6 +150,56 @@ class YouViewModelTest {
         runCurrent()
         assertFalse(harness.vm.state.value.isSharing)
         assertEquals(YouEvent.ShowMessage(UiText.Res(R.string.identity_you_share_failed)), harness.events.last())
+    }
+
+    @Test
+    fun an_interrupted_share_resets_without_a_failure_message() = runTest(dispatcher) {
+        val harness = start()
+        harness.vm.onAction(YouAction.Share)
+        runCurrent()
+        assertTrue(harness.vm.state.value.isSharing)
+
+        harness.vm.onAction(YouAction.ShareCancelled)
+        runCurrent()
+        assertFalse(harness.vm.state.value.isSharing)
+        assertTrue(harness.events.none { it is YouEvent.ShowMessage })
+    }
+
+    @Test
+    fun the_first_value_already_reflects_a_ghost_session() = runTest(dispatcher) {
+        // Read before any collector runs: this is what the first frame renders.
+        val vm = YouViewModel(
+            FakeSession(localAccount(type = AccountType.GHOST)),
+            accounts,
+            identity,
+            { deviceId },
+            images,
+            ioDispatcher = dispatcher,
+        )
+        val first = vm.state.value
+        assertTrue(first.signedIn)
+        assertTrue(first.isGhost)
+        assertFalse(first.isStandard)
+        assertNull(first.displayName)
+    }
+
+    @Test
+    fun without_a_signed_in_account_nothing_is_shown_as_standard() = runTest(dispatcher) {
+        val session = FakeSession()
+        val harness = start(session)
+        assertTrue(harness.vm.state.value.isStandard)
+
+        session.session.value = SessionState.SignedOut
+        runCurrent()
+        val state = harness.vm.state.value
+        assertFalse(state.signedIn)
+        assertFalse(state.isStandard)
+        assertFalse(state.canShare)
+        assertNull(state.displayName)
+
+        harness.vm.onAction(YouAction.Share)
+        runCurrent()
+        assertTrue(harness.events.isEmpty())
     }
 
     @Test

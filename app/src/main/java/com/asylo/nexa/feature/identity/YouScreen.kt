@@ -96,7 +96,7 @@ fun YouScreen(
                 IdentityCard(state, onAction, onFingerprintCopied)
                 QrCard(state, onAction, onScan = navigation.onOpenScanner)
             }
-            IdentityRows(isGhost = state.isGhost, navigation = navigation)
+            IdentityRows(showEditProfile = state.isStandard, navigation = navigation)
         }
     }
 }
@@ -124,7 +124,8 @@ private fun IdentityCard(state: YouUiState, onAction: (YouAction) -> Unit, onFin
                         color = colors.onSurfaceMuted,
                     )
                 }
-                IdentityModeChip(isGhost = state.isGhost)
+                // No chip until an account is known: never a default "Standard".
+                if (state.signedIn) IdentityModeChip(isGhost = state.isGhost)
             }
         }
         Text(
@@ -225,7 +226,7 @@ private fun QrActions(state: YouUiState, onAction: (YouAction) -> Unit, onScan: 
             leadingIcon = NexaIcons.QrCodeScanner,
         )
         // Ghost never shares its code as a file (nothing is written to the cache).
-        if (!state.isGhost) {
+        if (state.isStandard) {
             NexaButton(
                 text = stringResource(R.string.identity_you_share),
                 onClick = { onAction(YouAction.Share) },
@@ -240,9 +241,9 @@ private fun QrActions(state: YouUiState, onAction: (YouAction) -> Unit, onScan: 
 }
 
 @Composable
-private fun IdentityRows(isGhost: Boolean, navigation: YouNavigation) {
+private fun IdentityRows(showEditProfile: Boolean, navigation: YouNavigation) {
     Column(modifier = Modifier.padding(vertical = 8.dp)) {
-        if (!isGhost) {
+        if (showEditProfile) {
             SettingsRow(
                 title = stringResource(R.string.identity_you_row_edit_profile),
                 icon = NexaIcons.Edit,
@@ -287,6 +288,7 @@ private fun YouScreenStandardPreview() {
         YouScreen(
             state = YouUiState(
                 loading = false,
+                signedIn = true,
                 displayName = "Amara Okafor",
                 username = "amara",
                 fingerprint = PreviewFingerprint,
@@ -304,7 +306,7 @@ private fun YouScreenStandardPreview() {
 private fun YouScreenGhostKeyMissingPreview() {
     NexaTheme(identityMode = NexaIdentityMode.Ghost, reducedMotion = true) {
         YouScreen(
-            state = YouUiState(loading = false, isGhost = true, keyMissing = true, qr = QrUi.Error),
+            state = YouUiState(loading = false, signedIn = true, isGhost = true, keyMissing = true, qr = QrUi.Error),
             onAction = {},
             navigation = PreviewNavigation,
             onFingerprintCopied = {},

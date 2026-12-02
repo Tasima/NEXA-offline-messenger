@@ -107,10 +107,17 @@ class ProfileScreensTest {
     }
 
     @Test
-    fun ghost_sees_not_available_instead_of_a_form() {
+    fun ghost_is_told_the_profile_does_not_apply_and_what_peers_still_see() {
         setProfile(ProfileEditUiState(loading = false, isGhost = true), NexaIdentityMode.Ghost)
-        rule.onNodeWithText("Not available yet").assertIsDisplayed()
+        rule.onNodeWithText("Not part of Ghost mode").assertIsDisplayed()
+        rule.onNodeWithText("Not available yet").assertDoesNotExist()
+        rule.onNodeWithText(
+            "A Ghost identity has no name, photo or password, so there's nothing to edit here. Nearby devices " +
+                "still see this phone's device ID and key, the same as your other accounts on this phone.",
+        ).assertIsDisplayed()
         rule.onNodeWithText("Username").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Back").performClick()
+        assertEquals(listOf<Any>(ProfileEditAction.Back), calls)
     }
 
     @Test
@@ -140,6 +147,8 @@ class ProfileScreensTest {
     @Test
     fun ghost_has_no_password_screen() {
         setPassword(ChangePasswordUiState(isGhost = true), NexaIdentityMode.Ghost)
-        rule.onNodeWithText("A Ghost identity has no password: it lives only on this phone.").assertIsDisplayed()
+        rule.onNodeWithText("Not part of Ghost mode").assertIsDisplayed()
+        rule.onNodeWithText("A Ghost identity has no password, so there's nothing to change here.").assertIsDisplayed()
+        rule.onNodeWithText("Current password").assertDoesNotExist()
     }
 }

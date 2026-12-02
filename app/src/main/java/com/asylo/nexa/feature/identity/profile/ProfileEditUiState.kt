@@ -68,8 +68,8 @@ sealed interface ProfileEditAction {
     data object DismissDiscard : ProfileEditAction
 }
 
+/** The save's success is state ([ProfileEditUiState.saved]), so a rotation can't lose it. */
 sealed interface ProfileEditEvent {
-    data object Saved : ProfileEditEvent
     data object Close : ProfileEditEvent
     data class ShowMessage(val message: UiText) : ProfileEditEvent
 }

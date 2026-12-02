@@ -180,7 +180,8 @@ class ProfileEditViewModelTest {
         assertEquals(listOf("update", "refreshName", "refreshAccount"), log)
         assertTrue(harness.vm.state.value.saved)
         assertFalse(harness.vm.state.value.canSave)
-        assertEquals(listOf<ProfileEditEvent>(ProfileEditEvent.Saved), harness.events)
+        // Success is state (the route closes from `saved`), so a rotation can't lose it.
+        assertTrue(harness.events.isEmpty())
     }
 
     @Test

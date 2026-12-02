@@ -4,10 +4,12 @@ package com.asylo.nexa.feature.identity.profile
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +50,8 @@ fun ChangePasswordRoute(
     val scope = rememberCoroutineScope()
     val changedMessage = stringResource(R.string.identity_password_changed)
     // Leave exactly once: the post-success dwell and a back press must not both pop.
+    val currentOnBack by rememberUpdatedState(onBack)
+    val currentOnDone by rememberUpdatedState(onDone)
     var finished by remember { mutableStateOf(false) }
     val finish = { leave: () -> Unit ->
         if (!finished) {
@@ -55,16 +59,28 @@ fun ChangePasswordRoute(
             leave()
         }
     }
-    // While the change runs, back waits for the result; afterwards it leaves like the dwell would.
-    BackHandler(enabled = state.saving || state.done) { if (state.done) finish(onDone) }
+    // While the change runs, every back (system or top bar) waits for the result, so the user
+    // always learns whether the password changed; afterwards back leaves like the dwell would.
+    val back = {
+        when {
+            state.saving -> Unit
+            state.done -> finish(currentOnDone)
+            else -> finish(currentOnBack)
+        }
+    }
+    BackHandler(enabled = state.saving || state.done) { back() }
+
+    // Driven by state, not a one-shot event: a rotation during the dwell restarts it.
+    LaunchedEffect(state.done) {
+        if (state.done) {
+            launch { snackbarHostState.showSnackbar(changedMessage) }
+            delay(SAVED_DWELL_MS)
+            finish(currentOnDone)
+        }
+    }
 
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
-            ChangePasswordEvent.Changed -> scope.launch {
-                launch { snackbarHostState.showSnackbar(changedMessage) }
-                delay(SAVED_DWELL_MS)
-                finish(onDone)
-            }
             is ChangePasswordEvent.ShowMessage -> scope.launch {
                 snackbarHostState.showSnackbar(event.message.asString(context))
             }
@@ -77,7 +93,7 @@ fun ChangePasswordRoute(
             ChangePasswordFields(viewModel.currentPassword, viewModel.newPassword, viewModel.confirmPassword)
         },
         onAction = viewModel::onAction,
-        onBack = { finish(onBack) },
+        onBack = back,
         modifier = modifier,
         snackbarHostState = snackbarHostState,
     )

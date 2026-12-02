@@ -30,7 +30,6 @@ import com.asylo.nexa.core.designsystem.component.NexaButton
 import com.asylo.nexa.core.designsystem.component.NexaSecureTextField
 import com.asylo.nexa.core.designsystem.component.NexaSnackbarHost
 import com.asylo.nexa.core.designsystem.component.NexaTopBar
-import com.asylo.nexa.core.designsystem.component.NotAvailableScreen
 import com.asylo.nexa.core.designsystem.icon.NexaIcon
 import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.preview.NexaPreviews
@@ -52,7 +51,7 @@ fun ChangePasswordScreen(
 ) {
     val title = stringResource(R.string.identity_password_title)
     if (state.isGhost) {
-        NotAvailableScreen(
+        GhostNotApplicableScreen(
             title = title,
             body = stringResource(R.string.identity_password_ghost_body),
             onBack = onBack,

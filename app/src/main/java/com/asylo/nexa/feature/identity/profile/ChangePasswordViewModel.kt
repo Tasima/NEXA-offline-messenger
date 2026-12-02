@@ -95,7 +95,6 @@ class ChangePasswordViewModel(
                 newPassword.clearText()
                 confirmPassword.clearText()
                 _state.update { it.copy(saving = false, done = true) }
-                send(ChangePasswordEvent.Changed)
             }
             PasswordChangeResult.IncorrectPassword -> _state.update {
                 it.copy(saving = false, currentError = UiText.Res(R.string.identity_password_incorrect))

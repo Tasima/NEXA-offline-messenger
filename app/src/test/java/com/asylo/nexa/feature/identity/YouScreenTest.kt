@@ -51,6 +51,7 @@ class YouScreenTest {
         qr: QrUi = QrUi.Ready(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).asImageBitmap()),
     ) = YouUiState(
         loading = false,
+        signedIn = true,
         displayName = "Amara Okafor",
         username = "amara",
         fingerprint = fingerprint,
@@ -89,6 +90,16 @@ class YouScreenTest {
         rule.onNodeWithText("Edit profile").assertDoesNotExist()
         rule.onNodeWithText("Connectivity & power").performScrollTo().performClick()
         assertEquals(listOf("control"), opened)
+    }
+
+    @Test
+    fun without_an_account_there_is_no_mode_chip_share_or_edit_profile() {
+        setScreen(standard().copy(signedIn = false, displayName = null, username = null))
+        rule.onNodeWithText("Standard").assertDoesNotExist()
+        rule.onNodeWithText("Ghost").assertDoesNotExist()
+        rule.onNodeWithText("Share").assertDoesNotExist()
+        rule.onNodeWithText("Edit profile").assertDoesNotExist()
+        rule.onNodeWithText("Scan a code").performScrollTo().assertIsDisplayed()
     }
 
     @Test

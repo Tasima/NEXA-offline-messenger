@@ -61,7 +61,7 @@ class ScannerScreenTest {
     }
 
     @Test
-    fun torch_label_follows_its_state_and_hides_without_a_flash() {
+    fun torch_label_follows_its_state() {
         setScreen(CameraAccess.Granted, ScannerUiState(torchOn = true))
         rule.onNodeWithContentDescription("Turn off flashlight").assertIsDisplayed()
     }

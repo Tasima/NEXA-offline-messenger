@@ -7,10 +7,12 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -70,24 +72,30 @@ fun ProfileEditRoute(
     }
 
     // Pop exactly once, whether the dwell after saving ends or the user presses back first.
+    val currentOnBack by rememberUpdatedState(onBack)
     var closed by remember { mutableStateOf(false) }
     val close = {
         if (!closed) {
             closed = true
-            onBack()
+            currentOnBack()
         }
     }
 
     BackHandler(enabled = state.dirty || state.saving) { viewModel.onAction(ProfileEditAction.Back) }
 
+    // Driven by state, not a one-shot event: a rotation during the dwell restarts it (snackbar and
+    // close) instead of leaving a locked form behind.
+    LaunchedEffect(state.saved) {
+        if (state.saved) {
+            launch { snackbarHostState.showSnackbar(savedMessage) }
+            delay(SAVED_DWELL_MS)
+            close()
+        }
+    }
+
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             ProfileEditEvent.Close -> close()
-            ProfileEditEvent.Saved -> scope.launch {
-                launch { snackbarHostState.showSnackbar(savedMessage) }
-                delay(SAVED_DWELL_MS)
-                close()
-            }
             is ProfileEditEvent.ShowMessage -> scope.launch {
                 snackbarHostState.showSnackbar(event.message.asString(context))
             }

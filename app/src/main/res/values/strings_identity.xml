@@ -100,7 +100,8 @@
     <string name="identity_profile_discard_body">Your edits to this profile haven\'t been saved.</string>
     <string name="identity_profile_discard_confirm">Discard</string>
     <string name="identity_profile_keep_editing">Keep editing</string>
-    <string name="identity_profile_ghost_body">A Ghost identity has no profile: no name, no photo and no password. Nearby devices only see its random ghost name.</string>
+    <string name="identity_ghost_not_applicable_title">Not part of Ghost mode</string>
+    <string name="identity_profile_ghost_body">A Ghost identity has no name, photo or password, so there\'s nothing to edit here. Nearby devices still see this phone\'s device ID and key, the same as your other accounts on this phone.</string>
 
     <!-- ChangePassword (blueprint 5.18) -->
     <string name="identity_password_title">Change password</string>
@@ -123,5 +124,5 @@
     <string name="identity_password_changed">Password changed</string>
     <string name="identity_password_failed">Couldn\'t change your password. Try again.</string>
     <string name="identity_password_signed_out">You\'re signed out. Sign in again to change your password.</string>
-    <string name="identity_password_ghost_body">A Ghost identity has no password: it lives only on this phone.</string>
+    <string name="identity_password_ghost_body">A Ghost identity has no password, so there\'s nothing to change here.</string>
 </resources>

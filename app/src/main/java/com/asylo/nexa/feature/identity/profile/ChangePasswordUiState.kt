@@ -24,7 +24,7 @@ sealed interface ChangePasswordAction {
     data object Submit : ChangePasswordAction
 }
 
+/** The change's success is state ([ChangePasswordUiState.done]), so a rotation can't lose it. */
 sealed interface ChangePasswordEvent {
-    data object Changed : ChangePasswordEvent
     data class ShowMessage(val message: UiText) : ChangePasswordEvent
 }

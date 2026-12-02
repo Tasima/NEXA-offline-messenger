@@ -101,7 +101,8 @@ class ChangePasswordViewModelTest {
         assertEquals(listOf(" old pass " to " new pass1 "), accounts.passwordChanges)
         assertTrue(harness.vm.state.value.done)
         assertEquals("", harness.vm.newPassword.text.toString())
-        assertEquals(listOf<ChangePasswordEvent>(ChangePasswordEvent.Changed), harness.events)
+        // Success is state (the route closes from `done`), so a rotation can't lose it.
+        assertTrue(harness.events.isEmpty())
     }
 
     @Test

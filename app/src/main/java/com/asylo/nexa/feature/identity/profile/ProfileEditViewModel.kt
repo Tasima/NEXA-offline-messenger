@@ -200,7 +200,6 @@ class ProfileEditViewModel(
                     // The row is saved; the old name shows until the session re-reads it.
                 }
                 form.update { it.copy(saving = false, saved = true) }
-                send(ProfileEditEvent.Saved)
             }
             ProfileUpdateResult.UsernameTaken -> form.update { it.copy(saving = false, usernameStatus = UsernameStatus.Taken) }
             ProfileUpdateResult.InvalidInput -> form.update { it.copy(saving = false, usernameStatus = UsernameStatus.Blank) }

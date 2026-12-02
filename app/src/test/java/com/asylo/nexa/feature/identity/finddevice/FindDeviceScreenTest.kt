@@ -78,11 +78,22 @@ class FindDeviceScreenTest {
     }
 
     @Test
-    fun a_known_peer_is_only_messaged() {
+    fun a_known_peer_in_open_mode_is_only_messaged_and_still_warned() {
+        setScreen(state(FindPhase.NotFound).copy(sheetVisible = true, knownPeer = true))
+        rule.onNodeWithText("Message anyway").assertIsEnabled()
+        rule.onNodeWithText("Save & message anyway").assertDoesNotExist()
+        rule.onNodeWithText("Not encrypted. Any device claiming this ID could receive it.").assertIsDisplayed()
+    }
+
+    @Test
+    fun a_known_peer_in_trusted_only_is_only_messaged_without_a_note() {
         setScreen(state(FindPhase.NotFound).copy(sheetVisible = true, knownPeer = true, trustedOnly = true))
         rule.onNodeWithText("Message anyway").assertIsEnabled()
         rule.onNodeWithText("Save & message anyway").assertDoesNotExist()
         rule.onNodeWithText("Not encrypted. Any device claiming this ID could receive it.").assertDoesNotExist()
+        rule.onNodeWithText(
+            "Trusted-only is on, so NEXA won't send to a device you haven't verified. Meet them in Nearby first.",
+        ).assertDoesNotExist()
     }
 
     @Test

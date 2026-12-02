@@ -18,6 +18,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.asylo.nexa.R
 import com.asylo.nexa.core.ui.ObserveAsEvents
 import com.asylo.nexa.di.AppModule
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
@@ -67,12 +68,16 @@ fun YouRoute(
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             is YouEvent.ShareQr -> scope.launch {
-                var shared = false
-                try {
-                    shared = shareQrImage(context, event.bitmap)
-                } finally {
-                    viewModel.onAction(YouAction.ShareFinished(shared))
+                val shared = try {
+                    shareQrImage(context, event.bitmap)
+                } catch (e: CancellationException) {
+                    // The tab left mid-write: nothing failed, so no "Couldn't share" on return.
+                    viewModel.onAction(YouAction.ShareCancelled)
+                    throw e
+                } catch (_: RuntimeException) {
+                    false
                 }
+                viewModel.onAction(YouAction.ShareFinished(shared))
             }
             is YouEvent.ShowMessage -> scope.launch {
                 snackbarHostState.showSnackbar(event.message.asString(context))

@@ -18,10 +18,13 @@ sealed interface QrUi {
  * You tab. [displayName] and [username] are null for Ghost (the title is "Ghost"); [avatar] is
  * only ever set for a Standard account with a photo. [fingerprint] is the device key fingerprint,
  * shared by every account on this phone; [keyMissing] when the device has no key pair yet.
+ * [signedIn] is false while no account is signed in (e.g. during sign-out): the account-specific
+ * parts (mode chip, Edit profile, Share) are hidden then, so nobody is shown as Standard by default.
  */
 @Immutable
 data class YouUiState(
     val loading: Boolean = true,
+    val signedIn: Boolean = false,
     val isGhost: Boolean = false,
     val displayName: String? = null,
     val username: String? = null,
@@ -32,8 +35,11 @@ data class YouUiState(
     val qr: QrUi = QrUi.Loading,
     val isSharing: Boolean = false,
 ) {
-    /** Share exists only for Standard accounts, once the QR is ready. */
-    val canShare: Boolean get() = !isGhost && qr is QrUi.Ready
+    /** Share and Edit profile exist only for a signed-in Standard account. */
+    val isStandard: Boolean get() = signedIn && !isGhost
+
+    /** Share is enabled once the QR is ready. */
+    val canShare: Boolean get() = isStandard && qr is QrUi.Ready
 }
 
 sealed interface YouAction {
@@ -43,6 +49,9 @@ sealed interface YouAction {
     data object RetryQr : YouAction
     data object Share : YouAction
     data class ShareFinished(val shared: Boolean) : YouAction
+
+    /** The share was interrupted (the tab left mid-write): not a failure, so no message. */
+    data object ShareCancelled : YouAction
 }
 
 sealed interface YouEvent {

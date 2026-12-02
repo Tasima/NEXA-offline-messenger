@@ -59,10 +59,13 @@ class YouViewModel(
     private val local = MutableStateFlow(Local())
     private val refreshes = MutableStateFlow(0)
 
-    val state: StateFlow<YouUiState> = combine(session.session, local) { current, l ->
-        val account = (current as? SessionState.SignedIn)?.account
-        if (account == null) YouUiState() else toUiState(account, l)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), YouUiState())
+    // The initial value already reflects the session, so a Ghost's first frame is never Standard.
+    val state: StateFlow<YouUiState> = combine(session.session, local) { current, l -> buildState(current, l) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            initialValue = buildState(session.session.value, local.value),
+        )
 
     private val eventChannel = Channel<YouEvent>(Channel.BUFFERED)
     val events: Flow<YouEvent> = eventChannel.receiveAsFlow()
@@ -89,13 +92,17 @@ class YouViewModel(
                 local.update { it.copy(isSharing = false) }
                 if (!action.shared) send(YouEvent.ShowMessage(UiText.Res(R.string.identity_you_share_failed)))
             }
+            YouAction.ShareCancelled -> local.update { it.copy(isSharing = false) }
         }
     }
 
-    private fun toUiState(account: LocalAccount, l: Local): YouUiState {
+    private fun buildState(current: SessionState, l: Local): YouUiState {
+        // No account (e.g. mid sign-out): nothing account-specific, never a default "Standard".
+        val account = (current as? SessionState.SignedIn)?.account ?: return YouUiState()
         val ghost = account.type == AccountType.GHOST
         return YouUiState(
             loading = !l.keyLoaded,
+            signedIn = true,
             isGhost = ghost,
             displayName = if (ghost) null else account.displayName,
             // "@amara" only adds information when the shown name isn't the username itself.
