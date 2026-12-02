@@ -1,16 +1,128 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Onboarding (Welcome, StandardAuth, GhostSetup, PermissionsPrimer). Add screen copy here, not in strings.xml. -->
-    <!-- P4 route stubs: delete each block when its real screen lands. -->
-    <string name="stub_title_welcome">Welcome to NEXA</string>
-    <string name="stub_welcome_standard">Standard account</string>
-    <string name="stub_welcome_ghost">Ghost</string>
-    <string name="stub_welcome_sign_in">I already have an account</string>
-    <string name="stub_welcome_about">About NEXA</string>
 
-    <string name="stub_title_standard_auth">Sign in or create an account</string>
+    <!-- Welcome (blueprint 5.1) -->
+    <string name="onboarding_welcome_title" translatable="false">NEXA</string>
+    <string name="onboarding_welcome_tagline">Messages that travel without the internet.</string>
+    <string name="onboarding_welcome_choose">Choose how you appear</string>
+    <string name="onboarding_welcome_standard_title">Standard account</string>
+    <string name="onboarding_welcome_standard_body">Pick a name and password. People nearby see your name.</string>
+    <string name="onboarding_welcome_ghost_title">Ghost</string>
+    <string name="onboarding_welcome_ghost_body">No name or password. A random identity on this phone.</string>
+    <string name="onboarding_welcome_sign_in">I already have an account</string>
+    <string name="onboarding_welcome_about">About NEXA</string>
 
-    <string name="stub_title_ghost_setup">Ghost mode</string>
+    <!-- StandardAuth (blueprint 5.2) -->
+    <string name="onboarding_auth_title">Welcome to NEXA</string>
+    <string name="onboarding_auth_subtitle">Accounts are stored only in NEXA on this phone. No server.</string>
+    <string name="onboarding_auth_mode_sign_in">Sign in</string>
+    <string name="onboarding_auth_mode_create">Create account</string>
+    <string name="onboarding_auth_username">Username</string>
+    <string name="onboarding_auth_password">Password</string>
+    <string name="onboarding_auth_confirm">Confirm password</string>
+    <string name="onboarding_auth_username_hint">People nearby see this name.</string>
+    <string name="onboarding_auth_username_checking">Checking this name…</string>
+    <string name="onboarding_auth_username_available">Available in NEXA on this phone</string>
+    <string name="onboarding_auth_username_taken">Already used on this phone</string>
+    <string name="onboarding_auth_username_reserved">Names starting with ghost- are reserved</string>
+    <string name="onboarding_auth_username_blank">Enter a username</string>
+    <string name="onboarding_auth_username_check_failed">Couldn\'t check this name. You can still try it.</string>
+    <string name="onboarding_auth_username_not_found">No account with this name on this phone</string>
+    <plurals name="onboarding_auth_username_too_long">
+        <item quantity="one">Use %1$d character or fewer</item>
+        <item quantity="other">Use %1$d characters or fewer</item>
+    </plurals>
+    <plurals name="onboarding_auth_password_hint">
+        <item quantity="one">At least %1$d character. Passwords can\'t be recovered.</item>
+        <item quantity="other">At least %1$d characters. Passwords can\'t be recovered.</item>
+    </plurals>
+    <plurals name="onboarding_auth_password_too_short">
+        <item quantity="one">Use at least %1$d character</item>
+        <item quantity="other">Use at least %1$d characters</item>
+    </plurals>
+    <string name="onboarding_auth_password_blank">Enter your password</string>
+    <string name="onboarding_auth_password_wrong">Wrong password</string>
+    <string name="onboarding_auth_confirm_mismatch">Passwords don\'t match</string>
+    <string name="onboarding_auth_remember">Stay signed in on this device</string>
+    <string name="onboarding_auth_forgot">Forgot password?</string>
+    <string name="onboarding_auth_or">or</string>
+    <string name="onboarding_auth_go_ghost">Go Ghost: no name, no password</string>
+    <string name="onboarding_auth_sign_in_instead">Sign in instead</string>
+    <string name="onboarding_auth_create_failed">Couldn\'t create the account. Try again.</string>
+    <string name="onboarding_auth_invalid_input">Check the name and password, then try again.</string>
+    <string name="onboarding_auth_sign_in_failed">Couldn\'t sign in. Try again.</string>
+    <string name="onboarding_forgot_title">Forgot your password?</string>
+    <string name="onboarding_forgot_body">Passwords can\'t be recovered: there\'s no server. The account exists only in NEXA on this phone.</string>
+    <string name="onboarding_forgot_create">Create a new account</string>
+    <string name="onboarding_forgot_ghost">Go Ghost</string>
 
-    <string name="stub_title_permissions_primer">Set up nearby messaging</string>
+    <!-- GhostSetup (blueprint 5.3) -->
+    <string name="ghost_setup_title">Ghost mode</string>
+    <string name="ghost_setup_subtitle">A random identity stored in NEXA on this phone.</string>
+    <string name="ghost_setup_does_title">What Ghost does</string>
+    <string name="ghost_setup_does_no_name">No name, photo or password</string>
+    <string name="ghost_setup_does_screenshots">Screenshots blocked. This also blocks screen sharing and assistive tools that read the screen from screenshots.</string>
+    <string name="ghost_setup_does_share_image">Share-as-image off</string>
+    <string name="ghost_setup_cant_title">What Ghost can\'t hide</string>
+    <string name="ghost_setup_cant_device">Same QR code, device key and fingerprint as other accounts on this phone</string>
+    <string name="ghost_setup_cant_handle">Your ghost-… name stays the same until you start a new Ghost</string>
+    <string name="ghost_setup_cant_encryption">Messages are encrypted only in Trusted-only mode, with people you\'ve verified</string>
+    <string name="ghost_setup_cant_incoming">Incoming messages aren\'t checked: another device can impersonate a contact</string>
+    <string name="ghost_setup_cant_sign_out">Signing out keeps its messages in NEXA on this phone; NEXA can\'t wipe them yet</string>
+    <string name="ghost_setup_cant_backup">Android backup may copy NEXA data</string>
+    <string name="ghost_setup_acknowledge">I understand</string>
+    <string name="ghost_setup_acknowledge_needed">Tick \"I understand\" to create a Ghost.</string>
+    <string name="ghost_setup_acknowledge_needed_new">Tick \"I understand\" to start a new Ghost. Resuming doesn\'t need it.</string>
+    <string name="ghost_setup_create">Create Ghost identity</string>
+    <string name="ghost_setup_use_standard">Use a Standard account</string>
+    <string name="ghost_setup_resume">Resume Ghost · %1$s</string>
+    <string name="ghost_setup_resume_plain">Resume Ghost</string>
+    <string name="ghost_setup_resume_spoken">Resume Ghost with fingerprint %1$s</string>
+    <string name="ghost_setup_resume_note">A Ghost identity already exists in NEXA on this phone.</string>
+    <string name="ghost_setup_start_new">Start a new Ghost</string>
+    <string name="ghost_setup_start_new_title">Start a new Ghost?</string>
+    <string name="ghost_setup_start_new_body">The old Ghost\'s messages stay in NEXA on this phone but become unreachable.</string>
+    <string name="ghost_setup_start_new_confirm">Start new</string>
+    <string name="ghost_setup_creating">Creating your Ghost identity…</string>
+    <string name="ghost_setup_ready_title">You\'re a Ghost</string>
+    <string name="ghost_setup_ready_fingerprint">Your fingerprint</string>
+    <string name="ghost_setup_ready_no_key">No key yet</string>
+    <string name="ghost_setup_ready_keys_failed">Encryption keys couldn\'t be set up; encrypted chats are unavailable.</string>
+    <string name="ghost_setup_ready_handle">Older NEXA versions show you as %1$s.</string>
+    <string name="ghost_setup_enter">Enter NEXA</string>
+    <string name="ghost_setup_error_title">Ghost couldn\'t be set up</string>
+    <string name="ghost_setup_error_storage">Ghost mode needs secure storage, which isn\'t available on this phone.</string>
+    <string name="ghost_setup_error_failed">Couldn\'t set up the Ghost identity. Try again, or use a Standard account.</string>
+    <string name="ghost_setup_error_use_standard">Use Standard</string>
+    <string name="ghost_setup_try_again">Try again</string>
+    <string name="ghost_setup_orphaned">Your previous Ghost identity is no longer available</string>
+
+    <!-- PermissionsPrimer (blueprint 5.4) -->
+    <string name="onboarding_primer_title">Set up nearby messaging</string>
+    <string name="onboarding_primer_subtitle">NEXA talks to phones around you directly.</string>
+    <string name="onboarding_primer_needed">Needed</string>
+    <string name="onboarding_primer_optional">Optional</string>
+    <string name="onboarding_primer_nearby_title">Find people nearby</string>
+    <string name="onboarding_primer_nearby_body">Uses Bluetooth and Wi-Fi to reach phones around you. Android may call this \"Location\". NEXA never reads your location.</string>
+    <string name="onboarding_primer_nearby_denied">Without it, NEXA can\'t find or reach anyone nearby.</string>
+    <string name="onboarding_primer_notifications_title">Background notice</string>
+    <string name="onboarding_primer_notifications_body">One quiet notification while NEXA relays messages in the background.</string>
+    <string name="onboarding_primer_notifications_denied">NEXA still works without it; Android may hide the background notice.</string>
+    <string name="onboarding_primer_permanently_denied">Android won\'t ask again. Turn it on in NEXA\'s app settings.</string>
+    <string name="onboarding_primer_allow">Allow</string>
+    <string name="onboarding_primer_allowed">Allowed</string>
+    <string name="onboarding_primer_not_allowed">Not allowed</string>
+    <string name="onboarding_primer_try_again">Try again</string>
+    <string name="onboarding_primer_open_settings">Open settings</string>
+    <string name="onboarding_primer_camera_title">Camera</string>
+    <string name="onboarding_primer_camera_body">Asked only when you scan a QR code.</string>
+    <string name="onboarding_primer_bluetooth_off_title">Bluetooth is off</string>
+    <string name="onboarding_primer_bluetooth_off_body">Nearby messaging needs Bluetooth.</string>
+    <string name="onboarding_primer_bluetooth_turn_on">Turn on</string>
+    <string name="onboarding_primer_location_off_title">Location is off</string>
+    <string name="onboarding_primer_location_off_body">On this Android version, finding nearby phones needs Location turned on. NEXA never reads your location.</string>
+    <string name="onboarding_primer_location_settings">Settings</string>
+    <string name="onboarding_primer_continue">Continue</string>
+    <string name="onboarding_primer_continue_without">Continue without nearby</string>
 </resources>

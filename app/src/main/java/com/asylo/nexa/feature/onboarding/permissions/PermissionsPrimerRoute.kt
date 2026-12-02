@@ -1,31 +1,38 @@
 // PermissionsPrimerRoute - Entry point of the nearby-messaging permissions primer.
 package com.asylo.nexa.feature.onboarding.permissions
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import com.asylo.nexa.R
-import com.asylo.nexa.feature.stub.RouteStub
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.asylo.nexa.core.permissions.PermissionGroup
+import com.asylo.nexa.core.permissions.rememberPermissionState
+import com.asylo.nexa.di.AppModule
 
 /**
  * Permissions primer (blueprint 5.4). The shell opens it automatically after sign-in when Nearby
  * permissions are missing and the primer was never completed (first run), and on demand ("fix").
  *
- * P5 builds:
- * - "Set up nearby messaging · NEXA talks to phones around you directly."
- * - Card "Find people nearby" [Needed] (Bluetooth & Wi-Fi; "Android may call it Location. NEXA
- *   never reads your location."): Allow | Allowed | Try again | Open settings, via
- *   `core/permissions` PermissionGate with `PermissionGroup.Nearby`.
- * - Card "Background notice" [Optional, API 33+] via `PermissionGroup.Notifications`.
- * - Info rows: camera is asked when you scan; Bluetooth off [Turn on]; Location off (API <= 30).
- * - [Continue] writes `uiPreferences.setPermissionsPrimerDone(true)` then [onDone]; "Continue
- *   without nearby" (Text) only while Nearby is not granted. Re-check in LifecycleResumeEffect.
- * - Once granted: `MeshController.ensureStarted()` (the shell's MeshAutoStart also does this).
- * - Never requests storage, media or RECORD_AUDIO.
+ * - Nearby [Needed] and, on API 33+, notifications [Optional] are requested from their cards via
+ *   `core/permissions` ([rememberPermissionState] re-checks them on every resume).
+ * - Bluetooth off and (API <= 30) Location off open the matching system settings.
+ * - Camera is only mentioned: it is asked when the user scans. Storage, media and microphone are
+ *   never requested.
+ * - `permissionsPrimerDone` is written on every exit path (see [PermissionsPrimerViewModel]).
  *
  * @param firstRun true when shown automatically after the first sign-in.
  * @param onDone Continue: returns to Conversations (first run) or to the caller (fix).
- * @param onBack same destination as [onDone], without marking the primer done.
+ * @param onBack same destination as [onDone].
  */
 @Composable
 fun PermissionsPrimerRoute(
@@ -34,5 +41,54 @@ fun PermissionsPrimerRoute(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    RouteStub(title = stringResource(R.string.stub_title_permissions_primer), onBack = onBack, modifier = modifier)
+    val uiPreferences = AppModule.uiPreferencesRepository
+    val viewModel: PermissionsPrimerViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                PermissionsPrimerViewModel(
+                    deviceStatusRepository = AppModule.deviceStatusRepository,
+                    meshController = AppModule.meshController,
+                    uiPreferences = uiPreferences,
+                    firstRun = firstRun,
+                    locationNeeded = Build.VERSION.SDK_INT <= Build.VERSION_CODES.R,
+                )
+            }
+        },
+    )
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val nearby = rememberPermissionState(PermissionGroup.Nearby, uiPreferences)
+    val notifications = rememberPermissionState(PermissionGroup.Notifications, uiPreferences)
+    val notificationsApply = PermissionGroup.Notifications.permissions().isNotEmpty()
+    val nearbyStatus = nearby.status
+    val notificationStatus = if (notificationsApply) notifications.status else null
+    LaunchedEffect(nearbyStatus, notificationStatus) {
+        viewModel.onAction(PermissionsPrimerAction.PermissionsChanged(nearbyStatus, notificationStatus))
+    }
+
+    PermissionsPrimerScreen(
+        state = state,
+        onAction = { action ->
+            viewModel.onAction(action)
+            when (action) {
+                PermissionsPrimerAction.Continue, PermissionsPrimerAction.ContinueWithoutNearby -> onDone()
+                PermissionsPrimerAction.Back -> onBack()
+                is PermissionsPrimerAction.PermissionsChanged -> Unit
+            }
+        },
+        onRequestNearby = nearby::request,
+        onRequestNotifications = notifications::request,
+        onOpenAppSettings = nearby::openAppSettings,
+        onOpenBluetoothSettings = { context.openSettings(Settings.ACTION_BLUETOOTH_SETTINGS) },
+        onOpenLocationSettings = { context.openSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS) },
+        modifier = modifier,
+    )
+}
+
+private fun Context.openSettings(action: String) {
+    try {
+        startActivity(Intent(action))
+    } catch (_: ActivityNotFoundException) {
+        startActivity(Intent(Settings.ACTION_SETTINGS))
+    }
 }
