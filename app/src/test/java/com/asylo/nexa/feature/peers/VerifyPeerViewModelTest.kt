@@ -63,7 +63,7 @@ class VerifyPeerViewModelTest {
     @Test
     fun no_key_means_nothing_to_compare() = runTest(dispatcher) {
         networking.put(profile(publicKey = null))
-        keys.devicePublicKey = null
+        keys.deviceKey = null
         val (vm, events) = viewModel()
         assertFalse(vm.content().hasKey)
         assertNull(vm.content().yourCode)

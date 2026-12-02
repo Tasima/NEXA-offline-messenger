@@ -147,13 +147,13 @@ class FakePeerRepository : PeerRepository {
     override suspend fun cleanupOldPeers(ownerUserId: String, maxCount: Int) = Unit
 }
 
-/** Keys keyed by peer; [devicePublicKey] is this phone's key. */
+/** Keys keyed by peer; [deviceKey] is this phone's key. */
 class FakeKeys : IdentityRepository {
     val peerKeys = mutableMapOf<String, ByteArray>()
-    var devicePublicKey: ByteArray? = key(9)
+    var deviceKey: ByteArray? = key(9)
 
     override fun getPeerPublicKey(peerDeviceId: String): ByteArray? = peerKeys[peerDeviceId]
-    override fun getDevicePublicKey(): ByteArray? = devicePublicKey
+    override fun getDevicePublicKey(): ByteArray? = deviceKey
     override fun getHandshakeTimestamp(peerDeviceId: String): Long? = null
 
     override fun initializeDeviceKeys(): Pair<ByteArray, ByteArray>? = null

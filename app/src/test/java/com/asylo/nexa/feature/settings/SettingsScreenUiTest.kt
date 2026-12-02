@@ -102,10 +102,10 @@ class SettingsScreenUiTest {
     fun permission_rows_use_text_status_and_real_actions() {
         setSettings(standard)
         rule.onNodeWithText(str(R.string.settings_permission_allowed)).performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText(str(R.string.settings_permission_not_allowed)).assertIsDisplayed()
-        rule.onNodeWithText(str(R.string.settings_permission_blocked)).assertIsDisplayed()
-        rule.onNodeWithText(str(R.string.settings_permission_allow)).performClick()
-        rule.onNodeWithText(str(R.string.settings_permission_open_settings)).performClick()
+        rule.onNodeWithText(str(R.string.settings_permission_not_allowed)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.settings_permission_blocked)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.settings_permission_allow)).performScrollTo().performClick()
+        rule.onNodeWithText(str(R.string.settings_permission_open_settings)).performScrollTo().performClick()
         assertEquals(listOf(PermissionKind.Camera, PermissionKind.Notifications), permissionActions)
     }
 
@@ -124,7 +124,7 @@ class SettingsScreenUiTest {
         setSettings(standard.copy(reduceMotion = ReduceMotion.On))
         val on = rule.onNode(hasText(str(R.string.settings_reduce_motion_on)) and isSelectable())
         on.performScrollTo().assertIsSelected()
-        rule.onNode(hasText(str(R.string.settings_reduce_motion_off)) and isSelectable()).assertIsNotSelected().performClick()
+        rule.onNode(hasText(str(R.string.settings_reduce_motion_off)) and isSelectable()).performScrollTo().assertIsNotSelected().performClick()
         assertEquals(listOf<SettingsAction>(SettingsAction.SetReduceMotion(ReduceMotion.Off)), actions)
     }
 
