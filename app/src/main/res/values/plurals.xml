@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Design system (P3): spoken counts and times -->
+    <plurals name="status_peers_connected">
+        <item quantity="one">%1$d peer connected</item>
+        <item quantity="other">%1$d peers connected</item>
+    </plurals>
+    <plurals name="common_time_spoken_minutes">
+        <item quantity="one">%1$d minute ago</item>
+        <item quantity="other">%1$d minutes ago</item>
+    </plurals>
+    <plurals name="common_time_spoken_hours">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <plurals name="common_time_spoken_days">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="common_minutes_left">
+        <item quantity="one">%1$d minute left</item>
+        <item quantity="other">%1$d minutes left</item>
+    </plurals>
+    <plurals name="status_power_spoken_low">
+        <item quantity="one">Battery low, %1$d percent</item>
+        <item quantity="other">Battery low, %1$d percent</item>
+    </plurals>
+    <plurals name="status_power_spoken_critical">
+        <item quantity="one">Battery critical, %1$d percent</item>
+        <item quantity="other">Battery critical, %1$d percent</item>
+    </plurals>
+</resources>
