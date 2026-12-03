@@ -31,7 +31,7 @@ import kotlinx.coroutines.CoroutineScope
  *   and [uiPreferencesRepository] right away. [peerRepository] and the networking `peerContacts`
  *   are read only when a deep link is checked.
  *
- * Legacy View Activities keep using [AppModule] directly until the P6 cutover.
+ * Only the app shell, the service and the data layer use [AppModule]'s concrete members.
  */
 interface FeatureDependencies {
     /** Process-wide scope for work that must outlive a screen (sends, sign-out, observers). */

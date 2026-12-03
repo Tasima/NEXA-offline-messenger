@@ -42,7 +42,7 @@
     <string name="licenses_text_label">Licence text: %1$s</string>
     <string name="licenses_source_label">Source code: %1$s</string>
     <string name="licenses_androidx_name" translatable="false">AndroidX and Jetpack Compose</string>
-    <string name="licenses_androidx_body">Android Jetpack libraries: Compose UI, Material 3, Navigation 3, Lifecycle, Activity, Core, Splash screen, Security (EncryptedSharedPreferences) and the legacy View libraries still used by older screens. By the Android Open Source Project.</string>
+    <string name="licenses_androidx_body">Android Jetpack libraries: Compose UI, Material 3, Navigation 3, Lifecycle, Activity, Core, Splash screen, Security (EncryptedSharedPreferences) and the View libraries this version still bundles. By the Android Open Source Project.</string>
     <string name="licenses_kotlin_name" translatable="false">Kotlin and kotlinx</string>
     <string name="licenses_kotlin_body">The Kotlin standard library, kotlinx.coroutines and kotlinx.serialization. By JetBrains.</string>
     <string name="licenses_symbols_name" translatable="false">Material Symbols</string>
@@ -62,7 +62,7 @@
     <string name="licenses_jna_name" translatable="false">Java Native Access (JNA)</string>
     <string name="licenses_jna_body">Native library access used by Lazysodium.</string>
     <string name="licenses_circleimageview_name" translatable="false">CircleImageView</string>
-    <string name="licenses_circleimageview_body">Round profile pictures on older screens. By Henning Dodenhof.</string>
+    <string name="licenses_circleimageview_body">Still bundled with this version; no screen uses it any more. By Henning Dodenhof.</string>
     <string name="licenses_play_services_name" translatable="false">Google Play services: Nearby Connections</string>
     <string name="licenses_play_services_body">Finds and connects to phones nearby over Bluetooth and Wi-Fi. Closed source; provided by Google under the Android SDK licence terms.</string>
 </resources>

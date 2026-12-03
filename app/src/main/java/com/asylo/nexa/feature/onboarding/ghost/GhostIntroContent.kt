@@ -47,7 +47,6 @@ private val CantHideItems = listOf(
     R.string.ghost_setup_cant_encryption,
     R.string.ghost_setup_cant_incoming,
     R.string.ghost_setup_cant_sign_out,
-    R.string.ghost_setup_cant_backup,
 )
 
 /** Intro step. Creating a new identity needs the acknowledgement; resuming does not. */

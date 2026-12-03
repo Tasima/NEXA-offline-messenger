@@ -38,8 +38,9 @@ import com.asylo.nexa.di.LocalFeatureDependencies
  * - PERMISSIONS: Nearby / Camera / Notifications with text status via `core/permissions`.
  * - NOTIFICATIONS: "Message alerts: Not available yet"; system notification settings.
  * - ACCESSIBILITY: Reduce motion (System / On / Off) -> `uiPreferences.setReduceMotion`.
- * - MESH & STORAGE: "Relay window: 1 hour (fixed)"; "History: last 500 messages kept per account".
- * - ABOUT: version from PackageManager; About -> [onOpenAbout]; backup note.
+ * - MESH & STORAGE: "Relay window: 1 hour (fixed)"; "History: last 500 messages kept per account",
+ *   then the storage note (what Android backup leaves out; res/xml/data_extraction_rules.xml).
+ * - ABOUT: version from PackageManager; About -> [onOpenAbout].
  */
 @Composable
 fun SettingsRoute(

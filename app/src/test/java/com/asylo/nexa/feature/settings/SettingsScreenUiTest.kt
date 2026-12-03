@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -26,6 +27,7 @@ import com.asylo.nexa.core.designsystem.theme.NexaTheme
 import com.asylo.nexa.core.domain.model.ReduceMotion
 import com.asylo.nexa.core.permissions.PermissionStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -161,6 +163,24 @@ class SettingsScreenUiTest {
         rule.onNodeWithText(str(R.string.settings_history_value)).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Version 1.0 (1)").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText(str(R.string.settings_security_open)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun storage_note_follows_history_in_mesh_and_storage_and_matches_the_backup_rules() {
+        setSettings(standard)
+        val note = rule.onNodeWithText(str(R.string.settings_storage_note)).performScrollTo()
+        note.assertIsDisplayed()
+        val noteTop = note.getUnclippedBoundsInRoot().top
+        val historyTop = rule.onNodeWithText(str(R.string.settings_history_value)).getUnclippedBoundsInRoot().top
+        val aboutTop = rule.onNode(hasText(str(R.string.settings_section_about), ignoreCase = true) and isHeading())
+            .getUnclippedBoundsInRoot().top
+        assertTrue("note below History", noteTop > historyTop)
+        assertTrue("note above the About section", noteTop < aboutTop)
+        assertEquals(
+            "Android backup and phone transfers leave out messages, accounts and keys. Only app settings may be copied.",
+            str(R.string.settings_storage_note),
+        )
+        rule.onNodeWithText("Android backup may copy", substring = true).assertDoesNotExist()
     }
 
     @Test
