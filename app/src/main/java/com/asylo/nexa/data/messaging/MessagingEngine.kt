@@ -5,12 +5,14 @@ import com.asylo.nexa.core.domain.model.ConversationMessage
 import com.asylo.nexa.core.domain.model.ConversationSummary
 import com.asylo.nexa.core.domain.model.MessageEntity
 import com.asylo.nexa.core.domain.model.MessagingSecurityMode
+import com.asylo.nexa.core.domain.model.PeerProfile
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.model.RelayQueueSnapshot
 import com.asylo.nexa.core.domain.model.SendFailure
 import com.asylo.nexa.core.domain.model.SendResult
 import com.asylo.nexa.core.domain.model.StoredMessageEntity
 import com.asylo.nexa.core.domain.repository.MessagingRepository
+import com.asylo.nexa.core.domain.util.PeerKeyRules
 import com.asylo.nexa.data.DataLog
 import com.asylo.nexa.data.network.dtn.DTNConfig
 import com.asylo.nexa.data.network.dtn.DTNMessageState
@@ -51,6 +53,9 @@ import kotlinx.coroutines.launch
  * - [relayQueue] is owner-scoped: DTN sees one device ID for every account on the phone, so a
  *   bundle is the active owner's only when its id is a message that owner sent (see [OwnBundles]).
  * - Sends run in [appScope], so leaving a screen never cancels a half-finished send.
+ * - Trusted-only sends need the key the account trusted ([peerRecord]'s public key) to be the key
+ *   the handler encrypts to ([peerDeviceKey], phone-wide): the store may hold a key this account
+ *   never compared (learnt while signed out), and trust never carries over to it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MessagingEngine(
@@ -58,8 +63,10 @@ class MessagingEngine(
     private val activeOwner: StateFlow<String?>,
     private val store: ConversationStore,
     private val transport: OutboundTransport,
-    private val peerKeyPresent: (peerDeviceId: String) -> Boolean,
-    private val peerVisibility: suspend (peerDeviceId: String, ownerUserId: String) -> PeerVisibility?,
+    /** The peer key messages are encrypted to (the phone-wide key store), if any. */
+    private val peerDeviceKey: (peerDeviceId: String) -> ByteArray?,
+    /** The owner's stored record of the peer: its visibility and the key it trusted. */
+    private val peerRecord: suspend (peerDeviceId: String, ownerUserId: String) -> PeerProfile?,
     private val securityMode: StateFlow<MessagingSecurityMode>,
     private val centerFactory: (ownerUserId: String) -> OwnerMessageCenter,
     private val appScope: CoroutineScope,
@@ -200,16 +207,21 @@ class MessagingEngine(
 
     private suspend fun send(peerDeviceId: String, text: String): SendResult {
         val owner = activeOwner.value ?: return SendResult.Failed(SendFailure.NO_SESSION)
-        val visibility = runCatching { peerVisibility(peerDeviceId, owner) }
+        val record = runCatching { peerRecord(peerDeviceId, owner) }
             .onFailure { DataLog.w(TAG, "Visibility lookup failed", it) }
             .getOrNull()
+        val visibility = record?.visibility
         if (visibility == PeerVisibility.BLOCKED) return SendResult.Failed(SendFailure.PEER_BLOCKED)
 
         val trustedOnly = securityMode.value == MessagingSecurityMode.REQUIRE_TRUSTED
         if (trustedOnly) {
             if (visibility != PeerVisibility.TRUSTED) return SendResult.Failed(SendFailure.RECIPIENT_NOT_TRUSTED)
             // Without the peer's public key the handler would fall back to a random key (F5/S2).
-            if (!peerKeyPresent(peerDeviceId)) return SendResult.Failed(SendFailure.NO_PEER_KEY)
+            val deviceKey = peerDeviceKey(peerDeviceId) ?: return SendResult.Failed(SendFailure.NO_PEER_KEY)
+            // Trust is for the key this account compared, not whatever the phone-wide store holds now.
+            if (!PeerKeyRules.isTrustedKeyCurrent(record?.publicKey, deviceKey)) {
+                return SendResult.Failed(SendFailure.RECIPIENT_NOT_TRUSTED)
+            }
         }
 
         val center = syncCenter(owner) ?: return SendResult.Failed(SendFailure.NO_SESSION)

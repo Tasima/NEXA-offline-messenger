@@ -2,6 +2,7 @@ package com.asylo.nexa.data.messaging
 
 import com.asylo.nexa.core.domain.model.DeliveryState
 import com.asylo.nexa.core.domain.model.MessagingSecurityMode
+import com.asylo.nexa.core.domain.model.PeerProfile
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.model.SendFailure
 import com.asylo.nexa.core.domain.model.SendResult
@@ -30,7 +31,12 @@ class MessagingEngineTest {
     private val store = FakeConversationStore()
     private val transport = FakeTransport()
     private val centers = mutableListOf<FakeOwnerCenter>()
+    /** The owner's row for the peer: null visibility means no row. */
     private var visibility: PeerVisibility? = PeerVisibility.OPEN
+    /** The key on the owner's row (the key it trusted). */
+    private var accountKey: ByteArray? = TRUSTED_KEY
+    /** The phone-wide key store's key, which encryption uses; [hasKey] false means none. */
+    private var storeKey: ByteArray = TRUSTED_KEY.copyOf()
     private var hasKey = true
 
     private fun TestScope.engine(): MessagingEngine = engineIn(backgroundScope, UnconfinedTestDispatcher(testScheduler))
@@ -40,8 +46,10 @@ class MessagingEngineTest {
         activeOwner = owner,
         store = store,
         transport = transport,
-        peerKeyPresent = { hasKey },
-        peerVisibility = { _, _ -> visibility },
+        peerDeviceKey = { storeKey.takeIf { hasKey } },
+        peerRecord = { peer, ownerId ->
+            visibility?.let { PeerProfile(peer, null, null, 0L, it, null, accountKey, null, null, ownerId, 0L, 0L) }
+        },
         securityMode = mode,
         centerFactory = { id -> FakeOwnerCenter(id).also { centers += it } },
         appScope = scope,
@@ -124,6 +132,34 @@ class MessagingEngineTest {
         assertEquals(SendResult.Sent("bundle-1"), result)
         assertEquals(1, transport.sentSigned.size)
         assertTrue(transport.sentOpen.isEmpty())
+    }
+
+    @Test
+    fun sendText_requireTrusted_storeKeyIsNotTheTrustedKey_isRecipientNotTrusted() = runTest(UnconfinedTestDispatcher()) {
+        // The row was trusted for K1; a handshake while signed out put K2 in the phone-wide store.
+        mode.value = MessagingSecurityMode.REQUIRE_TRUSTED
+        visibility = PeerVisibility.TRUSTED
+        storeKey = OTHER_KEY
+        assertEquals(SendFailure.RECIPIENT_NOT_TRUSTED, failure(engine().sendText(PEER, "x")))
+        assertTrue(transport.sentSigned.isEmpty())
+        assertTrue(transport.sentOpen.isEmpty())
+    }
+
+    @Test
+    fun sendText_requireTrusted_trustedRowWithoutAKey_isRecipientNotTrusted() = runTest(UnconfinedTestDispatcher()) {
+        mode.value = MessagingSecurityMode.REQUIRE_TRUSTED
+        visibility = PeerVisibility.TRUSTED
+        accountKey = null
+        assertEquals(SendFailure.RECIPIENT_NOT_TRUSTED, failure(engine().sendText(PEER, "x")))
+        assertTrue(transport.sentSigned.isEmpty())
+    }
+
+    @Test
+    fun sendText_openMode_ignoresTheTrustedKey() = runTest(UnconfinedTestDispatcher()) {
+        visibility = PeerVisibility.TRUSTED
+        storeKey = OTHER_KEY
+        assertEquals(SendResult.Sent("bundle-1"), engine().sendText(PEER, "x"))
+        assertEquals(1, transport.sentOpen.size)
     }
 
     @Test
@@ -278,5 +314,10 @@ class MessagingEngineTest {
         owner.value = "u2"
 
         assertTrue(engine.relayQueue.first().own.isEmpty())
+    }
+
+    private companion object {
+        val TRUSTED_KEY = ByteArray(32) { 1 }
+        val OTHER_KEY = ByteArray(32) { 2 }
     }
 }
