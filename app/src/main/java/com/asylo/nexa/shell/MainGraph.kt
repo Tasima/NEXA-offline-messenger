@@ -89,6 +89,9 @@ fun MainGraph(
     )
     LaunchedEffect(nearbyGranted) { statusBarViewModel.onNearbyPermissionChanged(nearbyGranted) }
     // Session-scoped: the notices are read once per sign-in, and one cut off by a rotation is shown again.
+    // A new Ghost whose keys failed also read the keys sentence on GhostSetup's Ready step; the
+    // snackbar repeats it on purpose, since that step decides from the stored public key, not from
+    // keysReady, so skipping the snackbar could leave a failed key set-up unmentioned.
     val noticeViewModel: ShellNoticeViewModel = viewModel(
         viewModelStoreOwner = sessionOwner,
         factory = ShellNoticeViewModel.factory(account.keysReady, account.userId, deps.uiPreferences),

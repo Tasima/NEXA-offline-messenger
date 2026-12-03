@@ -6,6 +6,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -80,6 +81,7 @@ class ShellNoticeHostTest {
         rule.mainClock.advanceTimeBy(MID_SNACKBAR_MS)
 
         generation++ // the old host leaves the composition mid-notice and a new one starts
+        Snapshot.sendApplyNotifications() // a write from the test thread reaches the next frame
         rule.mainClock.advanceTimeBy(FRAME_STEP_MS)
         rule.onNodeWithText(SECURITY).assertExists()
         assertEquals(AccountTag.of(USER), prefs.securityResetNoticeFor.value)
