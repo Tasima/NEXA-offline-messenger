@@ -3,6 +3,7 @@ package com.asylo.nexa.data.local
 
 import android.content.ContentValues
 import android.database.Cursor
+import androidx.core.database.sqlite.transaction
 import com.asylo.nexa.core.domain.model.PeerProfile
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.model.StoredMessageEntity
@@ -141,9 +142,8 @@ fun AppDatabase.updatePeerVisibility(deviceId: String, ownerUserId: String, visi
  */
 fun AppDatabase.trustPeerKey(deviceId: String, ownerUserId: String, publicKey: ByteArray): PeerProfile? {
     val db = writableDatabase
-    db.beginTransaction()
-    try {
-        val row = getPeer(deviceId, ownerUserId) ?: return null
+    return db.transaction {
+        val row = getPeer(deviceId, ownerUserId) ?: return@transaction null
         val hash = if (row.publicKey?.contentEquals(publicKey) == true) {
             row.identityHash
         } else {
@@ -155,11 +155,6 @@ fun AppDatabase.trustPeerKey(deviceId: String, ownerUserId: String, publicKey: B
             put(C_PEER_IDENTITY_HASH, hash)
         }
         val changed = db.update(T_PEERS, values, "$C_PEER_DEVICE_ID = ? AND $C_OWNER = ?", arrayOf(deviceId, ownerUserId))
-        if (changed == 0) return null
-        val updated = getPeer(deviceId, ownerUserId)
-        db.setTransactionSuccessful()
-        return updated
-    } finally {
-        db.endTransaction()
+        if (changed > 0) getPeer(deviceId, ownerUserId) else null
     }
 }
