@@ -37,7 +37,7 @@ class RelayQueueScreenTest {
     private fun bundle(id: String, state: DeliveryIndicator, ageMinutes: Long, tried: Int) = QueuedBundleUi(
         bundleId = id,
         destinationId = "dest-$id",
-        to = PeerLabelUi(UiText.Raw("Thandi $id"), false, null, false, null, false),
+        to = PeerLabelUi(UiText.Raw("Thandi $id"), false, null, false, null, false, null),
         state = state,
         createdAt = now - ageMinutes * 60_000L,
         windowEndsAt = now - ageMinutes * 60_000L + hour,

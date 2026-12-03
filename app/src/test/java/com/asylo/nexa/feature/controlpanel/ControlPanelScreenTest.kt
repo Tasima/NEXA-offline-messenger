@@ -47,7 +47,7 @@ class ControlPanelScreenTest {
         bluetooth = RadioState.On,
         wifi = RadioState.Off,
         connected = listOf(
-            ConnectedPeerUi("d1", "d1", "e1", PeerLabelUi(UiText.Raw("Thandi"), false, UiText.Raw("A1B2 C3D4 E5F6 0718"), true, null, false)),
+            ConnectedPeerUi("d1", "d1", "e1", PeerLabelUi(UiText.Raw("Thandi"), false, UiText.Raw("A1B2 C3D4 E5F6 0718"), true, null, false, null)),
             ConnectedPeerUi("endpoint:e2", null, "e2", PeerLabels.unidentified("Pixel 7"), identifying = true),
         ),
         power = PowerCardUi(batteryPercent = 64, profile = PowerUi.Normal),
