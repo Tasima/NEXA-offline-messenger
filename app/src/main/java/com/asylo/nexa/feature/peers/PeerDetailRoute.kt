@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -25,7 +26,9 @@ import kotlinx.coroutines.launch
  * Contact details for [peerId] (blueprint 5.7; [PeerDetailScreen]): identicon, name and Short
  * fingerprint, presence + trust, the key-changed banner, Message / Verify, the security card,
  * details, and Remove trust / Block / Unblock through `NetworkingRepository.setPeerVisibility`
- * only (never `markPeerTrusted`).
+ * only (never `markPeerTrusted`). [Verify] dispatches [PeerDetailAction.VerifyOpened] before
+ * [onVerify], and every resume dispatches [PeerDetailAction.ScreenResumed], so "<name> is trusted"
+ * shows here only for a Verify opened from here.
  */
 @Composable
 fun PeerDetailRoute(
@@ -64,6 +67,11 @@ fun PeerDetailRoute(
         }
     }
 
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onAction(PeerDetailAction.ScreenResumed)
+        onPauseOrDispose { }
+    }
+
     val clipboard = rememberSensitiveClipboard()
     val clipLabel = stringResource(R.string.peer_detail_device_id_clip_label)
     val copiedText = stringResource(R.string.peer_detail_copied)
@@ -81,7 +89,10 @@ fun PeerDetailRoute(
         onAction = viewModel::onAction,
         onBack = onBack,
         onMessage = { onOpenChat(peerId) },
-        onVerify = onVerify,
+        onVerify = {
+            viewModel.onAction(PeerDetailAction.VerifyOpened)
+            onVerify()
+        },
         onOpenSafety = onOpenSafety,
         onCopyDeviceId = {
             clipboard.copy(clipLabel, peerId)

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -180,22 +181,83 @@ class PeerDetailViewModelTest {
     }
 
     @Test
-    fun becoming_trusted_elsewhere_is_announced_once() = runTest(dispatcher) {
+    fun trust_from_a_verify_opened_here_is_announced_once() = runTest(dispatcher) {
         networking.put(profile())
         val (vm, events) = viewModel()
+        vm.onAction(PeerDetailAction.VerifyOpened)
         networking.trustPeerKey(PEER, KeyFingerprint.of(key(1)))
+        vm.onAction(PeerDetailAction.ScreenResumed)
+
         assertEquals(TrustLevel.Trusted, vm.content().trust)
         val message = (events.single() as PeerDetailEvent.ShowMessage).text as UiText.Res
         assertEquals(R.string.peer_detail_now_trusted, message.id)
         assertEquals(UiText.Raw("Thandi"), message.args.single())
+
+        // Trust removed and given again elsewhere: that Verify was already announced.
+        networking.setPeerVisibility(PEER, PeerVisibility.OPEN)
+        networking.trustPeerKey(PEER, KeyFingerprint.of(key(1)))
+        assertEquals(1, events.size)
+    }
+
+    @Test
+    fun trust_given_elsewhere_is_not_announced() = runTest(dispatcher) {
+        networking.put(profile())
+        val (vm, events) = viewModel()
+        networking.trustPeerKey(PEER, KeyFingerprint.of(key(1)))
+        assertEquals(TrustLevel.Trusted, vm.content().trust)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun trust_given_elsewhere_while_off_screen_is_not_announced_on_return() = runTest(dispatcher) {
+        networking.put(profile())
+        val vm = PeerDetailViewModel(PEER, networking, peers, keys, settings, session, mesh, dispatcher)
+        val events = mutableListOf<PeerDetailEvent>()
+        backgroundScope.launch { vm.events.toList(events) }
+        val shown = backgroundScope.launch { vm.state.collect {} }
+        vm.onAction(PeerDetailAction.ScreenResumed)
+        assertEquals(TrustLevel.Unverified, vm.content().trust)
+
+        shown.cancel() // another tab is selected; this screen stays in its back stack
+        advanceTimeBy(10_000) // past the state's stop timeout
+        networking.trustPeerKey(PEER, KeyFingerprint.of(key(1)))
+        backgroundScope.launch { vm.state.collect {} }
+        vm.onAction(PeerDetailAction.ScreenResumed)
+
+        assertEquals(TrustLevel.Trusted, vm.content().trust)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun a_verify_left_without_trusting_does_not_count_once_back() = runTest(dispatcher) {
+        networking.put(profile())
+        val (vm, events) = viewModel()
+        vm.onAction(PeerDetailAction.VerifyOpened)
+        vm.onAction(PeerDetailAction.ScreenResumed) // back from Verify without trusting
+        networking.trustPeerKey(PEER, KeyFingerprint.of(key(1)))
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun trust_while_verify_is_on_top_is_announced_without_the_state_being_collected() = runTest(dispatcher) {
+        networking.put(profile())
+        val vm = PeerDetailViewModel(PEER, networking, peers, keys, settings, session, mesh, dispatcher)
+        val events = mutableListOf<PeerDetailEvent>()
+        backgroundScope.launch { vm.events.toList(events) }
+        vm.onAction(PeerDetailAction.VerifyOpened)
+        networking.trustPeerKey(PEER, KeyFingerprint.of(key(1)))
+        assertEquals(listOf(R.string.peer_detail_now_trusted), messageIds(events))
     }
 
     @Test
     fun a_peer_already_trusted_on_open_is_not_announced() = runTest(dispatcher) {
         networking.put(profile(visibility = PeerVisibility.TRUSTED))
-        val (_, events) = viewModel()
+        val (vm, events) = viewModel()
+        vm.onAction(PeerDetailAction.VerifyOpened)
+        networking.put(profile(visibility = PeerVisibility.TRUSTED, name = "Thandi M"))
         assertTrue(events.isEmpty())
     }
+
 
     @Test
     fun disconnect_goes_through_the_mesh_controller() = runTest(dispatcher) {

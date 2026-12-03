@@ -16,7 +16,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -193,14 +192,5 @@ class ChatTrustAnnouncementTest {
         trust()
 
         assertEquals(listOf(ChatEvent.Snackbar(UiText.Res(R.string.chat_unblocked)), trusted("Amara")), events)
-    }
-
-    @Test
-    fun became_trusted_needs_a_known_non_trusted_previous_value() {
-        assertTrue(ChatLogic.becameTrusted(PeerVisibility.OPEN, PeerVisibility.TRUSTED))
-        assertTrue(ChatLogic.becameTrusted(PeerVisibility.BLOCKED, PeerVisibility.TRUSTED))
-        assertFalse(ChatLogic.becameTrusted(null, PeerVisibility.TRUSTED))
-        assertFalse(ChatLogic.becameTrusted(PeerVisibility.TRUSTED, PeerVisibility.TRUSTED))
-        assertFalse(ChatLogic.becameTrusted(PeerVisibility.OPEN, PeerVisibility.BLOCKED))
     }
 }

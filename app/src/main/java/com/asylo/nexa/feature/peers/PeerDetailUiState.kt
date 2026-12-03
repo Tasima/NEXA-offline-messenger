@@ -60,6 +60,18 @@ sealed interface PeerDetailAction {
     data object Unblock : PeerDetailAction
     data object DismissDialog : PeerDetailAction
     data object Disconnect : PeerDetailAction
+
+    /**
+     * Verify is being opened from this screen, right before navigating. Only a change to TRUSTED
+     * after this (and before [ScreenResumed]) is announced here.
+     */
+    data object VerifyOpened : PeerDetailAction
+
+    /**
+     * The screen is back on screen (lifecycle RESUMED). A Verify opened from here and left without
+     * trusting no longer counts, so a later trust given elsewhere isn't announced here.
+     */
+    data object ScreenResumed : PeerDetailAction
 }
 
 sealed interface PeerDetailEvent {
