@@ -108,6 +108,13 @@ class NearbyService(
     @Volatile var onHandshakeCompleted: ((peerDeviceId: String, timestamp: Long) -> Unit)? = null
 
     init {
+        // Peers saved without a handshake (Find device) reach peerContacts too.
+        PeerCatalogSync(
+            writes = databaseRepository.peerWrites,
+            activeOwner = { cachedOwnerUserId },
+            load = databaseRepository::getPeerProfile,
+            apply = ::upsertPeerCatalog,
+        ).start(scope)
         scope.launch {
             cachedLocalDisplayName = resolveLocalDisplayName()
             preloadPersistedPeers()
