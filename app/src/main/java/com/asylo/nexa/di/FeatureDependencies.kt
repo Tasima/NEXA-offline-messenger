@@ -17,7 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 
 /**
  * The domain-typed getters feature screens may use (blueprint section 1: features depend on
- * `core/*` and these getters only). [AppModule] implements it in production; Robolectric tests
+ * the core packages and these getters only). [AppModule] implements it in production; Robolectric tests
  * provide fakes through [LocalFeatureDependencies], so no transport, key store or libsodium loads.
  *
  * Routes read [LocalFeatureDependencies] during composition but touch its getters only inside
