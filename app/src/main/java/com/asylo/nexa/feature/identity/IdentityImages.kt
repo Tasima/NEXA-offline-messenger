@@ -5,12 +5,14 @@ import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
+import android.graphics.Matrix
 import android.net.Uri
 import android.os.Build
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
+import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -47,11 +49,8 @@ interface IdentityImages {
 
 /**
  * Production [IdentityImages]: QR via [QRCodeGenerator], decoding with ImageDecoder on API 28+
- * (which applies EXIF orientation) and BitmapFactory with `inSampleSize` below.
- *
- * TODO(P5-merge): on API 24-27 BitmapFactory ignores EXIF orientation, so a sideways camera photo
- *  stays sideways. Fix needs `androidx.exifinterface:exifinterface` (optional dependency named in
- *  blueprint 5.17; android.media.ExifInterface is flagged by lint for known bugs on old releases).
+ * (which applies EXIF orientation) and BitmapFactory with `inSampleSize` below, where the EXIF
+ * orientation (read with androidx ExifInterface) is applied afterwards.
  */
 class AndroidIdentityImages(private val contentResolver: ContentResolver) : IdentityImages {
 
@@ -101,7 +100,27 @@ class AndroidIdentityImages(private val contentResolver: ContentResolver) : Iden
                 inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, targetPx)
             }
             contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                ?.upright(exifOrientation(uri))
         }
+
+    /** The EXIF orientation tag of [uri], or normal when it has none or can't be read. */
+    private fun exifOrientation(uri: Uri): Int = runCatching {
+        contentResolver.openInputStream(uri)?.use {
+            ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        }
+    }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+
+    /** This bitmap as it should be shown for EXIF [orientation]; recycles this one when it makes a new one. */
+    private fun Bitmap.upright(orientation: Int): Bitmap {
+        val transform = exifTransform(orientation) ?: return this
+        val matrix = Matrix().apply {
+            setRotate(transform.degrees.toFloat())
+            if (transform.mirror) postScale(-1f, 1f)
+        }
+        val turned = Bitmap.createBitmap(this, 0, 0, width, height, matrix, true)
+        if (turned !== this) recycle()
+        return turned
+    }
 
     private fun centreCropSquare(source: Bitmap, sizePx: Int): Bitmap {
         val side = minOf(source.width, source.height)
@@ -131,6 +150,24 @@ internal fun qrPixel(argb: Int): Int {
     val g = (argb shr 8) and 0xFF
     val b = argb and 0xFF
     return if (r + g + b < LIGHTNESS_THRESHOLD) IdentityImages.QR_DARK else IdentityImages.QR_LIGHT
+}
+
+/** Turns a stored image upright: rotate clockwise by [degrees], then (if [mirror]) flip left to right. */
+internal data class ExifTransform(val degrees: Int, val mirror: Boolean = false)
+
+/**
+ * The [ExifTransform] for an EXIF orientation tag, or null when the image is already upright
+ * (normal, undefined or an unknown value). Pure.
+ */
+internal fun exifTransform(orientation: Int): ExifTransform? = when (orientation) {
+    ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> ExifTransform(degrees = 0, mirror = true)
+    ExifInterface.ORIENTATION_ROTATE_180 -> ExifTransform(degrees = 180)
+    ExifInterface.ORIENTATION_FLIP_VERTICAL -> ExifTransform(degrees = 180, mirror = true)
+    ExifInterface.ORIENTATION_TRANSPOSE -> ExifTransform(degrees = 90, mirror = true)
+    ExifInterface.ORIENTATION_ROTATE_90 -> ExifTransform(degrees = 90)
+    ExifInterface.ORIENTATION_TRANSVERSE -> ExifTransform(degrees = 270, mirror = true)
+    ExifInterface.ORIENTATION_ROTATE_270 -> ExifTransform(degrees = 270)
+    else -> null
 }
 
 /** Largest power-of-two sample size that keeps the shorter side at or above [targetPx]. Pure. */
