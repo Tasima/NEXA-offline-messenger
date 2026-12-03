@@ -99,6 +99,19 @@ sealed interface ChatAction {
     data object Mic : ChatAction
     data object ToggleSecurityBanner : ChatAction
     data object RetryLoad : ChatAction
+
+    /**
+     * Verify is being opened from this chat ([Verify & trust] or Message info [Verify]), right
+     * before navigating. Only a change to TRUSTED after this is announced here; PeerDetail opened
+     * from the header announces its own.
+     */
+    data object VerifyOpened : ChatAction
+
+    /**
+     * The chat is back on screen (lifecycle RESUMED). A Verify opened from here and left without
+     * trusting no longer counts, so a later trust change made elsewhere isn't announced here.
+     */
+    data object ScreenResumed : ChatAction
 }
 
 sealed interface ChatEvent {

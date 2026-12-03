@@ -73,10 +73,15 @@ private data class ScreenInputs(
  *   status bar while the keyboard is up.
  * - The peer key is read from the key store on [ioDispatcher] whenever the stored profile, the
  *   key-changed set or a connection attempt may have changed it.
- * - Verify can be opened from here ("Verify & trust"). When the peer becomes TRUSTED while this
- *   chat exists, "<name> is trusted" is announced: the watch runs in `viewModelScope`, not in the
- *   UI state, so a change made while Verify is on top is caught and the snackbar event waits in
- *   the channel until the chat is visible again.
+ * - Verify can be opened from here ("Verify & trust", Message info [Verify]). "<name> is trusted"
+ *   is announced only for a change to TRUSTED that happens after [ChatAction.VerifyOpened] and
+ *   before the chat is back on screen ([ChatAction.ScreenResumed]); it is announced once. Trust
+ *   changed elsewhere (PeerDetail announces its own, another tab, a Verify left without trusting)
+ *   is never announced here. The watch runs in `viewModelScope`, not in the UI state, so a change
+ *   made while Verify is on top is caught and the snackbar event waits in the channel until the
+ *   chat collects its events again. The flag is a plain field (this ViewModel has no
+ *   SavedStateHandle): after process death the chat is rebuilt only once Verify has closed, when
+ *   the peer is already TRUSTED, so a saved flag could not announce anything anyway.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModel(
@@ -102,6 +107,9 @@ class ChatViewModel(
     private val connecting = MutableStateFlow(false)
     private val keyRefresh = MutableStateFlow(0)
     private val reload = MutableStateFlow(0)
+
+    /** Verify was opened from this chat and the chat hasn't been on screen since. Main thread only. */
+    private var awaitingVerify = false
 
     private val snapshot: Flow<PeerSnapshot?> =
         networking.peerContacts.map { contacts -> contacts[peerId]?.let(PeerSnapshot::of) }.distinctUntilChanged()
@@ -169,6 +177,8 @@ class ChatViewModel(
             ChatAction.Attach, ChatAction.Mic -> emit(ChatEvent.Snackbar(UiText.Res(R.string.chat_not_available)))
             ChatAction.ToggleSecurityBanner -> bannerCollapsed.update { !it }
             ChatAction.RetryLoad -> reload.update { it + 1 }
+            ChatAction.VerifyOpened -> awaitingVerify = true
+            ChatAction.ScreenResumed -> awaitingVerify = false
         }
     }
 
@@ -269,13 +279,17 @@ class ChatViewModel(
         }
     }
 
-    /** Announces a change to TRUSTED (from a known, non-trusted visibility) while this chat exists. */
+    /**
+     * Announces a change to TRUSTED (from a known, non-trusted visibility) made while
+     * [awaitingVerify] is set, then clears it: one announcement per Verify opened from here.
+     */
     private fun announceWhenTrusted() {
         viewModelScope.launch {
             var previous: PeerVisibility? = null
             snapshot.collect { snap ->
                 val current = snap?.visibility ?: return@collect
-                if (previous != null && previous != PeerVisibility.TRUSTED && current == PeerVisibility.TRUSTED) {
+                if (awaitingVerify && ChatLogic.becameTrusted(previous, current)) {
+                    awaitingVerify = false
                     val title = ChatLogic.header(peerId, snap, PeerKeyState.Loading, PeerPresenceUi.Unknown).title
                     emit(ChatEvent.Snackbar(UiText.Res(R.string.peer_detail_now_trusted, title)))
                 }

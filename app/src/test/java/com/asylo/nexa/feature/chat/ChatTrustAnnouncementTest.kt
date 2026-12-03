@@ -16,13 +16,16 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
 /**
- * "<name> is trusted" after Verify was opened from the chat (blueprint 5.8): the chat announces
- * the change itself, whether or not its screen is showing when the change happens.
+ * "<name> is trusted" in the chat (blueprint 5.8) only for a Verify opened from this chat
+ * ([ChatAction.VerifyOpened]): once, whether or not the chat's screen is showing when the change
+ * happens, and never for trust changed elsewhere (PeerDetail announces its own; a chat left in
+ * another tab's back stack must not announce it much later).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatTrustAnnouncementTest {
@@ -61,13 +64,16 @@ class ChatTrustAnnouncementTest {
 
     private fun trusted(name: String) = ChatEvent.Snackbar(UiText.Res(R.string.peer_detail_now_trusted, name))
 
+    private suspend fun trust() = networking.setPeerVisibility(AMARA, PeerVisibility.TRUSTED)
+
     @Test
-    fun becoming_trusted_is_announced() = runTest(dispatcher) {
+    fun trust_after_verify_was_opened_from_the_chat_is_announced() = runTest(dispatcher) {
         networking.setPeers(peerProfile(AMARA, "Amara", PeerVisibility.OPEN, AMARA_KEY))
         val vm = viewModel()
         val events = collectEvents(vm)
 
-        networking.setPeerVisibility(AMARA, PeerVisibility.TRUSTED)
+        vm.onAction(ChatAction.VerifyOpened)
+        trust()
 
         assertEquals(listOf(trusted("Amara")), events)
     }
@@ -75,12 +81,83 @@ class ChatTrustAnnouncementTest {
     @Test
     fun the_announcement_waits_until_the_chat_collects_events_again() = runTest(dispatcher) {
         networking.setPeers(peerProfile(AMARA, "Amara", PeerVisibility.OPEN, AMARA_KEY))
-        // Chat is covered by Verify: nobody collects its state or events while trust changes.
         val vm = viewModel()
-        networking.setPeerVisibility(AMARA, PeerVisibility.TRUSTED)
+        vm.onAction(ChatAction.VerifyOpened)
+        // Chat is covered by Verify: nobody collects its state or events while trust changes.
+        trust()
 
+        // Back on screen: resumed, then its events are collected again.
+        vm.onAction(ChatAction.ScreenResumed)
         val events = collectEvents(vm)
         assertEquals(listOf(trusted("Amara")), events)
+    }
+
+    @Test
+    fun trust_changed_without_verify_opened_here_is_never_announced() = runTest(dispatcher) {
+        networking.setPeers(peerProfile(AMARA, "Amara", PeerVisibility.OPEN, AMARA_KEY))
+        // A chat in another tab's back stack, or one that opened PeerDetail (which announces itself).
+        val vm = viewModel()
+        trust()
+
+        // When the user comes back much later, nothing is waiting either.
+        vm.onAction(ChatAction.ScreenResumed)
+        val events = collectEvents(vm)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun it_is_announced_once_per_verify() = runTest(dispatcher) {
+        networking.setPeers(peerProfile(AMARA, "Amara", PeerVisibility.OPEN, AMARA_KEY))
+        val vm = viewModel()
+        val events = collectEvents(vm)
+
+        vm.onAction(ChatAction.VerifyOpened)
+        trust()
+        // Trust removed and given again elsewhere before the chat is back: not announced again.
+        networking.setPeerVisibility(AMARA, PeerVisibility.OPEN)
+        trust()
+
+        assertEquals(listOf(trusted("Amara")), events)
+    }
+
+    @Test
+    fun a_verify_left_without_trusting_no_longer_counts_once_the_chat_is_back() = runTest(dispatcher) {
+        networking.setPeers(peerProfile(AMARA, "Amara", PeerVisibility.OPEN, AMARA_KEY))
+        val vm = viewModel()
+        val events = collectEvents(vm)
+
+        vm.onAction(ChatAction.VerifyOpened)
+        vm.onAction(ChatAction.ScreenResumed) // back from Verify, still not trusted
+        trust() // later, from PeerDetail or another tab
+
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun the_first_value_and_an_already_trusted_peer_are_never_announced() = runTest(dispatcher) {
+        val vm = viewModel()
+        val events = collectEvents(vm)
+        vm.onAction(ChatAction.VerifyOpened)
+        // Contacts load after the chat opens, already trusted: not a change.
+        networking.setPeers(peerProfile(AMARA, "Amara", PeerVisibility.TRUSTED, AMARA_KEY))
+        // Verifying an already trusted peer again, and unrelated profile updates, are not changes.
+        trust()
+        networking.setPeers(peerProfile(AMARA, "Amara", PeerVisibility.TRUSTED, AMARA_KEY, lastSeen = 2_000L))
+
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun trust_removal_and_blocking_are_not_announced() = runTest(dispatcher) {
+        networking.setPeers(peerProfile(AMARA, "Amara", PeerVisibility.TRUSTED, AMARA_KEY))
+        val vm = viewModel()
+        val events = collectEvents(vm)
+
+        vm.onAction(ChatAction.VerifyOpened)
+        networking.setPeerVisibility(AMARA, PeerVisibility.OPEN)
+        networking.setPeerVisibility(AMARA, PeerVisibility.BLOCKED)
+
+        assertTrue(events.isEmpty())
     }
 
     @Test
@@ -89,23 +166,10 @@ class ChatTrustAnnouncementTest {
         val vm = viewModel()
         val events = collectEvents(vm)
 
-        networking.setPeerVisibility(AMARA, PeerVisibility.TRUSTED)
+        vm.onAction(ChatAction.VerifyOpened)
+        trust()
 
         assertEquals(listOf(trusted(KeyFingerprint.of(AMARA_KEY).short)), events)
-    }
-
-    @Test
-    fun nothing_is_announced_for_an_already_trusted_peer_or_other_changes() = runTest(dispatcher) {
-        // Contacts load after the chat opens, already trusted: not a change.
-        val vm = viewModel()
-        val events = collectEvents(vm)
-        networking.setPeers(peerProfile(AMARA, "Amara", PeerVisibility.TRUSTED, AMARA_KEY))
-        // Unrelated profile updates and trust removal or blocking are not announced either.
-        networking.setPeers(peerProfile(AMARA, "Amara", PeerVisibility.TRUSTED, AMARA_KEY, lastSeen = 2_000L))
-        networking.setPeerVisibility(AMARA, PeerVisibility.OPEN)
-        networking.setPeerVisibility(AMARA, PeerVisibility.BLOCKED)
-
-        assertTrue(events.isEmpty())
     }
 
     @Test
@@ -114,10 +178,20 @@ class ChatTrustAnnouncementTest {
         val vm = viewModel()
         val events = collectEvents(vm)
 
-        networking.setPeerVisibility(AMARA, PeerVisibility.OPEN)
-        networking.setPeerVisibility(AMARA, PeerVisibility.TRUSTED)
-        networking.setPeerVisibility(AMARA, PeerVisibility.TRUSTED)
+        vm.onAction(ChatAction.Unblock)
+        vm.onAction(ChatAction.VerifyOpened)
+        trust()
+        trust()
 
-        assertEquals(listOf(trusted("Amara")), events)
+        assertEquals(listOf(ChatEvent.Snackbar(UiText.Res(R.string.chat_unblocked)), trusted("Amara")), events)
+    }
+
+    @Test
+    fun became_trusted_needs_a_known_non_trusted_previous_value() {
+        assertTrue(ChatLogic.becameTrusted(PeerVisibility.OPEN, PeerVisibility.TRUSTED))
+        assertTrue(ChatLogic.becameTrusted(PeerVisibility.BLOCKED, PeerVisibility.TRUSTED))
+        assertFalse(ChatLogic.becameTrusted(null, PeerVisibility.TRUSTED))
+        assertFalse(ChatLogic.becameTrusted(PeerVisibility.TRUSTED, PeerVisibility.TRUSTED))
+        assertFalse(ChatLogic.becameTrusted(PeerVisibility.OPEN, PeerVisibility.BLOCKED))
     }
 }
