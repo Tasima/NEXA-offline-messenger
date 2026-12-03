@@ -11,6 +11,7 @@ import com.asylo.nexa.core.domain.model.PeerProfile
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.util.HandshakeVisibilityRule
 import com.asylo.nexa.core.domain.util.ProfileUtils
+import com.asylo.nexa.data.DataLog
 import com.asylo.nexa.data.crypto.KeyManager
 import com.asylo.nexa.data.network.dtn.DTNMessageManager
 import com.asylo.nexa.data.repository.DatabaseRepository
@@ -18,7 +19,6 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
-import android.util.Log
 import android.widget.Toast
 import androidx.annotation.MainThread
 import com.google.android.gms.common.api.ApiException
@@ -165,7 +165,6 @@ class NearbyService(
 
     private val discoveryCallback = object : EndpointDiscoveryCallback() {
         override fun onEndpointFound(endpointId: String, info: DiscoveredEndpointInfo) {
-            Log.d(TAG, "Endpoint found: $endpointId (${info.endpointName})")
             val peer = PeerEntity(
                 endpointId = endpointId,
                 endpointName = info.endpointName,
@@ -175,21 +174,19 @@ class NearbyService(
         }
 
         override fun onEndpointLost(endpointId: String) {
-            Log.d(TAG, "Endpoint lost: $endpointId")
             removePeer(endpointId)
         }
     }
 
     private val lifecycleCallback = object : ConnectionLifecycleCallback() {
         override fun onConnectionInitiated(endpointId: String, connectionInfo: ConnectionInfo) {
-            Log.d(TAG, "Connection initiated from $endpointId (${connectionInfo.endpointName}). Auto-accepting.")
+            // Incoming connections are accepted automatically.
             connectionsClient.acceptConnection(endpointId, payloadCallback)
         }
 
         override fun onConnectionResult(endpointId: String, result: ConnectionResolution) {
             when (result.status.statusCode) {
                 ConnectionsStatusCodes.STATUS_OK -> {
-                    Log.d(TAG, "Connected: $endpointId")
                     connectedEndpoints.add(endpointId)
                     publishConnectivity()
                     touchPeer(endpointId)
@@ -197,18 +194,17 @@ class NearbyService(
                     sendHandshake(endpointId)
                 }
                 ConnectionsStatusCodes.STATUS_CONNECTION_REJECTED -> {
-                    Log.w(TAG, "Connection rejected: $endpointId")
+                    DataLog.w(TAG, "Connection rejected")
                     state.emit(NetworkingEvent.ConnectionRejected(endpointId))
                 }
                 ConnectionsStatusCodes.STATUS_ERROR -> {
-                    Log.e(TAG, "Connection error: $endpointId -> ${result.status}")
+                    DataLog.e(TAG, "Connection error")
                     state.emit(NetworkingEvent.ConnectionError(endpointId))
                 }
             }
         }
 
         override fun onDisconnected(endpointId: String) {
-            Log.d(TAG, "Disconnected: $endpointId")
             EndpointLinks.forget(endpointId, connectedEndpoints, endpointToDevice, deviceToEndpoint)
             endpointPeers.remove(endpointId)
             pushPeerUpdate()
@@ -218,9 +214,8 @@ class NearbyService(
 
     private val payloadCallback = object : PayloadCallback() {
         override fun onPayloadReceived(endpointId: String, payload: Payload) {
-            Log.d(TAG, "Payload received from $endpointId, type=${payload.type}")
             if (payload.type != Payload.Type.BYTES) {
-                Log.w(TAG, "Unsupported payload type from $endpointId: ${payload.type}")
+                DataLog.w(TAG, "Unsupported payload type ${payload.type}")
                 return
             }
 
@@ -234,7 +229,7 @@ class NearbyService(
                     return
                 }
                 text.startsWith(HEARTBEAT_PREFIX) -> {
-                    handleHeartbeat(endpointId, text.removePrefix(HEARTBEAT_PREFIX))
+                    handleHeartbeat(endpointId)
                     return
                 }
             }
@@ -245,17 +240,16 @@ class NearbyService(
                     try {
                         manager.handleIncomingPayload(endpointId, payload)
                     } catch (t: Throwable) {
-                        Log.e(TAG, "Failed to delegate payload to DTN layer", t)
+                        DataLog.e(TAG, "Failed to delegate payload to DTN layer", t)
                     }
                 }
             } else {
-                Log.w(TAG, "DTN manager not attached; dropping payload from $endpointId")
+                DataLog.w(TAG, "DTN manager not attached; dropping a payload")
             }
         }
 
-        override fun onPayloadTransferUpdate(endpointId: String, update: PayloadTransferUpdate) {
-            Log.v(TAG, "Payload transfer update from $endpointId: $update")
-        }
+        // Only BYTES payloads are used, and they arrive whole in onPayloadReceived.
+        override fun onPayloadTransferUpdate(endpointId: String, update: PayloadTransferUpdate) = Unit
     }
 
     // ---------- Public API ----------
@@ -269,18 +263,16 @@ class NearbyService(
     ) {
         if (isAdvertising) {
             if (currentAdvertisingName == deviceName) {
-                Log.d(TAG, "Advertising already active as $deviceName")
                 onSuccess?.invoke()
                 return
             }
-            Log.d(TAG, "Restarting advertising with updated name: $deviceName")
             stopAdvertising()
         }
 
         val options = AdvertisingOptions.Builder().setStrategy(strategy).build()
         connectionsClient.startAdvertising(deviceName, serviceId, lifecycleCallback, options)
             .addOnSuccessListener(executor) {
-                Log.d(TAG, "Advertising started as $deviceName")
+                DataLog.d(TAG, "Advertising started")
                 isAdvertising = true
                 currentAdvertisingName = deviceName
                 publishConnectivity()
@@ -289,13 +281,13 @@ class NearbyService(
             .addOnFailureListener(executor) { e ->
                 val apiException = e as? ApiException
                 if (apiException?.statusCode == ConnectionsStatusCodes.STATUS_ALREADY_ADVERTISING) {
-                    Log.w(TAG, "Already advertising; updating cached name to $deviceName")
+                    DataLog.w(TAG, "Already advertising; keeping the new name")
                     isAdvertising = true
                     currentAdvertisingName = deviceName
                     publishConnectivity()
                     onSuccess?.invoke()
                 } else {
-                    Log.e(TAG, "Advertising failed", e)
+                    DataLog.e(TAG, "Advertising failed", e)
                     isAdvertising = false
                     currentAdvertisingName = null
                     publishConnectivity()
@@ -308,14 +300,14 @@ class NearbyService(
     // stopAdvertising: halts advertising and clears handles to keep battery usage low.
     override fun stopAdvertising() {
         if (!isAdvertising) {
-            Log.d(TAG, "Advertising already stopped")
+            DataLog.d(TAG, "Advertising already stopped")
             return
         }
         connectionsClient.stopAdvertising()
         isAdvertising = false
         currentAdvertisingName = null
         publishConnectivity()
-        Log.d(TAG, "Stopped advertising")
+        DataLog.d(TAG, "Stopped advertising")
     }
 
     // refreshLocalDisplayName: pushes latest profile name to Nearby so peers see current identity.
@@ -342,7 +334,7 @@ class NearbyService(
         onFailure: ((Exception) -> Unit)?
     ) {
         if (isDiscovering) {
-            Log.d(TAG, "Discovery already active")
+            DataLog.d(TAG, "Discovery already active")
             onSuccess?.invoke()
             return
         }
@@ -350,7 +342,7 @@ class NearbyService(
         val options = DiscoveryOptions.Builder().setStrategy(strategy).build()
         connectionsClient.startDiscovery(serviceId, discoveryCallback, options)
             .addOnSuccessListener(executor) {
-                Log.d(TAG, "Discovery started")
+                DataLog.d(TAG, "Discovery started")
                 isDiscovering = true
                 publishConnectivity()
                 onSuccess?.invoke()
@@ -358,12 +350,12 @@ class NearbyService(
             .addOnFailureListener(executor) { e ->
                 val apiException = e as? ApiException
                 if (apiException?.statusCode == ConnectionsStatusCodes.STATUS_ALREADY_DISCOVERING) {
-                    Log.w(TAG, "Already discovering; treating as success")
+                    DataLog.w(TAG, "Already discovering; treating as success")
                     isDiscovering = true
                     publishConnectivity()
                     onSuccess?.invoke()
                 } else {
-                    Log.e(TAG, "Discovery failed", e)
+                    DataLog.e(TAG, "Discovery failed", e)
                     isDiscovering = false
                     publishConnectivity()
                     state.emit(NetworkingEvent.DiscoveryFailed(e.localizedMessage))
@@ -377,13 +369,13 @@ class NearbyService(
     // stopDiscovery: cancels discovery session to avoid duplicate results or battery drain.
     override fun stopDiscovery() {
         if (!isDiscovering) {
-            Log.d(TAG, "Discovery already stopped")
+            DataLog.d(TAG, "Discovery already stopped")
             return
         }
         connectionsClient.stopDiscovery()
         isDiscovering = false
         publishConnectivity()
-        Log.d(TAG, "Stopped discovery")
+        DataLog.d(TAG, "Stopped discovery")
     }
 
     @MainThread
@@ -392,15 +384,12 @@ class NearbyService(
     @MainThread
     // requestConnection: sends Nearby connection request with friendly local name.
     fun requestConnection(endpointId: String, localEndpointName: String) {
-        Log.d(TAG, "Requesting connection to $endpointId")
         connectionsClient.requestConnection(localEndpointName, endpointId, lifecycleCallback)
             .addOnSuccessListener(executor) {
-                Log.d(TAG, "Connection request sent to $endpointId")
                 state.emit(NetworkingEvent.ConnectionRequestSent(endpointId, endpointLabel(endpointId)))
-                showToast("Connection request sent to ${endpointLabel(endpointId)}")
             }
             .addOnFailureListener(executor) { e ->
-                Log.e(TAG, "Failed to request connection to $endpointId", e)
+                DataLog.e(TAG, "Connection request failed", e)
                 state.emit(NetworkingEvent.ConnectionRequestFailed(endpointId, endpointLabel(endpointId), e.localizedMessage))
                 showToast("Connection request to ${endpointLabel(endpointId)} failed: ${e.localizedMessage ?: e::class.java.simpleName}", Toast.LENGTH_LONG)
             }
@@ -419,7 +408,7 @@ class NearbyService(
     @MainThread
     override fun cancelConnection(endpointId: String) {
         runCatching { connectionsClient.disconnectFromEndpoint(endpointId) }
-            .onFailure { Log.w(TAG, "Failed to cancel a connection", it) }
+            .onFailure { DataLog.w(TAG, "Failed to cancel a connection", it) }
         EndpointLinks.forget(endpointId, connectedEndpoints, endpointToDevice, deviceToEndpoint)
         publishConnectivity()
         cancelHeartbeatLoopIfIdle()
@@ -448,7 +437,7 @@ class NearbyService(
         heartbeatJob = null
         connectedEndpoints.toList().forEach { endpoint ->
             runCatching { connectionsClient.disconnectFromEndpoint(endpoint) }
-                .onFailure { Log.w(TAG, "Failed to disconnect $endpoint", it) }
+                .onFailure { DataLog.w(TAG, "Failed to disconnect an endpoint", it) }
         }
         connectedEndpoints.clear()
         endpointPeers.clear()
@@ -465,7 +454,7 @@ class NearbyService(
         cachedLocalDisplayName = null
         state.resetForOwnerChange()
         if (ownerId != null) {
-            runCatching { loadPeersForOwner(ownerId) }.onFailure { Log.e(TAG, "Failed to load peers", it) }
+            runCatching { loadPeersForOwner(ownerId) }.onFailure { DataLog.e(TAG, "Failed to load peers", it) }
             refreshLocalDisplayName()
         }
     }
@@ -518,7 +507,7 @@ class NearbyService(
                 try {
                     databaseRepository.getPeerProfile(deviceId, ownerId)?.lastEndpointId?.let { candidateEndpoints.add(it) }
                 } catch (t: Throwable) {
-                    Log.w(TAG, "Failed to lookup peer $deviceId for reconnection", t)
+                    DataLog.w(TAG, "Failed to look up a peer for reconnection", t)
                 }
             }
         }
@@ -528,7 +517,6 @@ class NearbyService(
         }
 
         if (candidateEndpoints.isEmpty()) {
-            Log.v(TAG, "No endpoint candidates available for $deviceId; cannot ensure connection")
             return false
         }
 
@@ -537,7 +525,7 @@ class NearbyService(
                 try {
                     requestConnection(endpoint)
                 } catch (e: Exception) {
-                    Log.e(TAG, "Failed to request connection to $endpoint", e)
+                    DataLog.e(TAG, "Connection request failed", e)
                 }
             }
 
@@ -552,7 +540,7 @@ class NearbyService(
     suspend fun sendPayloadToDevice(deviceId: String, payload: Payload): Boolean {
         val endpointId = resolveEndpoint(deviceId)
         if (endpointId == null) {
-            Log.w(TAG, "No active endpoint mapping for device $deviceId")
+            DataLog.w(TAG, "No active endpoint for the device")
             return false
         }
         return sendPayloadInternal(endpointId, payload)
@@ -571,13 +559,13 @@ class NearbyService(
                     connectionsClient.sendPayload(endpointId, payload)
                         .addOnSuccessListener { cont.resume(true) }
                         .addOnFailureListener { e ->
-                            Log.e(TAG, "Failed to send payload to $endpointId", e)
+                            DataLog.e(TAG, "Failed to send a payload", e)
                             cont.resume(false)
                         }
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error sending payload to $endpointId", e)
+            DataLog.e(TAG, "Error sending a payload", e)
             false
         }
         if (sent) {
@@ -650,7 +638,7 @@ class NearbyService(
             val ownerId = resolveOwnerUserId() ?: return
             loadPeersForOwner(ownerId)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to preload peers", e)
+            DataLog.e(TAG, "Failed to preload peers", e)
         }
     }
 
@@ -719,7 +707,7 @@ class NearbyService(
         }
         heartbeatJob = scope.launch {
             try {
-                Log.d(TAG, "Heartbeat loop started")
+                DataLog.d(TAG, "Heartbeat loop started")
                 while (isActive) {
                     delay(HEARTBEAT_INTERVAL_MS)
                     val endpoints = connectedEndpoints.toList()
@@ -730,21 +718,16 @@ class NearbyService(
                         if (!connectedEndpoints.contains(endpointId)) {
                             continue
                         }
-                        val success = sendPayloadInternal(
-                            endpointId,
-                            Payload.fromBytes(buildHeartbeatPayload())
-                        )
-                        if (!success) {
-                            Log.v(TAG, "Heartbeat send failed to $endpointId")
-                        }
+                        // A failed heartbeat is not fatal: Nearby reports a dead link through onDisconnected.
+                        sendPayloadInternal(endpointId, Payload.fromBytes(buildHeartbeatPayload()))
                     }
                 }
             } catch (c: CancellationException) {
-                Log.v(TAG, "Heartbeat loop cancelled")
+                DataLog.d(TAG, "Heartbeat loop cancelled")
             } catch (t: Throwable) {
-                Log.e(TAG, "Heartbeat loop terminated unexpectedly", t)
+                DataLog.e(TAG, "Heartbeat loop terminated unexpectedly", t)
             } finally {
-                Log.d(TAG, "Heartbeat loop stopped")
+                DataLog.d(TAG, "Heartbeat loop stopped")
                 heartbeatJob = null
             }
         }
@@ -783,7 +766,6 @@ class NearbyService(
             if (now - peer.lastSeenMillis > KEEP_PEER_MS) {
                 iterator.remove()
                 endpointToDevice.remove(endpointId)?.let { deviceToEndpoint.remove(it) }
-                Log.v(TAG, "Removing stale peer $endpointId after ${now - peer.lastSeenMillis}ms of inactivity")
                 changed = true
             }
         }
@@ -792,14 +774,8 @@ class NearbyService(
         }
     }
 
-    // handleHeartbeat: parses heartbeat payload to refresh timestamps and detect device changes.
-    private fun handleHeartbeat(endpointId: String, payload: String) {
-        val timestamp = payload.toLongOrNull()
-        if (timestamp != null) {
-            Log.v(TAG, "Heartbeat received from $endpointId @ $timestamp")
-        } else {
-            Log.v(TAG, "Heartbeat received from $endpointId")
-        }
+    // handleHeartbeat: a heartbeat only proves the link is alive, so it refreshes the peer's last-seen time.
+    private fun handleHeartbeat(endpointId: String) {
         touchPeer(endpointId)
     }
 
@@ -814,8 +790,6 @@ class NearbyService(
             val publicKey = publicKeyBase64?.takeIf { it.isNotBlank() }?.let {
                 Base64.decode(it, Base64.DEFAULT)
             }
-
-            Log.d(TAG, "Handshake received from $endpointId (device=$remoteDeviceId)")
 
             val existing = endpointPeers[endpointId]
             val effectiveDisplayName = remoteDisplayName
@@ -843,7 +817,7 @@ class NearbyService(
             val storedKey = keyManager.getPeerPublicKey(remoteDeviceId)
             val keyReplaced = publicKey != null && storedKey != null && !publicKey.contentEquals(storedKey)
             if (keyReplaced) {
-                Log.w(TAG, "Public key changed for $remoteDeviceId; revoking cached keys")
+                DataLog.w(TAG, "A peer's public key changed; revoking its cached keys")
                 keyManager.removePeerKey(remoteDeviceId)
             }
             if (publicKey != null) {
@@ -851,7 +825,7 @@ class NearbyService(
                 keyManager.getDevicePrivateKey()?.let { privateKey ->
                     val sharedKey = keyManager.performKeyExchange(publicKey, privateKey)
                     keyManager.storePeerKey(remoteDeviceId, sharedKey)
-                } ?: Log.w(TAG, "Device private key missing; cannot derive shared key for $remoteDeviceId")
+                } ?: DataLog.w(TAG, "Device private key missing; cannot derive a shared key")
             }
 
             val now = System.currentTimeMillis()
@@ -893,12 +867,13 @@ class NearbyService(
                     databaseRepository.cleanupOldPeers(ownerUserId = ownerId)
                     databaseRepository.cleanupConversationCache(ownerUserId = ownerId, localDeviceId = deviceId)
                 } catch (persistError: Exception) {
-                    Log.e(TAG, "Failed to persist peer $remoteDeviceId", persistError)
+                    DataLog.e(TAG, "Failed to persist a peer", persistError)
                 }
             }
 
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to process handshake payload", e)
+            // Only the type: a parse error message can quote the payload (device ID, name, key).
+            DataLog.e(TAG, "Failed to process handshake payload: ${e.javaClass.simpleName}")
         }
     }
 
@@ -910,10 +885,10 @@ class NearbyService(
                 val payload = Payload.fromBytes(handshakeBytes)
                 val success = sendPayloadInternal(endpointId, payload)
                 if (!success) {
-                    Log.w(TAG, "Failed to send handshake to $endpointId")
+                    DataLog.w(TAG, "Failed to send the handshake")
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Error sending handshake to $endpointId", e)
+                DataLog.e(TAG, "Error sending the handshake", e)
             }
         }
     }
@@ -929,7 +904,7 @@ class NearbyService(
         val resolved = try {
             databaseRepository.getCurrentUser()?.let { ProfileUtils.buildDisplayName(it) }
         } catch (t: Throwable) {
-            Log.e(TAG, "Unable to load local display name", t)
+            DataLog.e(TAG, "Unable to load local display name", t)
             null
         }
 
@@ -955,7 +930,7 @@ class NearbyService(
         return try {
             keyManager.initializeDeviceKeys()?.first
         } catch (t: Throwable) {
-            Log.w(TAG, "Unable to initialize device key pair", t)
+            DataLog.w(TAG, "Unable to initialize device key pair", t)
             null
         }
     }
