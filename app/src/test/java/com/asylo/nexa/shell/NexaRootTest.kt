@@ -123,13 +123,13 @@ class NexaRootTest {
 
         rule.onNodeWithContentDescription("Settings").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Account").assertExists()
+        rule.onNodeWithText("@amara").assertExists()
         rule.onNodeWithContentDescription("Back").performClick()
         rule.waitForIdle()
 
         rule.onNodeWithText("Safety").performScrollTo().performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Message security").assertExists()
+        rule.onNodeWithText("Not encrypted. Relays can read your messages.").assertExists()
 
         rule.onNodeWithTag(GLOBAL_STATUS_BAR_TAG).performClick()
         rule.waitForIdle()
