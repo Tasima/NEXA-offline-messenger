@@ -201,7 +201,7 @@ class MessagingEngine(
     private suspend fun send(peerDeviceId: String, text: String): SendResult {
         val owner = activeOwner.value ?: return SendResult.Failed(SendFailure.NO_SESSION)
         val visibility = runCatching { peerVisibility(peerDeviceId, owner) }
-            .onFailure { DataLog.w(TAG, "Visibility lookup failed for $peerDeviceId", it) }
+            .onFailure { DataLog.w(TAG, "Visibility lookup failed", it) }
             .getOrNull()
         if (visibility == PeerVisibility.BLOCKED) return SendResult.Failed(SendFailure.PEER_BLOCKED)
 
@@ -217,7 +217,7 @@ class MessagingEngine(
         val bytes = text.toByteArray(Charsets.UTF_8)
         val bundleId = runCatching {
             if (trustedOnly) transport.sendSigned(peerDeviceId, bytes) else transport.sendOpen(peerDeviceId, bytes)
-        }.onFailure { DataLog.e(TAG, "Transport failed for $peerDeviceId", it) }.getOrNull()
+        }.onFailure { DataLog.e(TAG, "Transport failed", it) }.getOrNull()
             ?: return SendResult.Failed(if (trustedOnly) SendFailure.ENCRYPTION_UNAVAILABLE else SendFailure.UNKNOWN)
 
         // Backstop: DTN's own visibility policy refused the bundle. Not persisted.

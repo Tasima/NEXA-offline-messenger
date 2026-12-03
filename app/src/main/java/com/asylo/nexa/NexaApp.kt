@@ -41,7 +41,7 @@ class NexaApp : Application() {
                 getSharedPreferences("NexaPrefs", MODE_PRIVATE).edit {
                     putString("DEVICE_ID", generatedId)
                 }
-                Log.d(TAG, "Generated new device ID: $generatedId")
+                Log.d(TAG, "Generated a new device ID")
             }
     }
 
@@ -67,7 +67,9 @@ class NexaApp : Application() {
         // Non-blocking: verifying the account against the DB is SessionController.restore()'s job.
         runCatching { setActiveUserId(sessionManager.getActiveUserId()) }
             .onFailure { Log.e(TAG, "Unable to adopt the persisted owner", it) }
-        Log.d(TAG, "Nexa Application created with device ID: $deviceID")
+        // Reading deviceID still creates and persists it at start-up; only its value stays out of logcat.
+        if (deviceID.isBlank()) Log.w(TAG, "Device ID is blank")
+        Log.d(TAG, "Nexa Application created")
     }
 
     private fun initializeEncryption() {
