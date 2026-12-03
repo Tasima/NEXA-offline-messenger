@@ -110,10 +110,8 @@ class SettingsViewModel(
         local.update { it.copy(rememberMeVersion = it.rememberMeVersion + 1) }
     }
 
-    // TODO(P5-merge): blueprint 5.15 also wants the snackbar "Message security is Open (not
-    //  encrypted)" after the next sign-in when logout reset Trusted-only. Needs a persisted flag
-    //  (e.g. UiPreferencesRepository.securityResetNoticePending, set by SessionController.signOut
-    //  when the mode was REQUIRE_TRUSTED) that the shell shows and clears after SignedIn.
+    // Logout resets Trusted-only to Open; SessionController.signOut flags it and the shell shows
+    // "Message security is Open (not encrypted)" once after the next sign-in (blueprint 5.15).
     private fun logout() {
         if (local.value.isLoggingOut) return
         local.update { it.copy(showLogoutConfirm = false, isLoggingOut = true) }

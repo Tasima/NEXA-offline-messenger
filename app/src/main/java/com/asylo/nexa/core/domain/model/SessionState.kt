@@ -15,6 +15,8 @@ data class LocalAccount(
     val displayName: String,
     val type: AccountType,
     val hasPhoto: Boolean,
+    /** False when this sign-in could not set up the device's encryption keys (encrypted chats are unavailable). */
+    val keysReady: Boolean = true,
 )
 
 sealed interface GhostStatus {
