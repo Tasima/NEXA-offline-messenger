@@ -190,3 +190,22 @@ class HandshakeVisibilityRuleTest {
         assertFalse(d.keyChanged)
     }
 }
+
+class AccountTagTest {
+    @Test
+    fun `the tag is stable per account and differs between accounts`() {
+        val id = "3f2b8c1e-9a4d-4e7b-8f10-2c6d5e7a9b01"
+        assertEquals(AccountTag.of(id), AccountTag.of(" $id\n"))
+        assertFalse(AccountTag.of(id) == AccountTag.of("3f2b8c1e-9a4d-4e7b-8f10-2c6d5e7a9b02"))
+    }
+
+    @Test
+    fun `the tag is truncated sha256 hex and never contains the user id`() {
+        val id = "ghost-user-1234"
+        val tag = AccountTag.of(id)
+        assertEquals(AccountTag.LENGTH, tag.length)
+        assertFalse(tag.contains(id))
+        val digest = MessageDigest.getInstance("SHA-256").digest(id.toByteArray(Charsets.UTF_8))
+        assertEquals(digest.joinToString("") { "%02x".format(it) }.take(AccountTag.LENGTH), tag)
+    }
+}

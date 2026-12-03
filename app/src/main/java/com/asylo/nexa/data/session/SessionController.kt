@@ -19,6 +19,7 @@ import com.asylo.nexa.core.domain.repository.PeerRepository
 import com.asylo.nexa.core.domain.repository.SessionRepository
 import com.asylo.nexa.core.domain.repository.SettingsRepository
 import com.asylo.nexa.core.domain.repository.UiPreferencesRepository
+import com.asylo.nexa.core.domain.util.AccountTag
 import com.asylo.nexa.core.domain.util.KeyFingerprint
 import com.asylo.nexa.core.domain.util.ProfileUtils
 import com.asylo.nexa.core.domain.util.UsernamePolicy
@@ -153,11 +154,11 @@ class SessionController(
                 }.onFailure { DataLog.w(TAG, "Cache cleanup failed", it) }
             }
             // 3-4. Account row and session prefs. Clearing the session resets Trusted-only to Open,
-            // so the next sign-in is told (blueprint 5.15).
+            // so this account is told after its next sign-in (blueprint 5.15).
             runCatching { accounts.logoutCurrentUser() }.onFailure { DataLog.w(TAG, "Logout failed", it) }
             val wasTrustedOnly = runCatching { settings.getMessagingSecurityMode() }
                 .getOrNull() == MessagingSecurityMode.REQUIRE_TRUSTED
-            if (wasTrustedOnly) uiPrefs.setSecurityResetNoticePending(true)
+            if (wasTrustedOnly && owner != null) uiPrefs.setSecurityResetNoticeFor(AccountTag.of(owner))
             settings.clearSession()
         }
         // 5. Owner gone: networking clears its catalog, the messaging centre detaches.
@@ -191,10 +192,22 @@ class SessionController(
                 .getOrNull() != null
         }
         setActiveUser(user.id)
+        settleSecurityResetNotice(user.id)
         val signedIn = SessionState.SignedIn(toAccount(user, keysReady))
         _session.value = signedIn
         runCatching { onSignedIn() }.onFailure { DataLog.w(TAG, "Post sign-in hook failed", it) }
         return signedIn
+    }
+
+    /**
+     * Keeps the "Message security is Open" notice only while it is about [userId] and still true.
+     * Another account signing in drops it silently (it must not learn that someone else used
+     * Trusted-only), and so does a sign-in that finds the mode no longer Open.
+     */
+    private fun settleSecurityResetNotice(userId: String) {
+        val pendingFor = uiPrefs.securityResetNoticeFor.value ?: return
+        val stillOpen = runCatching { settings.getMessagingSecurityMode() }.getOrNull() == MessagingSecurityMode.OPEN
+        if (pendingFor != AccountTag.of(userId) || !stillOpen) uiPrefs.setSecurityResetNoticeFor(null)
     }
 
     private suspend fun setActiveUser(userId: String?) {

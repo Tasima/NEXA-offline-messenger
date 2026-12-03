@@ -4,9 +4,5 @@
     <string name="nav_tab_chats">Chats</string>
     <string name="nav_tab_nearby">Nearby</string>
     <string name="nav_tab_you">You</string>
-    <!-- One-time snackbars after sign-in (ShellNoticeHost) -->
-    <string name="shell_notice_keys_unavailable">Encryption keys couldn\'t be set up; encrypted chats are unavailable.</string>
-    <string name="shell_notice_security_reset">Message security is Open (not encrypted)</string>
-    <string name="shell_notice_legacy_trust_reset">Trust is now set by comparing codes; verify your contacts again</string>
     <string name="placeholder_screen_body">This screen is being rebuilt. Nothing you do here is sent or saved; keep using the current NEXA screens for now.</string>
 </resources>

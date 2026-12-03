@@ -220,9 +220,9 @@ class FakeUiPrefs : UiPreferencesRepository {
     override fun setLegacyTrustResetDone(done: Boolean) {
         legacyTrustResetDone = done
     }
-    override val securityResetNoticePending = MutableStateFlow(false)
-    override fun setSecurityResetNoticePending(pending: Boolean) {
-        securityResetNoticePending.value = pending
+    override val securityResetNoticeFor = MutableStateFlow<String?>(null)
+    override fun setSecurityResetNoticeFor(accountTag: String?) {
+        securityResetNoticeFor.value = accountTag
     }
     override val legacyTrustNoticePending = MutableStateFlow(false)
     override fun setLegacyTrustNoticePending(pending: Boolean) {

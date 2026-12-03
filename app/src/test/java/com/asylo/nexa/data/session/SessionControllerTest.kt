@@ -8,6 +8,7 @@ import com.asylo.nexa.core.domain.model.MessagingSecurityMode
 import com.asylo.nexa.core.domain.model.RegistrationResult
 import com.asylo.nexa.core.domain.model.SessionState
 import com.asylo.nexa.core.domain.model.SignOutMode
+import com.asylo.nexa.core.domain.util.AccountTag
 import com.asylo.nexa.core.domain.util.GhostHandle
 import com.asylo.nexa.data.local.GhostCredentials
 import com.asylo.nexa.shell.FakeMeshHost
@@ -304,9 +305,9 @@ class SessionControllerTest {
 
         controller.signOut(SignOutMode.NORMAL)
 
-        // Read before clearSession, which resets the mode to Open.
+        // Read before clearSession, which resets the mode to Open; tagged, never the raw user ID.
         assertEquals(MessagingSecurityMode.OPEN, settings.getMessagingSecurityMode())
-        assertTrue(uiPrefs.securityResetNoticePending.value)
+        assertEquals(AccountTag.of("alice"), uiPrefs.securityResetNoticeFor.value)
     }
 
     @Test
@@ -317,7 +318,51 @@ class SessionControllerTest {
 
         controller.signOut(SignOutMode.PANIC)
 
-        assertFalse(uiPrefs.securityResetNoticePending.value)
+        assertNull(uiPrefs.securityResetNoticeFor.value)
+    }
+
+    @Test
+    fun signIn_sameAccountAfterTrustedOnlySignOut_keepsTheSecurityNoticeForIt() = runTest(UnconfinedTestDispatcher()) {
+        seed("alice")
+        val controller = controller()
+        controller.signIn("alice", "pw123456", rememberMe = false)
+        settings.setMessagingSecurityMode(MessagingSecurityMode.REQUIRE_TRUSTED)
+        controller.signOut(SignOutMode.NORMAL)
+
+        controller.signIn("alice", "pw123456", rememberMe = false)
+
+        assertEquals(AccountTag.of("alice"), uiPrefs.securityResetNoticeFor.value)
+    }
+
+    @Test
+    fun signIn_otherAccount_dropsTheSecurityNoticeSilently() = runTest(UnconfinedTestDispatcher()) {
+        seed("alice")
+        seed("bob")
+        val controller = controller()
+        controller.signIn("alice", "pw123456", rememberMe = false)
+        settings.setMessagingSecurityMode(MessagingSecurityMode.REQUIRE_TRUSTED)
+        controller.signOut(SignOutMode.NORMAL)
+
+        controller.signIn("bob", "pw123456", rememberMe = false)
+
+        // Bob must not learn that another account on this phone used Trusted-only.
+        assertNull(uiPrefs.securityResetNoticeFor.value)
+    }
+
+    @Test
+    fun restore_whileTrustedOnlyIsOn_dropsTheSecurityNotice() = runTest(UnconfinedTestDispatcher()) {
+        // The notice was never shown (e.g. the app closed); then Trusted-only was turned back on.
+        seed("alice")
+        uiPrefs.setSecurityResetNoticeFor(AccountTag.of("alice"))
+        settings.setMessagingSecurityMode(MessagingSecurityMode.REQUIRE_TRUSTED)
+        settings.rememberMe = true
+        settings.rememberedId = "alice"
+
+        val state = controller().restore()
+
+        assertTrue(state is SessionState.SignedIn)
+        // "Message security is Open (not encrypted)" would be false now.
+        assertNull(uiPrefs.securityResetNoticeFor.value)
     }
 
     @Test

@@ -7,16 +7,17 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.asylo.nexa.R
 import com.asylo.nexa.core.domain.repository.UiPreferencesRepository
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.receiveAsFlow
+import com.asylo.nexa.core.domain.util.AccountTag
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** A notice the signed-in shell shows once as a short snackbar. */
-enum class ShellNotice(@StringRes val message: Int) {
+enum class ShellNotice(@param:StringRes val message: Int) {
     /** This sign-in could not set up the device's encryption keys (blueprint 5.2). */
     KeysUnavailable(R.string.shell_notice_keys_unavailable),
 
-    /** The last sign-out reset Trusted-only message security to Open (blueprint 5.15). */
+    /** This account's last sign-out reset Trusted-only message security to Open (blueprint 5.15). */
     SecurityReset(R.string.shell_notice_security_reset),
 
     /** The one-time legacy trust reset turned unverified trusted contacts back to Open (R26). */
@@ -24,47 +25,65 @@ enum class ShellNotice(@StringRes val message: Int) {
 }
 
 sealed interface ShellNoticeAction {
-    /** [notice] was on screen until it timed out or was dismissed. */
+    /** [notice] stayed on screen until it timed out or was dismissed. */
     data class Shown(val notice: ShellNotice) : ShellNoticeAction
 }
 
 /**
- * Lives in the signed-in user's session ViewModelStore, so the pending notices are read once per
- * session and a rotation never repeats them. The persisted flags are cleared only after a notice
- * was shown: one interrupted by a rotation or process death comes back after the next sign-in.
+ * Lives in the signed-in user's session ViewModelStore, so the due notices are read once per
+ * session. They wait in a queue and [current] is the one to show now. A notice leaves the queue,
+ * and its persisted flag is cleared, only on [ShellNoticeAction.Shown]: one cut off by a rotation
+ * or by the app going to the background is shown again from the start, and one that was shown is
+ * never repeated, in this session or the next.
  *
- * @param keysReady from the signed-in account; false emits [ShellNotice.KeysUnavailable].
+ * Notices are state rather than one-shot events on purpose: an event drained by a composition that
+ * is then disposed would be lost for the rest of the session.
+ *
+ * @param keysReady from the signed-in account; false queues [ShellNotice.KeysUnavailable].
+ * @param userId the signed-in account; [ShellNotice.SecurityReset] is queued only when it is the
+ *  account whose sign-out reset the mode (SessionController drops the flag for anyone else).
  */
 class ShellNoticeViewModel(
     keysReady: Boolean,
+    userId: String,
     private val uiPreferences: UiPreferencesRepository,
 ) : ViewModel() {
 
-    private val pending = Channel<ShellNotice>(Channel.BUFFERED)
+    private val queue = ArrayDeque<ShellNotice>()
+    private val _current = MutableStateFlow<ShellNotice?>(null)
 
-    /** Each pending notice, once, in the order above. */
-    val notices: Flow<ShellNotice> = pending.receiveAsFlow()
+    /** The notice to show now, in the order of [ShellNotice]; null once every one was shown. */
+    val current: StateFlow<ShellNotice?> = _current.asStateFlow()
 
     init {
-        if (!keysReady) pending.trySend(ShellNotice.KeysUnavailable)
-        if (uiPreferences.securityResetNoticePending.value) pending.trySend(ShellNotice.SecurityReset)
-        if (uiPreferences.legacyTrustNoticePending.value) pending.trySend(ShellNotice.LegacyTrustReset)
+        if (!keysReady) queue += ShellNotice.KeysUnavailable
+        if (uiPreferences.securityResetNoticeFor.value == AccountTag.of(userId)) queue += ShellNotice.SecurityReset
+        if (uiPreferences.legacyTrustNoticePending.value) queue += ShellNotice.LegacyTrustReset
+        _current.value = queue.firstOrNull()
     }
 
     fun onAction(action: ShellNoticeAction) {
         when (action) {
-            is ShellNoticeAction.Shown -> when (action.notice) {
-                // Not persisted: it follows the account's keysReady for this session.
-                ShellNotice.KeysUnavailable -> Unit
-                ShellNotice.SecurityReset -> uiPreferences.setSecurityResetNoticePending(false)
-                ShellNotice.LegacyTrustReset -> uiPreferences.setLegacyTrustNoticePending(false)
-            }
+            is ShellNoticeAction.Shown -> acknowledge(action.notice)
         }
     }
 
+    private fun acknowledge(notice: ShellNotice) {
+        // A late or repeated acknowledgement changes nothing.
+        if (queue.firstOrNull() != notice) return
+        queue.removeFirst()
+        when (notice) {
+            // Not persisted: it follows the account's keysReady for this session.
+            ShellNotice.KeysUnavailable -> Unit
+            ShellNotice.SecurityReset -> uiPreferences.setSecurityResetNoticeFor(null)
+            ShellNotice.LegacyTrustReset -> uiPreferences.setLegacyTrustNoticePending(false)
+        }
+        _current.value = queue.firstOrNull()
+    }
+
     companion object {
-        fun factory(keysReady: Boolean, uiPreferences: UiPreferencesRepository) = viewModelFactory {
-            initializer { ShellNoticeViewModel(keysReady, uiPreferences) }
+        fun factory(keysReady: Boolean, userId: String, uiPreferences: UiPreferencesRepository) = viewModelFactory {
+            initializer { ShellNoticeViewModel(keysReady, userId, uiPreferences) }
         }
     }
 }

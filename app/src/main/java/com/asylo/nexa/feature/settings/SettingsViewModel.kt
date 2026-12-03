@@ -110,8 +110,8 @@ class SettingsViewModel(
         local.update { it.copy(rememberMeVersion = it.rememberMeVersion + 1) }
     }
 
-    // Logout resets Trusted-only to Open; SessionController.signOut flags it and the shell shows
-    // "Message security is Open (not encrypted)" once after the next sign-in (blueprint 5.15).
+    // Logout resets Trusted-only to Open; SessionController.signOut flags it for this account and the
+    // shell shows "Message security is Open (not encrypted)" once after its next sign-in (blueprint 5.15).
     private fun logout() {
         if (local.value.isLoggingOut) return
         local.update { it.copy(showLogoutConfirm = false, isLoggingOut = true) }

@@ -88,10 +88,10 @@ fun MainGraph(
         factory = StatusBarViewModel.factory(deps, nearbyGranted, ghost),
     )
     LaunchedEffect(nearbyGranted) { statusBarViewModel.onNearbyPermissionChanged(nearbyGranted) }
-    // Session-scoped, so each one-time notice is read once per sign-in and survives rotation.
+    // Session-scoped: the notices are read once per sign-in, and one cut off by a rotation is shown again.
     val noticeViewModel: ShellNoticeViewModel = viewModel(
         viewModelStoreOwner = sessionOwner,
-        factory = ShellNoticeViewModel.factory(account.keysReady, deps.uiPreferences),
+        factory = ShellNoticeViewModel.factory(account.keysReady, account.userId, deps.uiPreferences),
     )
     MeshAutoStart(nearbyGranted, deps.meshController)
     PendingDeepLinkEffect(authGate, navigator, account.userId, deps.peerExists)
