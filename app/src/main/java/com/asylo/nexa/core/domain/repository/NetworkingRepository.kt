@@ -7,6 +7,7 @@ import com.asylo.nexa.core.domain.model.NetworkingEvent
 import com.asylo.nexa.core.domain.model.PeerEntity
 import com.asylo.nexa.core.domain.model.PeerProfile
 import com.asylo.nexa.core.domain.model.PeerVisibility
+import com.asylo.nexa.core.domain.util.KeyFingerprint
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -61,8 +62,21 @@ interface NetworkingRepository {
     fun resolveDeviceId(endpointId: String): String?
     fun resolveEndpoint(deviceId: String): String?
 
-    /** Persists [visibility] for the active owner's peer, keeping every other stored field. */
+    /**
+     * Persists [visibility] for the active owner's peer, keeping every other stored field.
+     * TRUSTED is refused (null): trust must pin the compared key, so it goes through [trustPeerKey].
+     */
     suspend fun setPeerVisibility(deviceId: String, visibility: PeerVisibility): PeerProfile?
+
+    /**
+     * Trusts the active owner's peer for exactly the key whose fingerprint the person compared:
+     * the row becomes TRUSTED and stores that key in one write (and leaves `keyChangedPeers`).
+     * Returns null, keeping nothing trusted, when the key NEXA encrypts to no longer has
+     * [comparedKey]'s fingerprint, or changes while saving.
+     *
+     * The default refuses: an implementation that cannot pin the key must never trust.
+     */
+    suspend fun trustPeerKey(deviceId: String, comparedKey: KeyFingerprint): PeerProfile? = null
 
     /** Drops every connection but keeps the service usable (unlike [shutdown]). */
     fun disconnectAll()

@@ -18,6 +18,7 @@ import com.asylo.nexa.data.local.AppDatabase
 import com.asylo.nexa.data.local.getLatestMessagePerPeer
 import com.asylo.nexa.data.local.getOutgoingMessageTimes
 import com.asylo.nexa.data.local.resetLegacyTrust
+import com.asylo.nexa.data.local.trustPeerKey
 import com.asylo.nexa.data.local.updatePeerVisibility
 import com.asylo.nexa.data.local.entity.PendingBundleEntity
 import android.content.Context
@@ -290,11 +291,28 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
     override suspend fun getOutgoingMessageTimes(localDeviceId: String, ownerUserId: String, sinceMillis: Long): Map<String, Long> =
         withContext(Dispatchers.IO) { database.getOutgoingMessageTimes(requireOwner(ownerUserId), localDeviceId, sinceMillis) }
 
+    /**
+     * [getPeerProfile] without caching [ownerUserId] as the active owner: a read still in flight
+     * during sign-out must not make the outgoing account active again.
+     */
+    suspend fun findPeerProfile(deviceId: String, ownerUserId: String): PeerProfile? =
+        withContext(Dispatchers.IO) { database.getPeer(deviceId, requireOwner(ownerUserId)) }
+
     /** Sets only the visibility of [deviceId]; every other stored field is preserved. */
     suspend fun updatePeerVisibility(deviceId: String, ownerUserId: String, visibility: PeerVisibility): PeerProfile? =
         withContext(Dispatchers.IO) {
             val owner = requireOwner(ownerUserId)
             database.updatePeerVisibility(deviceId, owner, visibility)?.also { peerWriteFeed.publish(deviceId, owner) }
+        }
+
+    /**
+     * Sets [deviceId] TRUSTED and stores [publicKey] (the key that was compared) on the same row in
+     * one write; identity_hash follows the key. Callers check the key is still current first.
+     */
+    suspend fun trustPeerKey(deviceId: String, ownerUserId: String, publicKey: ByteArray): PeerProfile? =
+        withContext(Dispatchers.IO) {
+            val owner = requireOwner(ownerUserId)
+            database.trustPeerKey(deviceId, owner, publicKey)?.also { peerWriteFeed.publish(deviceId, owner) }
         }
 
     /** One-time data fix: legacy TRUSTED rows were never verified, so they become OPEN. */

@@ -2,6 +2,7 @@ package com.asylo.nexa.data.local
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import com.asylo.nexa.core.domain.model.PeerProfile
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.model.StoredMessageEntity
 import com.asylo.nexa.data.repository.DatabaseRepository
@@ -155,6 +156,69 @@ class AppDatabaseQueriesTest {
         assertNull(db.updatePeerVisibility(PEER_B, OWNER, PeerVisibility.BLOCKED))
         assertNull(db.updatePeerVisibility(PEER_A, "someone-else", PeerVisibility.BLOCKED))
         assertEquals(PeerVisibility.OPEN, db.getPeer(PEER_A, OWNER)!!.visibility)
+    }
+
+    @Test
+    fun trustPeerKey_pinsTheComparedKeyAndRecomputesTheHash_keepingEveryOtherField() {
+        val old = byteArrayOf(1, 2, 3)
+        val compared = byteArrayOf(4, 5, 6)
+        db.upsertPeer(PEER_A, "Alice", "ep-1", 1_111, PeerVisibility.OPEN, 2_222, old, "svc", "old-hash", OWNER, 3_333, 4_444)
+        val repo = DatabaseRepository(ApplicationProvider.getApplicationContext())
+
+        val trusted = runBlocking { repo.trustPeerKey(PEER_A, OWNER, compared) }!!
+
+        assertEquals(PeerVisibility.TRUSTED, trusted.visibility)
+        assertArrayEquals(compared, trusted.publicKey)
+        assertEquals(PeerProfile.computeIdentityFingerprint("Alice", "svc", compared), trusted.identityHash)
+        assertEquals("Alice", trusted.displayName)
+        assertEquals("ep-1", trusted.lastEndpointId)
+        assertEquals(1_111, trusted.lastSeen)
+        assertEquals(2_222L, trusted.handshakeTimestamp)
+        assertEquals("svc", trusted.serviceId)
+        assertEquals(3_333, trusted.lastInteraction)
+        assertEquals(4_444, trusted.lastRelayAttempt)
+        assertArrayEquals(compared, db.getPeer(PEER_A, OWNER)!!.publicKey)
+    }
+
+    @Test
+    fun trustPeerKey_withTheStoredKey_keepsTheStoredHash() {
+        val key = byteArrayOf(1, 2, 3)
+        db.upsertPeer(PEER_A, "Alice", null, 1, PeerVisibility.OPEN, null, key, null, "kept-hash", OWNER, 1, 0)
+
+        val trusted = db.trustPeerKey(PEER_A, OWNER, key.copyOf())!!
+
+        assertEquals(PeerVisibility.TRUSTED, trusted.visibility)
+        assertEquals("kept-hash", trusted.identityHash)
+    }
+
+    @Test
+    fun trustPeerKey_unknownPeerOrOtherOwner_isNullAndWritesNothing() = runBlocking {
+        db.upsertPeer(PEER_A, "A", null, 1, PeerVisibility.OPEN, null, byteArrayOf(1), null, null, OWNER, 1, 0)
+        val repo = DatabaseRepository(ApplicationProvider.getApplicationContext())
+        val seen = async(start = CoroutineStart.UNDISPATCHED) { repo.peerWrites.take(1).toList() }
+
+        assertNull(repo.trustPeerKey(PEER_B, OWNER, byteArrayOf(9)))
+        assertNull(repo.trustPeerKey(PEER_A, "someone-else", byteArrayOf(9)))
+        assertEquals(PeerVisibility.OPEN, db.getPeer(PEER_A, OWNER)!!.visibility)
+        assertArrayEquals(byteArrayOf(1), db.getPeer(PEER_A, OWNER)!!.publicKey)
+
+        // Only a real write is announced.
+        repo.trustPeerKey(PEER_A, OWNER, byteArrayOf(9))
+        assertEquals(listOf(PeerWrite(PEER_A, OWNER)), withTimeout(5_000) { seen.await() })
+    }
+
+    @Test
+    fun findPeerProfile_readsTheOwnersRowWithoutCachingTheOwner() = runBlocking {
+        db.upsertPeer(PEER_A, "A", null, 1, PeerVisibility.OPEN, null, byteArrayOf(1), null, null, OWNER, 1, 0)
+        val repo = DatabaseRepository(ApplicationProvider.getApplicationContext())
+        repo.setActiveOwnerUserId(null) // signed out while the read is in flight
+
+        assertEquals(PEER_A, repo.findPeerProfile(PEER_A, " $OWNER ")!!.deviceId)
+        assertNull(repo.findPeerProfile(PEER_A, "someone-else"))
+        assertNull(repo.findPeerProfile(PEER_B, OWNER))
+
+        // getPeerProfile would have made OWNER the active owner again (blueprint 6.4).
+        assertNull(repo.getActiveOwnerUserId())
     }
 
     @Test

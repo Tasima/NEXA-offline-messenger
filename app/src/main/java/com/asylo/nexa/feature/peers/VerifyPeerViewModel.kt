@@ -37,7 +37,8 @@ import kotlinx.coroutines.withContext
  * shown when they acknowledged a change. When the live code moves away from it, or the peer enters
  * `keyChangedPeers`, the screen raises a key-changed banner and "Codes match" stays off until it
  * is acknowledged. "Codes match" also re-reads the key right before saving and refuses unless it
- * is still the pinned code; then `setPeerVisibility(TRUSTED)` (which also clears keyChanged).
+ * is still the pinned code; then `trustPeerKey(pinned code)`, which stores exactly that key with
+ * the trust (and refuses if the key moved meanwhile) and clears keyChanged.
  *
  * "Codes don't match" on a trusted peer removes trust first (`setPeerVisibility(OPEN)`): the stored
  * trusted key isn't theirs. It then offers Block. The QR check only compares device IDs.
@@ -155,7 +156,7 @@ class VerifyPeerViewModel(
                 markCodeChanged()
                 return@launch
             }
-            val updated = runCatching { networking.setPeerVisibility(peerId, PeerVisibility.TRUSTED) }.getOrNull()
+            val updated = runCatching { networking.trustPeerKey(peerId, KeyFingerprint(compared)) }.getOrNull()
             local.update { it.copy(busy = false) }
             _events.send(
                 if (updated != null) {

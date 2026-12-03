@@ -1,0 +1,72 @@
+package com.asylo.nexa.data.network.nearby
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * NearbyService needs Play services, so it can't run on the JVM (see NearbyServiceLoggingTest).
+ * The trust logic lives in HandshakeVisibilityRule / PeerKeyRules / AccountPeerKeys and is tested
+ * there; this guards that NearbyService actually routes through it.
+ */
+class NearbyServiceTrustWiringTest {
+
+    private val source: String by lazy {
+        val relative = "src/main/java/com/asylo/nexa/data/network/nearby/NearbyService.kt"
+        listOf(File(relative), File("app/$relative")).first { it.isFile }.readText().replace("\r\n", "\n")
+    }
+
+    private fun body(signature: String): String = source.substringAfter(signature).substringBefore("\n    }")
+
+    @Test
+    fun theHandshakeComparesTheAccountKeyAndTheStoreKeySeparately() {
+        val handshake = body("private fun handleHandshake(")
+        assertTrue(handshake.contains("accountKey = existing?.publicKey"))
+        assertTrue(handshake.contains("deviceStoreKey = storedKey"))
+        assertTrue(handshake.contains("HandshakeVisibilityRule.revokesDeviceKey(storedKey, publicKey)"))
+    }
+
+    @Test
+    fun everyCatalogLoadIsReconciledBeforeItIsPublished() {
+        val load = body("private suspend fun loadPeersForOwner(")
+        val read = load.indexOf("databaseRepository.getPeerProfiles(ownerId)")
+        val reconcile = load.indexOf("accountKeys.reconcile(ownerId, persisted)")
+        val ownerGuard = load.indexOf("if (cachedOwnerUserId != ownerId) return")
+        val publish = load.indexOf("reconciled.rows.forEach")
+        val flags = load.indexOf("reconciled.keyChanged.forEach(state::markKeyChanged)")
+        assertTrue(read >= 0)
+        assertTrue(reconcile > read)
+        assertTrue(ownerGuard > reconcile)
+        assertTrue(publish > ownerGuard)
+        assertTrue(flags > publish)
+        assertFalse(load.contains("persisted.filter"))
+    }
+
+    @Test
+    fun signInRestoreFallbackAndPreloadAllLoadThroughTheReconciledPath() {
+        // State is reset first, so the flags the load raises are the new account's.
+        val ownerChange = body("override suspend fun onActiveOwnerChanged(")
+        assertTrue(ownerChange.indexOf("loadPeersForOwner(ownerId)") > ownerChange.indexOf("state.resetForOwnerChange()"))
+        assertTrue(body("private suspend fun resolveOwnerUserId(").contains("loadPeersForOwner(it)"))
+        assertTrue(body("private suspend fun preloadPersistedPeers(").contains("loadPeersForOwner(ownerId)"))
+        // No other path fills the catalog from the database.
+        assertEquals(1, Regex("getPeerProfiles\\(").findAll(source).count())
+    }
+
+    @Test
+    fun trustReadsTheRowWithoutCachingTheOwner() {
+        val wiring = source.substringAfter("private val accountKeys = AccountPeerKeys(").substringBefore("\n    )")
+        assertTrue(wiring.contains("loadPeer = databaseRepository::findPeerProfile"))
+    }
+
+    @Test
+    fun trustIsOnlySetThroughTheKeyPinningPath() {
+        val setVisibility = body("override suspend fun setPeerVisibility(")
+        assertTrue(setVisibility.contains("if (visibility == PeerVisibility.TRUSTED) return null"))
+        val trust = body("override suspend fun trustPeerKey(")
+        assertTrue(trust.contains("accountKeys.trust(deviceId, ownerId, comparedKey)"))
+        assertTrue(trust.contains("state.clearKeyChanged(deviceId)"))
+    }
+}

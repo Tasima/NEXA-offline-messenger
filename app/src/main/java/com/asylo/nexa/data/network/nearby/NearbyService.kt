@@ -10,6 +10,7 @@ import com.asylo.nexa.core.domain.model.PeerEntity
 import com.asylo.nexa.core.domain.model.PeerProfile
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.util.HandshakeVisibilityRule
+import com.asylo.nexa.core.domain.util.KeyFingerprint
 import com.asylo.nexa.core.domain.util.ProfileUtils
 import com.asylo.nexa.data.DataLog
 import com.asylo.nexa.data.crypto.KeyManager
@@ -107,6 +108,14 @@ class NearbyService(
 
     private var dtnMessageManager: DTNMessageManager? = null
     @Volatile var onHandshakeCompleted: ((peerDeviceId: String, timestamp: Long) -> Unit)? = null
+
+    /** Per-account trust against the phone-wide key store (sign-in reconciliation, trusting). */
+    private val accountKeys = AccountPeerKeys(
+        deviceStoreKey = keyManager::getPeerPublicKey,
+        loadPeer = databaseRepository::findPeerProfile,
+        writeVisibility = databaseRepository::updatePeerVisibility,
+        writeTrust = databaseRepository::trustPeerKey,
+    )
 
     init {
         // Peers saved without a handshake (Find device) reach peerContacts too.
@@ -464,19 +473,27 @@ class NearbyService(
         cachedLocalDisplayName = null
         state.resetForOwnerChange()
         if (ownerId != null) {
+            // Loading also reconciles the account's peer keys with the key store.
             runCatching { loadPeersForOwner(ownerId) }.onFailure { DataLog.e(TAG, "Failed to load peers", it) }
             refreshLocalDisplayName()
         }
     }
 
     override suspend fun setPeerVisibility(deviceId: String, visibility: PeerVisibility): PeerProfile? {
+        // Trust must pin the compared key: only trustPeerKey may set TRUSTED.
+        if (visibility == PeerVisibility.TRUSTED) return null
         val ownerId = resolveOwnerUserId() ?: return null
         val updated = databaseRepository.updatePeerVisibility(deviceId, ownerId, visibility) ?: return null
         upsertPeerCatalog(updated)
-        if (visibility == PeerVisibility.TRUSTED) {
-            state.clearKeyChanged(deviceId)
-        }
         return updated
+    }
+
+    override suspend fun trustPeerKey(deviceId: String, comparedKey: KeyFingerprint): PeerProfile? {
+        val ownerId = resolveOwnerUserId() ?: return null
+        val trusted = accountKeys.trust(deviceId, ownerId, comparedKey) ?: return null
+        upsertPeerCatalog(trusted)
+        state.clearKeyChanged(deviceId)
+        return trusted
     }
 
     // ---------- Device/endpoint helpers ----------
@@ -652,14 +669,22 @@ class NearbyService(
         }
     }
 
+    /**
+     * Every path that makes an owner's catalog active (sign-in and restore, the owner fallback in
+     * resolveOwnerUserId, the startup preload) comes through here, so each one reconciles: the key
+     * store is phone-wide and keeps learning keys while nobody is signed in, so a row's key may no
+     * longer be the key messages are encrypted to. Those rows are flagged and lose trust.
+     */
     private suspend fun loadPeersForOwner(ownerId: String) {
         val persisted = databaseRepository.getPeerProfiles(ownerId)
+        val reconciled = accountKeys.reconcile(ownerId, persisted)
+        // Another account became active meanwhile: its own load fills the catalog and flags.
+        if (cachedOwnerUserId != ownerId) return
         peerCatalog.clear()
-        persisted.filter { it.ownerUserId == ownerId }.forEach { profile ->
-            peerCatalog[profile.deviceId] = profile
-        }
+        reconciled.rows.forEach { profile -> peerCatalog[profile.deviceId] = profile }
         refreshPeerContactsState()
         syncPeerCatalogWithDtn()
+        reconciled.keyChanged.forEach(state::markKeyChanged)
     }
     // upsertPeerCatalog: persists profile changes to the DB so state survives restarts.
     private fun upsertPeerCatalog(profile: PeerProfile) {
@@ -823,10 +848,10 @@ class NearbyService(
             schedulePurge()
 
             // Key-change invalidation (S1/F4): a different key for a known device revokes every
-            // cached secret before the new key is stored.
+            // cached secret before the new key is stored. The store is phone-wide, so this runs
+            // even while signed out; trust is decided per account below.
             val storedKey = keyManager.getPeerPublicKey(remoteDeviceId)
-            val keyReplaced = publicKey != null && storedKey != null && !publicKey.contentEquals(storedKey)
-            if (keyReplaced) {
+            if (HandshakeVisibilityRule.revokesDeviceKey(storedKey, publicKey)) {
                 DataLog.w(TAG, "A peer's public key changed; revoking its cached keys")
                 keyManager.removePeerKey(remoteDeviceId)
             }
@@ -848,12 +873,14 @@ class NearbyService(
                 try {
                     val ownerId = this@NearbyService.resolveOwnerUserId() ?: return@launch
                     val existing = databaseRepository.getPeerProfile(remoteDeviceId, ownerId)
+                    // This account's row key first, then the phone-wide store (see the rule's KDoc).
                     val decision = HandshakeVisibilityRule.decide(
                         existing = existing?.visibility,
-                        storedKey = storedKey ?: existing?.publicKey,
+                        accountKey = existing?.publicKey,
+                        deviceStoreKey = storedKey,
                         incomingKey = publicKey
                     )
-                    if (keyReplaced || decision.keyChanged) {
+                    if (decision.keyChanged) {
                         state.markKeyChanged(remoteDeviceId)
                     }
                     databaseRepository.upsertPeerProfile(

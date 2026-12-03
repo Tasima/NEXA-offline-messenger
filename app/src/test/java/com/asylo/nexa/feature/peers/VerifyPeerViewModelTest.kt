@@ -68,6 +68,7 @@ class VerifyPeerViewModelTest {
         assertFalse(vm.content().hasKey)
         assertNull(vm.content().yourCode)
         vm.onAction(VerifyPeerAction.CodesMatch)
+        assertTrue(networking.trustCalls.isEmpty())
         assertTrue(networking.visibilityCalls.isEmpty())
         assertTrue(events.isEmpty())
     }
@@ -79,16 +80,32 @@ class VerifyPeerViewModelTest {
     }
 
     @Test
-    fun codes_match_trusts_through_setPeerVisibility() = runTest(dispatcher) {
+    fun codes_match_trusts_the_compared_key() = runTest(dispatcher) {
         networking.put(profile())
         networking.keyChangedPeers.value = setOf(PEER)
         val (vm, events) = viewModel()
         vm.onAction(VerifyPeerAction.CodesMatch)
-        assertEquals(listOf(PEER to PeerVisibility.TRUSTED), networking.visibilityCalls)
+        assertEquals(listOf(PEER to KeyFingerprint.of(key(1)).hex), networking.trustCalls)
+        assertTrue(networking.visibilityCalls.isEmpty())
         assertEquals(listOf(VerifyPeerEvent.Verified), events)
         assertEquals(TrustLevel.Trusted, vm.content().trust)
         assertTrue(networking.keyChangedPeers.value.isEmpty())
         assertEquals(0, peers.markTrustedCalls)
+    }
+
+    @Test
+    fun codes_match_pins_the_code_on_screen_not_the_rows_older_key() = runTest(dispatcher) {
+        // The row still holds K1, but the key NEXA encrypts to (shown on screen) is K2.
+        networking.put(profile(publicKey = key(1)))
+        keys.peerKeys[PEER] = key(2)
+        val (vm, events) = viewModel()
+        assertEquals(KeyFingerprint.of(key(2)).hex, vm.content().theirCode?.hex)
+
+        vm.onAction(VerifyPeerAction.CodesMatch)
+
+        assertEquals(listOf(PEER to KeyFingerprint.of(key(2)).hex), networking.trustCalls)
+        assertTrue(networking.visibilityCalls.isEmpty())
+        assertEquals(listOf(VerifyPeerEvent.Verified), events)
     }
 
     @Test
@@ -100,7 +117,7 @@ class VerifyPeerViewModelTest {
 
         vm.onAction(VerifyPeerAction.CodesMatch)
 
-        assertTrue(networking.visibilityCalls.isEmpty())
+        assertTrue(networking.trustCalls.isEmpty())
         val message = (events.single() as VerifyPeerEvent.ShowMessage).text as UiText.Res
         assertEquals(R.string.verify_key_changed_while_open, message.id)
         assertEquals(KeyFingerprint.of(key(5)).hex, vm.content().theirCode?.hex)
@@ -124,13 +141,13 @@ class VerifyPeerViewModelTest {
         assertEquals(R.string.verify_key_changed_while_open, message.id)
 
         vm.onAction(VerifyPeerAction.CodesMatch)
-        assertTrue(networking.visibilityCalls.isEmpty())
+        assertTrue(networking.trustCalls.isEmpty())
 
         // Acknowledged: the new code is the one being compared, and only it can be trusted.
         vm.onAction(VerifyPeerAction.AcknowledgeCodeChange)
         assertFalse(vm.content().codeChanged)
         vm.onAction(VerifyPeerAction.CodesMatch)
-        assertEquals(listOf(PEER to PeerVisibility.TRUSTED), networking.visibilityCalls)
+        assertEquals(listOf(PEER to KeyFingerprint.of(key(5)).hex), networking.trustCalls)
         assertEquals(VerifyPeerEvent.Verified, events.last())
     }
 
@@ -141,7 +158,7 @@ class VerifyPeerViewModelTest {
         networking.keyChangedPeers.value = setOf(PEER)
         assertTrue(vm.content().codeChanged)
         vm.onAction(VerifyPeerAction.CodesMatch)
-        assertTrue(networking.visibilityCalls.isEmpty())
+        assertTrue(networking.trustCalls.isEmpty())
     }
 
     @Test
@@ -151,7 +168,7 @@ class VerifyPeerViewModelTest {
         assertEquals(KeyFingerprint.of(key(1)).hex, vm.content().theirCode?.hex)
         vm.onAction(VerifyPeerAction.CodesMatch)
         // The re-check reads the same database key as the screen, so the save is attempted.
-        assertEquals(listOf(PEER to PeerVisibility.TRUSTED), networking.visibilityCalls)
+        assertEquals(listOf(PEER to KeyFingerprint.of(key(1)).hex), networking.trustCalls)
         assertFalse(vm.content().codeChanged)
         assertFalse(VerifyPeerEvent.ShowMessage(UiText.Res(R.string.verify_key_changed_while_open)) in events)
     }
@@ -159,7 +176,7 @@ class VerifyPeerViewModelTest {
     @Test
     fun a_failed_save_reports_and_stays() = runTest(dispatcher) {
         networking.put(profile())
-        networking.failVisibility = true
+        networking.failTrust = true
         val (vm, events) = viewModel()
         vm.onAction(VerifyPeerAction.CodesMatch)
         val message = (events.single() as VerifyPeerEvent.ShowMessage).text as UiText.Res
@@ -221,5 +238,6 @@ class VerifyPeerViewModelTest {
         vm.onAction(VerifyPeerAction.QrScanned("aaaaaaaa-1b2c-4d5e-8f90-a1b2c3d4e5f6"))
         assertEquals(QrCheck.DifferentDevice, vm.content().qrCheck)
         assertTrue(networking.visibilityCalls.isEmpty())
+        assertTrue(networking.trustCalls.isEmpty())
     }
 }
