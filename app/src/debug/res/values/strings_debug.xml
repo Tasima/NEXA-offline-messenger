@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Debug-only launcher label of the Compose shell (P4 to P6). -->
-    <string name="debug_compose_launcher_label" translatable="false">NEXA (new)</string>
-</resources>
