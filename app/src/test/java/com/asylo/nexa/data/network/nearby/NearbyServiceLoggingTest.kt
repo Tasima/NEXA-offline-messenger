@@ -43,4 +43,13 @@ class NearbyServiceLoggingTest {
         assertTrue(source.contains("showToast(\"Discovery failed:"))
         assertTrue(source.contains("showToast(\"Connection request to "))
     }
+
+    @Test
+    fun aRequestWithdrawnByCancelSkipsTheFailureToast() {
+        val cancel = source.substringAfter("override fun cancelConnection(").substringBefore("\n    }")
+        assertTrue(cancel.contains("connectionAttempts.withdraw(endpointId)"))
+        val check = source.indexOf("if (connectionAttempts.finish(attempt))")
+        assertTrue(check >= 0)
+        assertTrue(check < source.indexOf("showToast(\"Connection request to "))
+    }
 }

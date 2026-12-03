@@ -81,6 +81,7 @@ class NearbyService(
     private val endpointToDevice = ConcurrentHashMap<String, String>()
     private val deviceToEndpoint = ConcurrentHashMap<String, String>()
     private val connectedEndpoints: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val connectionAttempts = ConnectionAttempts()
 
     private val state = NearbyStateHolder()
     override val connectivity: StateFlow<ConnectivityState> get() = state.connectivity
@@ -384,11 +385,18 @@ class NearbyService(
     @MainThread
     // requestConnection: sends Nearby connection request with friendly local name.
     fun requestConnection(endpointId: String, localEndpointName: String) {
+        val attempt = connectionAttempts.start(endpointId)
         connectionsClient.requestConnection(localEndpointName, endpointId, lifecycleCallback)
             .addOnSuccessListener(executor) {
+                connectionAttempts.finish(attempt)
                 state.emit(NetworkingEvent.ConnectionRequestSent(endpointId, endpointLabel(endpointId)))
             }
             .addOnFailureListener(executor) { e ->
+                // Withdrawn through cancelConnection: the user's own Cancel, not a failure to report.
+                if (connectionAttempts.finish(attempt)) {
+                    DataLog.d(TAG, "Withdrawn connection request ended")
+                    return@addOnFailureListener
+                }
                 DataLog.e(TAG, "Connection request failed", e)
                 state.emit(NetworkingEvent.ConnectionRequestFailed(endpointId, endpointLabel(endpointId), e.localizedMessage))
                 showToast("Connection request to ${endpointLabel(endpointId)} failed: ${e.localizedMessage ?: e::class.java.simpleName}", Toast.LENGTH_LONG)
@@ -404,9 +412,11 @@ class NearbyService(
     /**
      * Withdraws a pending request (Nearby's disconnectFromEndpoint also cancels one) or drops the
      * link, but keeps the endpoint in [discoveredPeers]: the row the user cancelled stays listed.
+     * If withdrawing fails the request's Task, that failure is neither toasted nor reported.
      */
     @MainThread
     override fun cancelConnection(endpointId: String) {
+        connectionAttempts.withdraw(endpointId)
         runCatching { connectionsClient.disconnectFromEndpoint(endpointId) }
             .onFailure { DataLog.w(TAG, "Failed to cancel a connection", it) }
         EndpointLinks.forget(endpointId, connectedEndpoints, endpointToDevice, deviceToEndpoint)
