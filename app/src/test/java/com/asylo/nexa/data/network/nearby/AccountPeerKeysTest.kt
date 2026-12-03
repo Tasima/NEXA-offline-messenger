@@ -3,12 +3,17 @@ package com.asylo.nexa.data.network.nearby
 import com.asylo.nexa.core.domain.model.PeerProfile
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.util.KeyFingerprint
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Collections
+import java.util.concurrent.Executors
 
 /** In-memory peers table and key store; the writes behave like DatabaseRepository's. */
 class AccountPeerKeysTest {
@@ -147,6 +152,24 @@ class AccountPeerKeysTest {
     }
 
     @Test
+    fun reconciliation_returns_the_rows_to_publish_as_stored_afterwards() = runTest {
+        row("trusted", PeerVisibility.TRUSTED, k1)
+        row("current", PeerVisibility.TRUSTED, k2)
+        row("open", PeerVisibility.OPEN, k1)
+        row("other-owner", PeerVisibility.TRUSTED, k1, owner = "someone-else")
+        listOf("trusted", "current", "open", "other-owner").forEach { store[it] = k2 }
+
+        val result = keys.reconcile(OWNER, rows.values.toList())
+
+        // The catalog gets the untrusted row as written, never the stale TRUSTED copy it was read as.
+        val published = result.rows.associate { it.deviceId to it.visibility }
+        assertEquals(
+            mapOf("trusted" to PeerVisibility.OPEN, "current" to PeerVisibility.TRUSTED, "open" to PeerVisibility.OPEN),
+            published,
+        )
+    }
+
+    @Test
     fun reconciliation_ignores_other_owners_rows() = runTest {
         row(PEER, PeerVisibility.TRUSTED, k1, owner = "someone-else")
         store[PEER] = k2
@@ -155,6 +178,54 @@ class AccountPeerKeysTest {
 
         assertTrue(result.keyChanged.isEmpty())
         assertTrue(visibilityWrites.isEmpty())
+        assertTrue(result.rows.isEmpty())
+    }
+
+    @Test
+    fun an_unreadable_store_key_skips_only_that_row() = runTest {
+        val partial = AccountPeerKeys(
+            deviceStoreKey = { id -> if (id == "broken") error("keystore unavailable") else k2 },
+            loadPeer = { _, _ -> null },
+            writeVisibility = { id, _, visibility -> rows[id]!!.copy(visibility = visibility).also { rows[id] = it } },
+            writeTrust = { _, _, _ -> null },
+        )
+        row("broken", PeerVisibility.TRUSTED, k1)
+        row("stale", PeerVisibility.TRUSTED, k1)
+
+        val result = partial.reconcile(OWNER, rows.values.toList())
+
+        assertEquals(listOf("stale"), result.keyChanged)
+        assertEquals(PeerVisibility.TRUSTED, rows["broken"]!!.visibility)
+        assertEquals(2, result.rows.size)
+    }
+
+    @Test
+    fun key_store_reads_and_writes_run_on_the_io_dispatcher_not_the_callers_thread() {
+        val io = Executors.newSingleThreadExecutor { Thread(it, IO_THREAD) }
+        val threads = Collections.synchronizedList(mutableListOf<String>())
+        fun here(): String = Thread.currentThread().name.also { threads += it }
+        val onIo = AccountPeerKeys(
+            deviceStoreKey = { here(); store[it]?.copyOf() },
+            loadPeer = { id, _ -> here(); rows[id] },
+            writeVisibility = { id, _, visibility -> here(); rows[id]?.copy(visibility = visibility) },
+            writeTrust = { id, _, key -> here(); rows[id]?.copy(visibility = PeerVisibility.TRUSTED, publicKey = key) },
+            ioDispatcher = io.asCoroutineDispatcher(),
+        )
+        row(PEER, PeerVisibility.OPEN, k1)
+        row("stale", PeerVisibility.TRUSTED, k1)
+        store[PEER] = k1
+        store["stale"] = k2
+        try {
+            runBlocking {
+                assertNotNull(onIo.trust(PEER, OWNER, KeyFingerprint.of(k1)))
+                onIo.reconcile(OWNER, rows.values.toList())
+            }
+        } finally {
+            io.shutdown()
+        }
+
+        assertTrue(threads.isNotEmpty())
+        assertEquals(setOf(IO_THREAD), threads.toSet())
     }
 
     @Test
@@ -176,5 +247,6 @@ class AccountPeerKeysTest {
     private companion object {
         const val OWNER = "owner-1"
         const val PEER = "peer-a"
+        const val IO_THREAD = "account-peer-keys-io"
     }
 }

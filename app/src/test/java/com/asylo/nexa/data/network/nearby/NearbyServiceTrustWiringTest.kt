@@ -1,5 +1,7 @@
 package com.asylo.nexa.data.network.nearby
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -27,15 +29,36 @@ class NearbyServiceTrustWiringTest {
     }
 
     @Test
-    fun anAccountBecomingActiveIsReconciledAfterItsPeersLoad() {
+    fun everyCatalogLoadIsReconciledBeforeItIsPublished() {
+        val load = body("private suspend fun loadPeersForOwner(")
+        val read = load.indexOf("databaseRepository.getPeerProfiles(ownerId)")
+        val reconcile = load.indexOf("accountKeys.reconcile(ownerId, persisted)")
+        val ownerGuard = load.indexOf("if (cachedOwnerUserId != ownerId) return")
+        val publish = load.indexOf("reconciled.rows.forEach")
+        val flags = load.indexOf("reconciled.keyChanged.forEach(state::markKeyChanged)")
+        assertTrue(read >= 0)
+        assertTrue(reconcile > read)
+        assertTrue(ownerGuard > reconcile)
+        assertTrue(publish > ownerGuard)
+        assertTrue(flags > publish)
+        assertFalse(load.contains("persisted.filter"))
+    }
+
+    @Test
+    fun signInRestoreFallbackAndPreloadAllLoadThroughTheReconciledPath() {
+        // State is reset first, so the flags the load raises are the new account's.
         val ownerChange = body("override suspend fun onActiveOwnerChanged(")
-        val load = ownerChange.indexOf("loadPeersForOwner(ownerId)")
-        val reconcile = ownerChange.indexOf("reconcilePeerKeys(ownerId)")
-        assertTrue(load >= 0)
-        assertTrue(reconcile > load)
-        val reconcileBody = body("private suspend fun reconcilePeerKeys(")
-        assertTrue(reconcileBody.contains("accountKeys.reconcile(ownerId"))
-        assertTrue(reconcileBody.contains("state::markKeyChanged"))
+        assertTrue(ownerChange.indexOf("loadPeersForOwner(ownerId)") > ownerChange.indexOf("state.resetForOwnerChange()"))
+        assertTrue(body("private suspend fun resolveOwnerUserId(").contains("loadPeersForOwner(it)"))
+        assertTrue(body("private suspend fun preloadPersistedPeers(").contains("loadPeersForOwner(ownerId)"))
+        // No other path fills the catalog from the database.
+        assertEquals(1, Regex("getPeerProfiles\\(").findAll(source).count())
+    }
+
+    @Test
+    fun trustReadsTheRowWithoutCachingTheOwner() {
+        val wiring = source.substringAfter("private val accountKeys = AccountPeerKeys(").substringBefore("\n    )")
+        assertTrue(wiring.contains("loadPeer = databaseRepository::findPeerProfile"))
     }
 
     @Test

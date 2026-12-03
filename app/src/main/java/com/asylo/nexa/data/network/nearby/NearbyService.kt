@@ -112,7 +112,7 @@ class NearbyService(
     /** Per-account trust against the phone-wide key store (sign-in reconciliation, trusting). */
     private val accountKeys = AccountPeerKeys(
         deviceStoreKey = keyManager::getPeerPublicKey,
-        loadPeer = databaseRepository::getPeerProfile,
+        loadPeer = databaseRepository::findPeerProfile,
         writeVisibility = databaseRepository::updatePeerVisibility,
         writeTrust = databaseRepository::trustPeerKey,
     )
@@ -473,20 +473,10 @@ class NearbyService(
         cachedLocalDisplayName = null
         state.resetForOwnerChange()
         if (ownerId != null) {
+            // Loading also reconciles the account's peer keys with the key store.
             runCatching { loadPeersForOwner(ownerId) }.onFailure { DataLog.e(TAG, "Failed to load peers", it) }
-            runCatching { reconcilePeerKeys(ownerId) }.onFailure { DataLog.e(TAG, "Failed to reconcile peer keys", it) }
             refreshLocalDisplayName()
         }
-    }
-
-    /**
-     * The key store is phone-wide and keeps learning keys while this account is signed out, so a
-     * row's key may no longer be the key messages are encrypted to: flag those and drop their trust.
-     */
-    private suspend fun reconcilePeerKeys(ownerId: String) {
-        val result = accountKeys.reconcile(ownerId, peerCatalog.values.toList())
-        result.untrusted.forEach(::upsertPeerCatalog)
-        result.keyChanged.forEach(state::markKeyChanged)
     }
 
     override suspend fun setPeerVisibility(deviceId: String, visibility: PeerVisibility): PeerProfile? {
@@ -679,14 +669,22 @@ class NearbyService(
         }
     }
 
+    /**
+     * Every path that makes an owner's catalog active (sign-in and restore, the owner fallback in
+     * resolveOwnerUserId, the startup preload) comes through here, so each one reconciles: the key
+     * store is phone-wide and keeps learning keys while nobody is signed in, so a row's key may no
+     * longer be the key messages are encrypted to. Those rows are flagged and lose trust.
+     */
     private suspend fun loadPeersForOwner(ownerId: String) {
         val persisted = databaseRepository.getPeerProfiles(ownerId)
+        val reconciled = accountKeys.reconcile(ownerId, persisted)
+        // Another account became active meanwhile: its own load fills the catalog and flags.
+        if (cachedOwnerUserId != ownerId) return
         peerCatalog.clear()
-        persisted.filter { it.ownerUserId == ownerId }.forEach { profile ->
-            peerCatalog[profile.deviceId] = profile
-        }
+        reconciled.rows.forEach { profile -> peerCatalog[profile.deviceId] = profile }
         refreshPeerContactsState()
         syncPeerCatalogWithDtn()
+        reconciled.keyChanged.forEach(state::markKeyChanged)
     }
     // upsertPeerCatalog: persists profile changes to the DB so state survives restarts.
     private fun upsertPeerCatalog(profile: PeerProfile) {

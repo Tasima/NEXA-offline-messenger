@@ -208,6 +208,20 @@ class AppDatabaseQueriesTest {
     }
 
     @Test
+    fun findPeerProfile_readsTheOwnersRowWithoutCachingTheOwner() = runBlocking {
+        db.upsertPeer(PEER_A, "A", null, 1, PeerVisibility.OPEN, null, byteArrayOf(1), null, null, OWNER, 1, 0)
+        val repo = DatabaseRepository(ApplicationProvider.getApplicationContext())
+        repo.setActiveOwnerUserId(null) // signed out while the read is in flight
+
+        assertEquals(PEER_A, repo.findPeerProfile(PEER_A, " $OWNER ")!!.deviceId)
+        assertNull(repo.findPeerProfile(PEER_A, "someone-else"))
+        assertNull(repo.findPeerProfile(PEER_B, OWNER))
+
+        // getPeerProfile would have made OWNER the active owner again (blueprint 6.4).
+        assertNull(repo.getActiveOwnerUserId())
+    }
+
+    @Test
     fun peerWrites_announceEveryPeerRowWrittenWithItsTrimmedOwner() = runBlocking {
         val repo = DatabaseRepository(ApplicationProvider.getApplicationContext())
         val seen = async(start = CoroutineStart.UNDISPATCHED) { repo.peerWrites.take(3).toList() }

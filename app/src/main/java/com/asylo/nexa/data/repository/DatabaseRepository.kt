@@ -291,6 +291,13 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
     override suspend fun getOutgoingMessageTimes(localDeviceId: String, ownerUserId: String, sinceMillis: Long): Map<String, Long> =
         withContext(Dispatchers.IO) { database.getOutgoingMessageTimes(requireOwner(ownerUserId), localDeviceId, sinceMillis) }
 
+    /**
+     * [getPeerProfile] without caching [ownerUserId] as the active owner: a read still in flight
+     * during sign-out must not make the outgoing account active again.
+     */
+    suspend fun findPeerProfile(deviceId: String, ownerUserId: String): PeerProfile? =
+        withContext(Dispatchers.IO) { database.getPeer(deviceId, requireOwner(ownerUserId)) }
+
     /** Sets only the visibility of [deviceId]; every other stored field is preserved. */
     suspend fun updatePeerVisibility(deviceId: String, ownerUserId: String, visibility: PeerVisibility): PeerProfile? =
         withContext(Dispatchers.IO) {
