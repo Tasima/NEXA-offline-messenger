@@ -225,7 +225,8 @@ class AccountPeerKeysTest {
         }
 
         assertTrue(threads.isNotEmpty())
-        assertEquals(setOf(IO_THREAD), threads.toSet())
+        // Coroutine debug mode appends " @coroutine#N" to the thread name.
+        assertEquals(setOf(IO_THREAD), threads.map { it.substringBefore(" @") }.toSet())
     }
 
     @Test
