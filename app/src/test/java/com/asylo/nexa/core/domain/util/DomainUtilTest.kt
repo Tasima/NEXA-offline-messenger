@@ -77,17 +77,49 @@ class UsernamePolicyTest {
 
 class QrPayloadTest {
     @Test
-    fun `accepts uuids and hex device ids`() {
+    fun `accepts every device id format`() {
+        // NexaApp generates UUID.randomUUID().toString(); any case is accepted.
+        repeat(50) {
+            val generated = java.util.UUID.randomUUID().toString()
+            assertEquals(generated, QrPayload.parse(generated))
+        }
         val uuid = "123e4567-e89b-12d3-a456-426614174000"
-        assertEquals(uuid, QrPayload.parse(" $uuid "))
+        assertEquals(uuid.uppercase(), QrPayload.parse(uuid.uppercase()))
+        // Older builds: other hex, letter, digit and dash ids.
         assertEquals("abcdef12", QrPayload.parse("abcdef12"))
+        assertEquals("9774d56d682e549c", QrPayload.parse("9774d56d682e549c"))
+        assertEquals("Pixel-7a-0042", QrPayload.parse("Pixel-7a-0042"))
     }
 
     @Test
-    fun `rejects short or non nexa text`() {
+    fun `trims surrounding whitespace but not inner whitespace`() {
+        val uuid = "123e4567-e89b-12d3-a456-426614174000"
+        assertEquals(uuid, QrPayload.parse(" $uuid "))
+        assertEquals(uuid, QrPayload.parse("\t$uuid\r\n"))
+        assertNull(QrPayload.parse("123e4567 e89b"))
+        assertNull(QrPayload.parse("   "))
+    }
+
+    @Test
+    fun `length must be 8 to 64 characters`() {
+        assertNull(QrPayload.parse("abc1234"))
+        assertEquals("abcd1234", QrPayload.parse("abcd1234"))
+        assertEquals("a".repeat(64), QrPayload.parse("a".repeat(64)))
+        assertNull(QrPayload.parse("a".repeat(65)))
         assertNull(QrPayload.parse("short"))
+        assertNull(QrPayload.parse(""))
         assertNull(QrPayload.parse(null))
+    }
+
+    @Test
+    fun `urls wifi codes and free text are not nexa codes`() {
+        assertNull(QrPayload.parse("https://example.com/a-long-link"))
+        assertNull(QrPayload.parse("example.com/abcdef12"))
+        assertNull(QrPayload.parse("WIFI:S:home;T:WPA;P:secret;;"))
         assertNull(QrPayload.parse("hello world"))
+        assertNull(QrPayload.parse("nexa:123e4567-e89b-12d3-a456-426614174000"))
+        assertNull(QrPayload.parse("123e4567_e89b_12d3"))
+        assertNull(QrPayload.parse("\u00fcn\u00efcode-1234"))
     }
 }
 

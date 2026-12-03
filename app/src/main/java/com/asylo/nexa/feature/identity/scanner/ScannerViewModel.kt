@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Each decoded code disarms the camera first (so one code is handled once), then:
- * - not a NEXA payload ([parseDeviceId] fails): "Not a NEXA code", re-armed after
+ * - not a NEXA payload ([QrPayload.parse] fails): "Not a NEXA code", re-armed after
  *   [resumeDelayMs];
  * - this phone's own device ID: "That's your own code", re-armed after [resumeDelayMs];
  * - otherwise [ScannerEvent.DeviceScanned] (the camera stays disarmed; the shell moves on).
@@ -53,7 +53,7 @@ class ScannerViewModel(
         if (!_state.value.armed) return
         _state.update { it.copy(armed = false) }
         viewModelScope.launch {
-            val id = parseDeviceId(raw)
+            val id = QrPayload.parse(raw)
             val own = ownId.await()
             when {
                 id == null -> pause(ScanStatus.NotNexa)
@@ -74,17 +74,5 @@ class ScannerViewModel(
 
     companion object {
         const val RESUME_DELAY_MS = 2_000L
-
-        /** Device IDs are UUIDs; older builds used other hex/dash IDs. Never URLs or free text. */
-        private val DEVICE_ID_CHARS = Regex("^[A-Za-z0-9-]{8,64}$")
-
-        /**
-         * [QrPayload.parse], narrowed to text that can be a device ID.
-         *
-         * TODO(P5-merge): QrPayload.parse accepts any text of 16+ characters (a URL, a Wi-Fi code) as
-         *  a device ID, so this guard exists here. Move it into core/domain/util/QrPayload (require
-         *  `^[A-Za-z0-9-]{8,64}$` after trimming) and drop this wrapper.
-         */
-        fun parseDeviceId(raw: String?): String? = QrPayload.parse(raw)?.takeIf { DEVICE_ID_CHARS.matches(it) }
     }
 }
