@@ -19,12 +19,19 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
-/** One peer as the trust screens need it. No ByteArray leaves [PeerRecordSource]. */
+/**
+ * One peer as the trust screens need it. No ByteArray leaves [PeerRecordSource].
+ *
+ * @property fingerprint the key messages are encrypted to (key store first): shown and compared.
+ * @property avatarKeyHex the fingerprint hex of the account's stored profile key: identicon seed
+ *   only, so the avatar matches every other screen. Null when the profile has no key.
+ */
 data class PeerRecord(
     val deviceId: String,
     val displayName: String?,
     val visibility: PeerVisibility,
     val fingerprint: KeyFingerprint?,
+    val avatarKeyHex: String?,
     val lastSeenAt: Long?,
     val keysExchangedAt: Long?,
 )
@@ -32,7 +39,8 @@ data class PeerRecord(
 /**
  * Reads [peerId] from the active owner's in-memory catalog (`peerContacts`), falling back to the
  * database once when the catalog doesn't hold it. The fingerprint comes from the key the
- * messaging layer encrypts to (`IdentityRepository.getPeerPublicKey`), else the stored profile key.
+ * messaging layer encrypts to (`IdentityRepository.getPeerPublicKey`), else the stored profile key;
+ * the avatar seed always comes from the stored profile key.
  */
 class PeerRecordSource(
     private val peerId: String,
@@ -73,6 +81,7 @@ class PeerRecordSource(
             displayName = profile.displayName,
             visibility = profile.visibility,
             fingerprint = KeyFingerprint.ofOrNull(peerKey(profile)),
+            avatarKeyHex = KeyFingerprint.ofOrNull(profile.publicKey)?.hex,
             lastSeenAt = profile.lastSeen.takeIf { it > 0L },
             keysExchangedAt = profile.handshakeTimestamp
                 ?: runCatching { identity.getHandshakeTimestamp(peerId) }.getOrNull(),

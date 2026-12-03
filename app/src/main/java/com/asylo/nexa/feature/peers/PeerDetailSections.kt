@@ -51,7 +51,7 @@ import com.asylo.nexa.core.ui.spokenLabel
 @Composable
 internal fun PeerHeader(state: PeerDetailUiState.Content, nowMillis: Long, onCopied: () -> Unit) {
     val colors = NexaTheme.colors
-    val seed = rememberIdenticonSeed(state.fingerprint?.hex)
+    val seed = rememberIdenticonSeed(state.avatarKeyHex)
     val title = state.title
     Column(
         modifier = Modifier.fillMaxWidth(),

@@ -96,6 +96,7 @@ object ChatLogic {
             titleIsFingerprint = label.titleIsFingerprint,
             shortFingerprint = label.fingerprintSubtitle,
             fingerprintHex = keyHex,
+            avatarKeyHex = snapshot?.profileKeyHex,
             isGhost = label.isGhost,
             hasKey = key is PeerKeyState.Present,
             trust = MessagingUiMapper.trustOf(snapshot?.visibility),

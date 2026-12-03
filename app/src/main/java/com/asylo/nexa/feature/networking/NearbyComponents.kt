@@ -177,7 +177,7 @@ fun NearbyPeerRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         PeerAvatar(
-            seed = rememberIdenticonSeed(label.fingerprintHex),
+            seed = rememberIdenticonSeed(label.avatarKeyHex),
             presence = if (kind == NearbyRowKind.Connected) true else null,
             ghost = label.isGhost,
             initials = if (kind == NearbyRowKind.Unidentified) "?" else title,

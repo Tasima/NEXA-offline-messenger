@@ -258,7 +258,7 @@ private val PREVIEW_HEIGHT = 640.dp
 @Composable
 private fun NearbyScreenPreview() {
     val fp = "7F3A9C124B8E0D1F7F3A9C124B8E0D1F7F3A9C124B8E0D1F7F3A9C124B8E0D1F"
-    fun label(name: String) = PeerLabelUi(UiText.Raw(name), false, UiText.Raw("7F3A 9C12 4B8E 0D1F"), true, fp, false)
+    fun label(name: String) = PeerLabelUi(UiText.Raw(name), false, UiText.Raw("7F3A 9C12 4B8E 0D1F"), true, fp, false, fp)
     NexaPreviewMatrix {
         NearbyScreen(
             state = NearbyUiState(

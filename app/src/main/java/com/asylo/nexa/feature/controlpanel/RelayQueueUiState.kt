@@ -47,7 +47,7 @@ object RelayQueueMapper {
     private fun row(bundle: OutboundBundleInfo, profile: PeerProfile?) = QueuedBundleUi(
         bundleId = bundle.bundleId,
         destinationId = bundle.destinationId,
-        to = PeerLabels.of(bundle.destinationId, profile?.displayName, profile?.publicKey),
+        to = PeerLabels.of(bundle.destinationId, profile?.displayName, profile?.publicKey, profile?.publicKey),
         state = indicatorOf(bundle.state),
         createdAt = bundle.createdAt,
         windowEndsAt = bundle.relayWindowEndsAt,

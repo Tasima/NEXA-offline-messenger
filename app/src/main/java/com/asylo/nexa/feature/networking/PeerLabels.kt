@@ -8,10 +8,14 @@ import com.asylo.nexa.core.domain.util.KeyFingerprint
 import com.asylo.nexa.core.ui.UiText
 
 /**
- * How a peer is named in a row. The fingerprint is carried as hex only (never the key bytes) so
- * the state stays comparable; `rememberIdenticonSeed` (core/ui) turns it back into avatar bits.
+ * How a peer is named in a row. Keys are carried as fingerprint hex only (never the key bytes) so
+ * the state stays comparable.
  *
  * @property subtitleIsFingerprint render [subtitle] in the monospace fingerprint style.
+ * @property fingerprintHex the key the title or subtitle shows.
+ * @property avatarKeyHex identicon seed only (`rememberIdenticonSeed`, core/ui): the fingerprint
+ *   hex of the signed-in account's stored profile key, never a key only the transport reported, so
+ *   the avatar matches every other screen. Null (no identicon) without a profile key.
  */
 @Immutable
 data class PeerLabelUi(
@@ -21,6 +25,7 @@ data class PeerLabelUi(
     val subtitleIsFingerprint: Boolean,
     val fingerprintHex: String?,
     val isGhost: Boolean,
+    val avatarKeyHex: String? = null,
 )
 
 /** Pure identity rules shared by Nearby, Connectivity & power and the relay queue. */
@@ -30,19 +35,23 @@ object PeerLabels {
      * - Named peer: title = name, subtitle = short fingerprint (or "No key yet").
      * - Ghost peer (or no usable name) with a key: title = short fingerprint, subtitle "Ghost".
      * - Nothing known: "Device 3F2A 91C0" (a device-ID prefix, explicitly not a fingerprint).
+     *
+     * @param publicKey the key to name the peer by (may be one only the transport reported).
+     * @param profileKey the account's stored profile key: the identicon seed, whatever [publicKey] is.
      */
-    fun of(deviceId: String, displayName: String?, publicKey: ByteArray?): PeerLabelUi {
+    fun of(deviceId: String, displayName: String?, publicKey: ByteArray?, profileKey: ByteArray?): PeerLabelUi {
         val fingerprint = KeyFingerprint.ofOrNull(publicKey)
+        val avatar = KeyFingerprint.ofOrNull(profileKey)?.hex
         val ghost = GhostHandle.isGhostHandle(displayName)
         val name = displayName?.trim()?.takeIf { it.isNotEmpty() && !ghost }
         val ghostSubtitle = if (ghost) UiText.Res(R.string.nearby_peer_ghost) else null
         return when {
             name != null && fingerprint != null ->
-                PeerLabelUi(UiText.Raw(name), false, UiText.Raw(fingerprint.short), true, fingerprint.hex, false)
+                PeerLabelUi(UiText.Raw(name), false, UiText.Raw(fingerprint.short), true, fingerprint.hex, false, avatar)
             name != null ->
-                PeerLabelUi(UiText.Raw(name), false, UiText.Res(R.string.nearby_peer_no_key), false, null, false)
+                PeerLabelUi(UiText.Raw(name), false, UiText.Res(R.string.nearby_peer_no_key), false, null, false, avatar)
             fingerprint != null ->
-                PeerLabelUi(UiText.Raw(fingerprint.short), true, ghostSubtitle, false, fingerprint.hex, ghost)
+                PeerLabelUi(UiText.Raw(fingerprint.short), true, ghostSubtitle, false, fingerprint.hex, ghost, avatar)
             else ->
                 PeerLabelUi(
                     title = UiText.Res(R.string.nearby_peer_device, deviceLabel(deviceId)),
@@ -51,6 +60,7 @@ object PeerLabels {
                     subtitleIsFingerprint = false,
                     fingerprintHex = null,
                     isGhost = ghost,
+                    avatarKeyHex = avatar,
                 )
         }
     }

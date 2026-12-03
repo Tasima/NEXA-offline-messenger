@@ -202,7 +202,7 @@ fun ConnectedPeerRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         PeerAvatar(
-            seed = rememberIdenticonSeed(label.fingerprintHex),
+            seed = rememberIdenticonSeed(label.avatarKeyHex),
             presence = !peer.identifying,
             ghost = label.isGhost,
             initials = if (peer.identifying) "?" else title,

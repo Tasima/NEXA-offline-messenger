@@ -5,13 +5,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 
 /**
- * Identicon seed for `PeerAvatar`: the bytes of a key fingerprint's hex, i.e. the SHA-256 of the
- * peer's public key (`KeyFingerprint.hex`). Every screen that draws a person's avatar (Chats rows,
- * New chat sheet, Chat top bar, Nearby, Connectivity & power, PeerDetail, You) goes through this,
- * so one key always shows one identicon. UI state carries the hex (comparable), never key bytes.
+ * Identicon seed for `PeerAvatar`: the bytes of a key fingerprint's hex (`KeyFingerprint.hex`,
+ * the SHA-256 of a public key). UI state carries the hex (comparable), never key bytes.
  *
- * Null (so `PeerAvatar` falls back to initials) when there is no key, or when the hex is empty,
- * odd-length or not hex. A recognition aid only: verification always compares codes.
+ * One source for every peer avatar (Chats rows, New chat sheet, Chat top bar, Nearby,
+ * Connectivity & power, PeerDetail): the signed-in account's stored profile key for that peer
+ * (its `peers` row `publicKey`). Never the key store's key or one only the transport reported,
+ * even where the fingerprint TEXT shows that key (Chat, PeerDetail and Verify show the key messages
+ * are encrypted to), so one peer always shows one identicon. You uses this phone's own key.
+ *
+ * Null (so `PeerAvatar` falls back to initials) when there is no profile key, or when the hex is
+ * empty, odd-length or not hex. A recognition aid only: verification always compares codes.
  */
 fun identiconSeedOf(fingerprintHex: String?): ByteArray? {
     if (fingerprintHex.isNullOrEmpty() || fingerprintHex.length % 2 != 0) return null

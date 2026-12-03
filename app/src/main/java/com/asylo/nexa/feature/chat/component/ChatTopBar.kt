@@ -85,7 +85,7 @@ internal fun ChatTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val seed = rememberIdenticonSeed(peer.fingerprintHex)
+            val seed = rememberIdenticonSeed(peer.avatarKeyHex)
             PeerAvatar(
                 seed = seed,
                 presence = if (peer.presence == PeerPresenceUi.Connected) true else null,

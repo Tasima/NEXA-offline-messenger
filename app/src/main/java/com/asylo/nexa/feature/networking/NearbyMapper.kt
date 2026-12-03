@@ -178,6 +178,7 @@ object NearbyMapper {
             deviceId = deviceId,
             displayName = profile?.displayName ?: peer?.deviceDisplayName,
             publicKey = profile?.publicKey ?: peer?.publicKey,
+            profileKey = profile?.publicKey,
         ),
         trust = trustOf(profile?.visibility),
         lastSeenAt = lastSeenAt,

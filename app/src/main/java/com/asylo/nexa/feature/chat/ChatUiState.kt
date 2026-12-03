@@ -13,6 +13,10 @@ import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
  * Header identity. [title] is the display name, or the Short fingerprint for Ghost and nameless
  * peers ([titleIsFingerprint]); [fingerprintHex] is the fingerprint of the key messages would be
  * encrypted with (falls back to the stored profile key for display only).
+ *
+ * [avatarKeyHex] seeds the identicon only: the fingerprint hex of the signed-in account's stored
+ * profile key for this peer, never the key store's, so the avatar matches Chats, New chat, Nearby,
+ * Connectivity & power and PeerDetail. Null (no identicon) when the profile has no key.
  */
 @Immutable
 data class PeerHeaderUi(
@@ -21,6 +25,7 @@ data class PeerHeaderUi(
     val titleIsFingerprint: Boolean,
     val shortFingerprint: String?,
     val fingerprintHex: String?,
+    val avatarKeyHex: String?,
     val isGhost: Boolean,
     val hasKey: Boolean,
     val trust: TrustLevel,

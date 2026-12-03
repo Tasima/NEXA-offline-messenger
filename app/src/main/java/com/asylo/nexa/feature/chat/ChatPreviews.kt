@@ -19,6 +19,7 @@ private val PreviewPeer = PeerHeaderUi(
     titleIsFingerprint = false,
     shortFingerprint = "7F3A 9C12 4B8E 0D1F",
     fingerprintHex = "7F3A9C124B8E0D1F2C6D91E0B3A85F4417C2D0E9A6B3F1580BD4E8155A0C33D1",
+    avatarKeyHex = "7F3A9C124B8E0D1F2C6D91E0B3A85F4417C2D0E9A6B3F1580BD4E8155A0C33D1",
     isGhost = false,
     hasKey = true,
     trust = TrustLevel.Unverified,
