@@ -28,6 +28,7 @@ import com.asylo.nexa.core.domain.repository.NetworkingRepository
 import com.asylo.nexa.core.domain.repository.PeerRepository
 import com.asylo.nexa.core.domain.repository.SessionRepository
 import com.asylo.nexa.core.domain.repository.SettingsRepository
+import com.asylo.nexa.core.domain.util.KeyFingerprint
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,7 +66,7 @@ fun signedIn(type: AccountType = AccountType.STANDARD, userId: String = OWNER) =
     LocalAccount(userId = userId, username = "amara", displayName = "Amara Okafor", type = type, hasPhoto = false),
 )
 
-/** Networking whose catalog and links tests drive; visibility writes update the catalog. */
+/** Networking whose catalog and links tests drive; visibility and trust writes update the catalog. */
 class FakeNetworking : NetworkingRepository {
     override val peerContacts = MutableStateFlow<Map<String, PeerProfile>>(emptyMap())
     override val discoveredPeers = MutableStateFlow<Map<String, PeerEntity>>(emptyMap())
@@ -75,16 +76,29 @@ class FakeNetworking : NetworkingRepository {
     val visibilityCalls = mutableListOf<Pair<String, PeerVisibility>>()
     var failVisibility = false
 
+    /** Device id and compared fingerprint (hex) of every trust request. */
+    val trustCalls = mutableListOf<Pair<String, String>>()
+    var failTrust = false
+
     fun put(vararg profiles: PeerProfile) {
         peerContacts.value = profiles.associateBy { it.deviceId }
     }
 
     override suspend fun setPeerVisibility(deviceId: String, visibility: PeerVisibility): PeerProfile? {
         visibilityCalls += deviceId to visibility
-        if (failVisibility) return null
+        // Like NearbyService: TRUSTED must pin the compared key, so only trustPeerKey sets it.
+        if (failVisibility || visibility == PeerVisibility.TRUSTED) return null
         val updated = peerContacts.value[deviceId]?.copy(visibility = visibility) ?: return null
         peerContacts.update { it + (deviceId to updated) }
-        if (visibility == PeerVisibility.TRUSTED) keyChangedPeers.update { it - deviceId }
+        return updated
+    }
+
+    override suspend fun trustPeerKey(deviceId: String, comparedKey: KeyFingerprint): PeerProfile? {
+        trustCalls += deviceId to comparedKey.hex
+        if (failTrust) return null
+        val updated = peerContacts.value[deviceId]?.copy(visibility = PeerVisibility.TRUSTED) ?: return null
+        peerContacts.update { it + (deviceId to updated) }
+        keyChangedPeers.update { it - deviceId }
         return updated
     }
 
@@ -135,7 +149,7 @@ class FakePeerRepository : PeerRepository {
         ownerUserId: String,
     ): PeerProfile {
         markTrustedCalls++
-        throw AssertionError("Trust must go through setPeerVisibility")
+        throw AssertionError("Trust must go through NetworkingRepository.trustPeerKey")
     }
 
     override suspend fun getPeerProfile(deviceId: String, ownerUserId: String) =

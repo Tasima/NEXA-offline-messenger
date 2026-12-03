@@ -183,7 +183,7 @@ class PeerDetailViewModelTest {
     fun becoming_trusted_elsewhere_is_announced_once() = runTest(dispatcher) {
         networking.put(profile())
         val (vm, events) = viewModel()
-        networking.setPeerVisibility(PEER, PeerVisibility.TRUSTED)
+        networking.trustPeerKey(PEER, KeyFingerprint.of(key(1)))
         assertEquals(TrustLevel.Trusted, vm.content().trust)
         val message = (events.single() as PeerDetailEvent.ShowMessage).text as UiText.Res
         assertEquals(R.string.peer_detail_now_trusted, message.id)

@@ -18,6 +18,7 @@ import com.asylo.nexa.data.local.AppDatabase
 import com.asylo.nexa.data.local.getLatestMessagePerPeer
 import com.asylo.nexa.data.local.getOutgoingMessageTimes
 import com.asylo.nexa.data.local.resetLegacyTrust
+import com.asylo.nexa.data.local.trustPeerKey
 import com.asylo.nexa.data.local.updatePeerVisibility
 import com.asylo.nexa.data.local.entity.PendingBundleEntity
 import android.content.Context
@@ -295,6 +296,16 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
         withContext(Dispatchers.IO) {
             val owner = requireOwner(ownerUserId)
             database.updatePeerVisibility(deviceId, owner, visibility)?.also { peerWriteFeed.publish(deviceId, owner) }
+        }
+
+    /**
+     * Sets [deviceId] TRUSTED and stores [publicKey] (the key that was compared) on the same row in
+     * one write; identity_hash follows the key. Callers check the key is still current first.
+     */
+    suspend fun trustPeerKey(deviceId: String, ownerUserId: String, publicKey: ByteArray): PeerProfile? =
+        withContext(Dispatchers.IO) {
+            val owner = requireOwner(ownerUserId)
+            database.trustPeerKey(deviceId, owner, publicKey)?.also { peerWriteFeed.publish(deviceId, owner) }
         }
 
     /** One-time data fix: legacy TRUSTED rows were never verified, so they become OPEN. */

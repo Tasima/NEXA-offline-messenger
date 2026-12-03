@@ -23,6 +23,8 @@ private const val C_IS_LOCAL = "is_local"
 private const val C_OWNER = "owner_user_id"
 private const val C_VISIBILITY = "visibility"
 private const val C_PEER_DEVICE_ID = "device_id"
+private const val C_PEER_PUBLIC_KEY = "public_key"
+private const val C_PEER_IDENTITY_HASH = "identity_hash"
 
 /** Text payload types: 0 = outgoing as stored by the app, 1 = DTNConfig.TYPE_P2P_MESSAGE. */
 private const val TEXT_PAYLOAD_TYPES = "(0, 1)"
@@ -127,4 +129,37 @@ fun AppDatabase.updatePeerVisibility(deviceId: String, ownerUserId: String, visi
         arrayOf(deviceId, ownerUserId)
     )
     return if (changed > 0) getPeer(deviceId, ownerUserId) else null
+}
+
+/**
+ * Marks one peer row TRUSTED and pins [publicKey] as its key, in one transaction, so the row never
+ * holds TRUSTED next to a key other than the one compared. Every other field is kept. When the key
+ * changes, `identity_hash` is recomputed from the row's name and service id, as upsertPeerProfile
+ * does; otherwise it is left as stored.
+ *
+ * @return the updated profile, or null when the peer is unknown for [ownerUserId].
+ */
+fun AppDatabase.trustPeerKey(deviceId: String, ownerUserId: String, publicKey: ByteArray): PeerProfile? {
+    val db = writableDatabase
+    db.beginTransaction()
+    try {
+        val row = getPeer(deviceId, ownerUserId) ?: return null
+        val hash = if (row.publicKey?.contentEquals(publicKey) == true) {
+            row.identityHash
+        } else {
+            PeerProfile.computeIdentityFingerprint(row.displayName, row.serviceId, publicKey)
+        }
+        val values = ContentValues().apply {
+            put(C_VISIBILITY, PeerVisibility.TRUSTED.name)
+            put(C_PEER_PUBLIC_KEY, publicKey)
+            put(C_PEER_IDENTITY_HASH, hash)
+        }
+        val changed = db.update(T_PEERS, values, "$C_PEER_DEVICE_ID = ? AND $C_OWNER = ?", arrayOf(deviceId, ownerUserId))
+        if (changed == 0) return null
+        val updated = getPeer(deviceId, ownerUserId)
+        db.setTransactionSuccessful()
+        return updated
+    } finally {
+        db.endTransaction()
+    }
 }

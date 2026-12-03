@@ -10,6 +10,7 @@ import com.asylo.nexa.core.domain.model.PeerEntity
 import com.asylo.nexa.core.domain.model.PeerProfile
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.util.HandshakeVisibilityRule
+import com.asylo.nexa.core.domain.util.KeyFingerprint
 import com.asylo.nexa.core.domain.util.ProfileUtils
 import com.asylo.nexa.data.DataLog
 import com.asylo.nexa.data.crypto.KeyManager
@@ -107,6 +108,14 @@ class NearbyService(
 
     private var dtnMessageManager: DTNMessageManager? = null
     @Volatile var onHandshakeCompleted: ((peerDeviceId: String, timestamp: Long) -> Unit)? = null
+
+    /** Per-account trust against the phone-wide key store (sign-in reconciliation, trusting). */
+    private val accountKeys = AccountPeerKeys(
+        deviceStoreKey = keyManager::getPeerPublicKey,
+        loadPeer = databaseRepository::getPeerProfile,
+        writeVisibility = databaseRepository::updatePeerVisibility,
+        writeTrust = databaseRepository::trustPeerKey,
+    )
 
     init {
         // Peers saved without a handshake (Find device) reach peerContacts too.
@@ -465,18 +474,36 @@ class NearbyService(
         state.resetForOwnerChange()
         if (ownerId != null) {
             runCatching { loadPeersForOwner(ownerId) }.onFailure { DataLog.e(TAG, "Failed to load peers", it) }
+            runCatching { reconcilePeerKeys(ownerId) }.onFailure { DataLog.e(TAG, "Failed to reconcile peer keys", it) }
             refreshLocalDisplayName()
         }
     }
 
+    /**
+     * The key store is phone-wide and keeps learning keys while this account is signed out, so a
+     * row's key may no longer be the key messages are encrypted to: flag those and drop their trust.
+     */
+    private suspend fun reconcilePeerKeys(ownerId: String) {
+        val result = accountKeys.reconcile(ownerId, peerCatalog.values.toList())
+        result.untrusted.forEach(::upsertPeerCatalog)
+        result.keyChanged.forEach(state::markKeyChanged)
+    }
+
     override suspend fun setPeerVisibility(deviceId: String, visibility: PeerVisibility): PeerProfile? {
+        // Trust must pin the compared key: only trustPeerKey may set TRUSTED.
+        if (visibility == PeerVisibility.TRUSTED) return null
         val ownerId = resolveOwnerUserId() ?: return null
         val updated = databaseRepository.updatePeerVisibility(deviceId, ownerId, visibility) ?: return null
         upsertPeerCatalog(updated)
-        if (visibility == PeerVisibility.TRUSTED) {
-            state.clearKeyChanged(deviceId)
-        }
         return updated
+    }
+
+    override suspend fun trustPeerKey(deviceId: String, comparedKey: KeyFingerprint): PeerProfile? {
+        val ownerId = resolveOwnerUserId() ?: return null
+        val trusted = accountKeys.trust(deviceId, ownerId, comparedKey) ?: return null
+        upsertPeerCatalog(trusted)
+        state.clearKeyChanged(deviceId)
+        return trusted
     }
 
     // ---------- Device/endpoint helpers ----------
