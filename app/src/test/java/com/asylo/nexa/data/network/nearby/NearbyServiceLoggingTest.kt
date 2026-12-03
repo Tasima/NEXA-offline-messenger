@@ -9,7 +9,7 @@ import java.io.File
 /**
  * NearbyService needs Play services, so it can't run on the JVM; this guards its source instead.
  * Peer identities (device IDs, endpoint names, display names, keys) and payload content must never
- * reach logcat, and the "Connection request sent" debug toast must not come back.
+ * reach logcat, and no Toast comes back: screens report failures from NetworkingEvent (P6).
  */
 class NearbyServiceLoggingTest {
 
@@ -38,18 +38,20 @@ class NearbyServiceLoggingTest {
     }
 
     @Test
-    fun theConnectionRequestSentToastIsGoneButTheFailureToastsStay() {
+    fun showsNoToastAndStillReportsFailuresAsEvents() {
+        assertFalse(source.contains("Toast"))
+        assertFalse(source.contains("showToast"))
         assertFalse(source.contains("Connection request sent to"))
-        assertTrue(source.contains("showToast(\"Discovery failed:"))
-        assertTrue(source.contains("showToast(\"Connection request to "))
+        assertTrue(source.contains("state.emit(NetworkingEvent.DiscoveryFailed("))
+        assertTrue(source.contains("state.emit(NetworkingEvent.ConnectionRequestFailed("))
     }
 
     @Test
-    fun aRequestWithdrawnByCancelSkipsTheFailureToast() {
+    fun aRequestWithdrawnByCancelReportsNoFailure() {
         val cancel = source.substringAfter("override fun cancelConnection(").substringBefore("\n    }")
         assertTrue(cancel.contains("connectionAttempts.withdraw(endpointId)"))
         val check = source.indexOf("if (connectionAttempts.finish(attempt))")
         assertTrue(check >= 0)
-        assertTrue(check < source.indexOf("showToast(\"Connection request to "))
+        assertTrue(check < source.indexOf("state.emit(NetworkingEvent.ConnectionRequestFailed("))
     }
 }

@@ -6,7 +6,7 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Tracks each `requestConnection` until its Task completes. NearbyService.cancelConnection marks the
  * pending one withdrawn: Nearby's disconnect may then fail that Task, and the failure is the user's
- * own Cancel, not an error to toast or report. Thread-safe: requests start on the main thread and
+ * own Cancel, not an error to report. Thread-safe: requests start on the main thread and
  * their listeners run on NearbyService's executor.
  */
 internal class ConnectionAttempts {
