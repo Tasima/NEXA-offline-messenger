@@ -62,13 +62,31 @@ class SecureScreenTest {
     }
 
     @Test
-    fun a_recreated_activity_is_counted_separately_so_late_releases_of_the_old_one_do_not_clear_it() {
+    fun a_recreated_activity_is_counted_separately_from_the_one_it_replaces() {
+        // Rotation: Android destroys the old Activity first (its composition disposes and releases),
+        // then creates the new one, whose composition acquires again. NexaRootRecreateTest runs
+        // this end to end with a real recreate.
         val old = newActivity()
         SecureScreen.acquire(old)
-        // Rotation: the new Activity's composition acquires before the old one's disposals run.
+        SecureScreen.release(old)
+        val recreated = newActivity()
+        SecureScreen.acquire(recreated)
+
+        assertTrue(recreated.isSecure())
+        assertEquals(1, SecureScreen.requestCount(recreated))
+        assertFalse(old.isSecure())
+        assertEquals(0, SecureScreen.requestCount(old))
+    }
+
+    @Test
+    fun a_late_release_of_the_old_activity_never_clears_the_new_one() {
+        // Not the platform's order, but per-Activity counts make the result independent of it.
+        val old = newActivity()
+        SecureScreen.acquire(old)
         val recreated = newActivity()
         SecureScreen.acquire(recreated)
         SecureScreen.release(old)
+        SecureScreen.release(old) // an unmatched extra release is ignored
 
         assertTrue(recreated.isSecure())
         assertEquals(1, SecureScreen.requestCount(recreated))
