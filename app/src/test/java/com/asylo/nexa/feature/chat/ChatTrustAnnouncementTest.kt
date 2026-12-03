@@ -64,7 +64,16 @@ class ChatTrustAnnouncementTest {
 
     private fun trusted(name: String) = ChatEvent.Snackbar(UiText.Res(R.string.peer_detail_now_trusted, name))
 
-    private suspend fun trust() = networking.setPeerVisibility(AMARA, PeerVisibility.TRUSTED)
+    /**
+     * What VerifyPeer's "Codes match: trust" leaves behind: the catalog now says TRUSTED. Written to
+     * the catalog directly, never as `setPeerVisibility(TRUSTED)`, so the chat's rule is tested
+     * without depending on which call Verify saves trust with (that call is being changed to pin
+     * the compared key, and `setPeerVisibility(TRUSTED)` is then refused).
+     */
+    private fun trust() {
+        val contacts = networking.peerContacts.value
+        networking.peerContacts.value = contacts + (AMARA to contacts.getValue(AMARA).copy(visibility = PeerVisibility.TRUSTED))
+    }
 
     @Test
     fun trust_after_verify_was_opened_from_the_chat_is_announced() = runTest(dispatcher) {

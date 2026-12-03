@@ -107,8 +107,8 @@ sealed interface ChatAction {
 
     /**
      * Verify is being opened from this chat ([Verify & trust] or Message info [Verify]), right
-     * before navigating. Only a change to TRUSTED after this is announced here; PeerDetail opened
-     * from the header announces its own.
+     * before navigating. Only a change to TRUSTED after this (and before [ScreenResumed]) is
+     * announced here; PeerDetail opened from the header announces its own.
      */
     data object VerifyOpened : ChatAction
 

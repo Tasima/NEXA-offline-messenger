@@ -74,14 +74,20 @@ private data class ScreenInputs(
  * - The peer key is read from the key store on [ioDispatcher] whenever the stored profile, the
  *   key-changed set or a connection attempt may have changed it.
  * - Verify can be opened from here ("Verify & trust", Message info [Verify]). "<name> is trusted"
- *   is announced only for a change to TRUSTED that happens after [ChatAction.VerifyOpened] and
- *   before the chat is back on screen ([ChatAction.ScreenResumed]); it is announced once. Trust
- *   changed elsewhere (PeerDetail announces its own, another tab, a Verify left without trusting)
- *   is never announced here. The watch runs in `viewModelScope`, not in the UI state, so a change
- *   made while Verify is on top is caught and the snackbar event waits in the channel until the
- *   chat collects its events again. The flag is a plain field (this ViewModel has no
- *   SavedStateHandle): after process death the chat is rebuilt only once Verify has closed, when
- *   the peer is already TRUSTED, so a saved flag could not announce anything anyway.
+ *   is announced only for a change to TRUSTED seen after [ChatAction.VerifyOpened] and before the
+ *   chat is back on screen ([ChatAction.ScreenResumed]), and only once. So trust given from
+ *   PeerDetail (it announces its own), given while this chat is on screen or after it came back,
+ *   or given after a Verify was left without trusting, is not announced here.
+ * - Known gap: the flag can't tell who gave the trust. If a Verify opened from here is still open
+ *   (the chat isn't back yet) and the peer is trusted somewhere else meanwhile, for example from
+ *   another tab's PeerDetail -> Verify (which announces it there), it is announced here too, when
+ *   this chat is next shown. Only Verify's own result handed back to this chat could tell them
+ *   apart, and the routes carry no result.
+ * - The watch runs in `viewModelScope`, not in the UI state, so a change made while Verify is on
+ *   top is caught and the snackbar event waits in the channel until the chat collects its events
+ *   again. The flag is a plain field (this ViewModel has no SavedStateHandle): after process death
+ *   the chat is rebuilt only once Verify has closed, when the peer is already TRUSTED, so a saved
+ *   flag could not announce anything anyway.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModel(
