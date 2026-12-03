@@ -72,11 +72,11 @@ class AvatarKeyWiringTest {
         PeerLabelUi(UiText.Raw("Amara"), false, UiText.Raw("7F3A 9C12 4B8E 0D1F"), true, SHOWN, false, avatar)
 
     @Composable
-    private fun chatTopBar(avatar: String?) =
+    private fun ChatTopBarOf(avatar: String?) =
         ChatTopBar(peer = header(avatar), security = ChatSecurity.Encrypted, nowMillis = 0L, onBack = {}, onOpenPeer = {})
 
     @Composable
-    private fun peerDetail(avatar: String?) = PeerDetailScreen(
+    private fun PeerDetailOf(avatar: String?) = PeerDetailScreen(
         state = previewPeerContent().copy(fingerprint = FingerprintUi(SHOWN), avatarKeyHex = avatar),
         snackbarHostState = SnackbarHostState(),
         nowMillis = PREVIEW_NOW,
@@ -90,7 +90,7 @@ class AvatarKeyWiringTest {
     )
 
     @Composable
-    private fun nearbyRow(avatar: String?) = NearbyPeerRow(
+    private fun NearbyRowOf(avatar: String?) = NearbyPeerRow(
         peer = NearbyPeerUi(key = "peer-1", endpointId = "e1", deviceId = "peer-1", label = label(avatar), trust = TrustLevel.Unverified),
         kind = NearbyRowKind.Connected,
         onConnect = {},
@@ -100,7 +100,7 @@ class AvatarKeyWiringTest {
     )
 
     @Composable
-    private fun connectedRow(avatar: String?) = ConnectedPeerRow(
+    private fun ConnectedRowOf(avatar: String?) = ConnectedPeerRow(
         peer = ConnectedPeerUi(key = "peer-1", deviceId = "peer-1", endpointId = "e1", label = label(avatar)),
         disconnecting = false,
         onDisconnect = {},
@@ -109,21 +109,21 @@ class AvatarKeyWiringTest {
 
     @Test
     fun the_chat_top_bar_draws_the_profile_key_not_the_key_its_fingerprint_shows() {
-        render { chatTopBar(PROFILE) }
+        render { ChatTopBarOf(PROFILE) }
         assertEquals(listOf(PROFILE), recordedKeys())
     }
 
     @Test
     fun peer_detail_draws_the_profile_key_not_the_key_its_fingerprint_shows() {
-        render { peerDetail(PROFILE) }
+        render { PeerDetailOf(PROFILE) }
         assertEquals(listOf(PROFILE), recordedKeys())
     }
 
     @Test
     fun nearby_and_connectivity_rows_draw_the_profile_key_not_the_transport_key() {
         render {
-            nearbyRow(PROFILE)
-            connectedRow(PROFILE)
+            NearbyRowOf(PROFILE)
+            ConnectedRowOf(PROFILE)
         }
         assertEquals(listOf(PROFILE, PROFILE), recordedKeys())
     }
@@ -153,10 +153,10 @@ class AvatarKeyWiringTest {
     @Test
     fun without_an_avatar_key_every_avatar_is_neutral_although_a_key_is_shown() {
         render {
-            chatTopBar(null)
-            nearbyRow(null)
-            connectedRow(null)
-            peerDetail(null) // last: it fills the rest of the screen
+            ChatTopBarOf(null)
+            NearbyRowOf(null)
+            ConnectedRowOf(null)
+            PeerDetailOf(null) // last: it fills the rest of the screen
         }
         assertTrue(rule.onAllNodesWithText("Thandi", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         assertEquals(emptyList<String>(), recordedKeys())
