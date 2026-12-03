@@ -26,7 +26,11 @@ object DeliveryMapper {
         null -> DeliveryState.UNKNOWN
     }
 
-    /** End of the store-and-forward window, only while the message may still move. */
+    /**
+     * End of the store-and-forward window, only while the message may still move. DTN drops a
+     * bundle once it is older than the TTL; an outgoing message is stored with its bundle's
+     * creation time ([MessagingEngine]), so this is the real window.
+     */
     fun relayWindowEndsAt(timestampMillis: Long, delivery: DeliveryState?): Long? = when (delivery) {
         DeliveryState.QUEUED, DeliveryState.FORWARDED -> timestampMillis + DTNConfig.STORE_AND_FORWARD_TTL_MS
         else -> null
@@ -74,20 +78,29 @@ object DeliveryMapper {
             lastAt = mapped.timestampMillis,
             lastIsOutgoing = mapped.isOutgoing,
             lastDelivery = mapped.delivery,
+            lastRelayWindowEndsAt = mapped.relayWindowEndsAt,
         )
     }
 
-    fun toRelayQueue(raw: RelayQueueSnapshotRaw): RelayQueueSnapshot = RelayQueueSnapshot(
-        own = raw.own.map { bundle ->
-            OutboundBundleInfo(
-                bundleId = bundle.bundleId,
-                destinationId = bundle.destinationId,
-                createdAt = bundle.createdAt,
-                relayWindowEndsAt = bundle.createdAt + DTNConfig.STORE_AND_FORWARD_TTL_MS,
-                state = deliveryState(bundle.state),
-                attemptedPeerCount = bundle.attemptedPeerCount,
-            )
-        },
-        carryingForOthers = raw.carryingForOthers,
-    )
+    /**
+     * DTN counts every bundle whose source is this device as its own, but every account on the
+     * phone shares the device ID. Only bundles in [ownMessageIds] (outgoing messages stored for the
+     * signed-in account) stay under `own`; any other bundle only adds to `carryingForOthers`.
+     */
+    fun toRelayQueue(raw: RelayQueueSnapshotRaw, ownMessageIds: Set<String>): RelayQueueSnapshot {
+        val (own, foreign) = raw.own.partition { it.bundleId in ownMessageIds }
+        return RelayQueueSnapshot(
+            own = own.map { bundle ->
+                OutboundBundleInfo(
+                    bundleId = bundle.bundleId,
+                    destinationId = bundle.destinationId,
+                    createdAt = bundle.createdAt,
+                    relayWindowEndsAt = bundle.createdAt + DTNConfig.STORE_AND_FORWARD_TTL_MS,
+                    state = deliveryState(bundle.state),
+                    attemptedPeerCount = bundle.attemptedPeerCount,
+                )
+            },
+            carryingForOthers = raw.carryingForOthers + foreign.size,
+        )
+    }
 }

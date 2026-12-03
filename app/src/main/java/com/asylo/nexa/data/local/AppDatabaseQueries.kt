@@ -68,6 +68,28 @@ fun AppDatabase.getLatestMessagePerPeer(ownerUserId: String, localDeviceId: Stri
 }
 
 /**
+ * IDs and send times of the messages [ownerUserId] sent from this device at or after [sinceMillis].
+ * Outgoing messages are stored under their DTN bundle ID, so these are the account's own bundles.
+ */
+fun AppDatabase.getOutgoingMessageTimes(
+    ownerUserId: String,
+    localDeviceId: String,
+    sinceMillis: Long,
+): Map<String, Long> {
+    val sql = """
+        SELECT $C_ID, $C_TIMESTAMP FROM $T_MESSAGES
+        WHERE $C_OWNER = ? AND $C_SENDER = ? AND $C_TIMESTAMP >= ?
+    """.trimIndent()
+    val times = HashMap<String, Long>()
+    readableDatabase.rawQuery(sql, arrayOf(ownerUserId, localDeviceId, sinceMillis.toString())).use { cursor ->
+        while (cursor.moveToNext()) {
+            times[cursor.getString(0)] = cursor.getLong(1)
+        }
+    }
+    return times
+}
+
+/**
  * Resets every TRUSTED peer to OPEN. Those rows come from the v7 `trusted = 1` migration, not from
  * comparing codes, so they cannot be honoured. A value update only: no schema change.
  *

@@ -5,7 +5,13 @@ import androidx.test.core.app.ApplicationProvider
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.model.StoredMessageEntity
 import com.asylo.nexa.data.repository.DatabaseRepository
+import com.asylo.nexa.data.repository.PeerWrite
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -96,6 +102,19 @@ class AppDatabaseQueriesTest {
     }
 
     @Test
+    fun outgoingMessageTimes_onlyThisOwnersSentMessagesSinceTheCutoff() {
+        db.insertMessage(message("sent-new", LOCAL, PEER_A, 5_000, payloadType = 0))
+        db.insertMessage(message("sent-edge", LOCAL, PEER_B, 4_000, payloadType = 0))
+        db.insertMessage(message("sent-old", LOCAL, PEER_A, 3_999, payloadType = 0))
+        db.insertMessage(message("received", PEER_A, LOCAL, 6_000))
+        db.insertMessage(message("other-account", LOCAL, PEER_A, 7_000, payloadType = 0, owner = "someone-else"))
+
+        val times = db.getOutgoingMessageTimes(OWNER, LOCAL, sinceMillis = 4_000)
+
+        assertEquals(mapOf("sent-new" to 5_000L, "sent-edge" to 4_000L), times)
+    }
+
+    @Test
     fun updatePeerVisibility_preservesEveryOtherField() {
         val key = byteArrayOf(1, 2, 3)
         db.upsertPeer(
@@ -136,6 +155,24 @@ class AppDatabaseQueriesTest {
         assertNull(db.updatePeerVisibility(PEER_B, OWNER, PeerVisibility.BLOCKED))
         assertNull(db.updatePeerVisibility(PEER_A, "someone-else", PeerVisibility.BLOCKED))
         assertEquals(PeerVisibility.OPEN, db.getPeer(PEER_A, OWNER)!!.visibility)
+    }
+
+    @Test
+    fun peerWrites_announceEveryPeerRowWrittenWithItsTrimmedOwner() = runBlocking {
+        val repo = DatabaseRepository(ApplicationProvider.getApplicationContext())
+        val seen = async(start = CoroutineStart.UNDISPATCHED) { repo.peerWrites.take(3).toList() }
+
+        // Find device's "Save & message anyway" path.
+        repo.upsertPeerProfile(deviceId = PEER_A, displayName = null, lastEndpointId = null, ownerUserId = " $OWNER ")
+        repo.markPeerTrusted(PEER_B, "B", null, null, null, OWNER)
+        assertNull(repo.updatePeerVisibility("unknown", OWNER, PeerVisibility.BLOCKED))
+        repo.updatePeerVisibility(PEER_A, OWNER, PeerVisibility.BLOCKED)
+
+        assertEquals(
+            listOf(PeerWrite(PEER_A, OWNER), PeerWrite(PEER_B, OWNER), PeerWrite(PEER_A, OWNER)),
+            withTimeout(5_000) { seen.await() },
+        )
+        assertEquals(PeerVisibility.BLOCKED, db.getPeer(PEER_A, OWNER)!!.visibility)
     }
 
     @Test

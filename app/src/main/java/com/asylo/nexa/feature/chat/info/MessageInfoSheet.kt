@@ -41,7 +41,7 @@ import com.asylo.nexa.core.domain.model.SendFailure
 import com.asylo.nexa.feature.chat.ChatItem
 import com.asylo.nexa.feature.chat.PeerHeaderUi
 import com.asylo.nexa.feature.chat.component.deliveryUiOf
-import com.asylo.nexa.feature.chat.formatFullDateTime
+import com.asylo.nexa.core.ui.messaging.formatFullDateTime
 
 /** Test tag on the sheet content. */
 const val MESSAGE_INFO_SHEET_TAG = "message_info_sheet"

@@ -22,6 +22,8 @@ import com.asylo.nexa.core.designsystem.component.TrustLevel
 import com.asylo.nexa.core.designsystem.component.ephemeral.DeliveryIndicator
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 import com.asylo.nexa.core.domain.model.SendFailure
+import com.asylo.nexa.core.ui.messaging.MeshProblem
+import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
 import com.asylo.nexa.feature.chat.component.CHAT_COMPOSER_INPUT_TAG
 import com.asylo.nexa.feature.chat.component.CHAT_MESH_STRIP_TAG
 import com.asylo.nexa.feature.chat.component.CHAT_SEND_TAG

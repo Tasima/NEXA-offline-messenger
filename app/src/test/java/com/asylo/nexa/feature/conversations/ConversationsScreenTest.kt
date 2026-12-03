@@ -20,7 +20,7 @@ import com.asylo.nexa.core.designsystem.component.TrustLevel
 import com.asylo.nexa.core.designsystem.component.ephemeral.DeliveryIndicator
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 import com.asylo.nexa.feature.chat.AMARA
-import com.asylo.nexa.feature.chat.PeerPresenceUi
+import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
 import com.asylo.nexa.feature.chat.THANDI
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

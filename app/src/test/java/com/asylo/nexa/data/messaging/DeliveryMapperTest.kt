@@ -79,6 +79,22 @@ class DeliveryMapperTest {
         assertEquals(42, summary.lastAt)
         assertTrue(summary.lastIsOutgoing)
         assertEquals(DeliveryState.UNKNOWN, summary.lastDelivery)
+        assertNull(summary.lastRelayWindowEndsAt)
+    }
+
+    @Test
+    fun toSummary_relayWindowOnlyWhileTheLastOutgoingMessageIsQueuedOrForwarded() {
+        val ttl = DTNConfig.STORE_AND_FORWARD_TTL_MS
+        val out = stored("b1", LOCAL_DEVICE, PEER, "hi", 42, payloadType = 0)
+        val inc = stored("b2", PEER, LOCAL_DEVICE, "yo", 50, payloadType = DTNConfig.TYPE_P2P_MESSAGE)
+        fun windowWith(state: DTNMessageState) = DeliveryMapper.toSummary(out, LOCAL_DEVICE, mapOf("b1" to state)).lastRelayWindowEndsAt
+
+        assertEquals(42 + ttl, windowWith(DTNMessageState.PENDING))
+        assertEquals(42 + ttl, windowWith(DTNMessageState.IN_MESH))
+        assertNull(windowWith(DTNMessageState.DELIVERED))
+        assertNull(windowWith(DTNMessageState.EXPIRED))
+        assertNull(windowWith(DTNMessageState.FAILED))
+        assertNull(DeliveryMapper.toSummary(inc, LOCAL_DEVICE, mapOf("b2" to DTNMessageState.PENDING)).lastRelayWindowEndsAt)
     }
 
     @Test
@@ -87,7 +103,7 @@ class DeliveryMapperTest {
             own = listOf(OutboundBundleRaw("b1", PEER, 100, DTNMessageState.PENDING, 3)),
             carryingForOthers = 4,
         )
-        val snapshot = DeliveryMapper.toRelayQueue(raw)
+        val snapshot = DeliveryMapper.toRelayQueue(raw, ownMessageIds = setOf("b1"))
         assertEquals(4, snapshot.carryingForOthers)
         val info = snapshot.own.single()
         assertEquals("b1", info.bundleId)
@@ -95,5 +111,23 @@ class DeliveryMapperTest {
         assertEquals(100 + DTNConfig.STORE_AND_FORWARD_TTL_MS, info.relayWindowEndsAt)
         assertEquals(DeliveryState.QUEUED, info.state)
         assertEquals(3, info.attemptedPeerCount)
+    }
+
+    @Test
+    fun toRelayQueue_keepsOnlyTheOwnersMessagesAndCountsTheRestAsCarried() {
+        val raw = RelayQueueSnapshotRaw(
+            own = listOf(
+                OutboundBundleRaw("mine", PEER, 100, DTNMessageState.PENDING, 0),
+                OutboundBundleRaw("other-account", PEER, 200, DTNMessageState.IN_MESH, 1),
+            ),
+            carryingForOthers = 4,
+        )
+        val scoped = DeliveryMapper.toRelayQueue(raw, ownMessageIds = setOf("mine", "not-queued"))
+        assertEquals(listOf("mine"), scoped.own.map { it.bundleId })
+        assertEquals(5, scoped.carryingForOthers)
+
+        val signedOut = DeliveryMapper.toRelayQueue(raw, ownMessageIds = emptySet())
+        assertTrue(signedOut.own.isEmpty())
+        assertEquals(6, signedOut.carryingForOthers)
     }
 }

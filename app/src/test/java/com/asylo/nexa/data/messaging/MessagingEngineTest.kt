@@ -5,7 +5,10 @@ import com.asylo.nexa.core.domain.model.MessagingSecurityMode
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.model.SendFailure
 import com.asylo.nexa.core.domain.model.SendResult
+import com.asylo.nexa.data.network.dtn.DTNConfig
 import com.asylo.nexa.data.network.dtn.DTNMessageState
+import com.asylo.nexa.data.network.dtn.OutboundBundleRaw
+import com.asylo.nexa.data.network.dtn.RelayQueueSnapshotRaw
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,6 +66,22 @@ class MessagingEngineTest {
         assertEquals(0, saved.payloadType)
         assertEquals(1_234L, saved.timestamp)
         assertEquals("hello", String(saved.content, Charsets.UTF_8))
+    }
+
+    @Test
+    fun sendText_storesTheBundleCreationTimeSoTheRelayWindowIsDtns() = runTest(UnconfinedTestDispatcher()) {
+        val engine = engine()
+        transport.nextBundleId = "queued"
+        transport.snapshot = RelayQueueSnapshotRaw(own = listOf(OutboundBundleRaw("queued", PEER, 1_250L, DTNMessageState.PENDING, 0)))
+        transport.stateOnSend = DTNMessageState.PENDING
+
+        engine.sendText(PEER, "hi")
+        val saved = centers.single().saved.single()
+        assertEquals(1_250L, saved.timestamp)
+
+        store.messages += saved
+        val shown = engine.observeConversation(PEER).first().single()
+        assertEquals(1_250L + DTNConfig.STORE_AND_FORWARD_TTL_MS, shown.relayWindowEndsAt)
     }
 
     @Test
@@ -174,5 +193,90 @@ class MessagingEngineTest {
         assertEquals(2, centers.size)
         assertEquals("u2", centers.last().owner)
         assertEquals(0, centers.last().detachCount)
+    }
+
+    // --- relayQueue: owner-scoped (every account on the phone shares the device id) ---
+
+    private fun queued(vararg ids: String, carrying: Int = 0) = RelayQueueSnapshotRaw(
+        own = ids.map { OutboundBundleRaw(it, PEER, 1_000L, DTNMessageState.PENDING, 0) },
+        carryingForOthers = carrying,
+    )
+
+    @Test
+    fun relayQueue_listsOnlyBundlesTheActiveOwnerSent() = runTest(UnconfinedTestDispatcher()) {
+        store.messages += stored("mine", LOCAL_DEVICE, PEER, "a", 1_000, payloadType = 0, owner = "u1")
+        store.messages += stored("ghost", LOCAL_DEVICE, PEER, "b", 1_000, payloadType = 0, owner = "u2")
+        store.messages += stored("incoming", PEER, LOCAL_DEVICE, "c", 1_000, payloadType = 1, owner = "u1")
+        transport.snapshot = queued("mine", "ghost", "incoming", "unknown", carrying = 1)
+
+        val queue = engine().relayQueue.first()
+
+        assertEquals(listOf("mine"), queue.own.map { it.bundleId })
+        assertEquals(4, queue.carryingForOthers)
+    }
+
+    @Test
+    fun relayQueue_loadsSentMessagesOncePerOwnerWithinTwiceTheTtl() = runTest(UnconfinedTestDispatcher()) {
+        val engine = engine()
+        transport.snapshot = queued("bundle-1")
+        engine.relayQueue.first()
+        engine.sendText(PEER, "x")
+        transport.deliveryStatus.value = mapOf("bundle-1" to DTNMessageState.PENDING)
+        engine.relayQueue.first()
+
+        assertEquals(listOf("u1" to 1_234L - 2 * DTNConfig.STORE_AND_FORWARD_TTL_MS), store.outgoingLookups)
+    }
+
+    @Test
+    fun relayQueue_addsWhatThisOwnerSendsWithoutReloading() = runTest(UnconfinedTestDispatcher()) {
+        val engine = engine()
+        transport.nextBundleId = "fresh"
+        transport.snapshot = queued("fresh")
+        assertTrue(engine.relayQueue.first().own.isEmpty())
+
+        engine.sendText(PEER, "hi")
+
+        assertEquals(listOf("fresh"), engine.relayQueue.first().own.map { it.bundleId })
+        assertEquals(1, store.outgoingLookups.size)
+    }
+
+    @Test
+    fun relayQueue_ownerChange_movesThePreviousOwnersBundlesToCarried() = runTest(UnconfinedTestDispatcher()) {
+        store.messages += stored("u1-msg", LOCAL_DEVICE, PEER, "a", 1_000, payloadType = 0, owner = "u1")
+        store.messages += stored("u2-msg", LOCAL_DEVICE, PEER, "b", 1_000, payloadType = 0, owner = "u2")
+        transport.snapshot = queued("u1-msg", "u2-msg")
+        val engine = engine()
+        assertEquals(listOf("u1-msg"), engine.relayQueue.first().own.map { it.bundleId })
+
+        owner.value = "u2"
+        assertEquals(listOf("u2-msg"), engine.relayQueue.first().own.map { it.bundleId })
+        assertEquals(1, engine.relayQueue.first().carryingForOthers)
+
+        owner.value = null
+        val signedOut = engine.relayQueue.first()
+        assertTrue(signedOut.own.isEmpty())
+        assertEquals(2, signedOut.carryingForOthers)
+    }
+
+    @Test
+    fun relayQueue_failedLookup_failsClosed() = runTest(UnconfinedTestDispatcher()) {
+        store.messages += stored("mine", LOCAL_DEVICE, PEER, "a", 1_000, payloadType = 0, owner = "u1")
+        store.outgoingFailure = IllegalStateException("db closed")
+        transport.snapshot = queued("mine")
+
+        val queue = engine().relayQueue.first()
+
+        assertTrue(queue.own.isEmpty())
+        assertEquals(1, queue.carryingForOthers)
+    }
+
+    @Test
+    fun relayQueue_sendFromAPreviousOwner_isNotCountedAsTheNewOwners() = runTest(UnconfinedTestDispatcher()) {
+        val engine = engine()
+        transport.snapshot = queued("bundle-1")
+        engine.sendText(PEER, "x")
+        owner.value = "u2"
+
+        assertTrue(engine.relayQueue.first().own.isEmpty())
     }
 }

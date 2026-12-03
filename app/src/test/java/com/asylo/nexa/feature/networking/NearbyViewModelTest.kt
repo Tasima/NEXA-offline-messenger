@@ -152,7 +152,8 @@ class NearbyViewModelTest {
         runCurrent()
         assertEquals(ConnectUi.TimedOut, h.row("e1").connect)
         assertTrue(h.events.isEmpty())
-        // No link came up, so there is nothing to drop.
+        // The pending request is withdrawn so a late link cannot come up after "No response".
+        assertEquals(listOf("e1"), net.cancelled)
         assertTrue(net.disconnected.isEmpty())
     }
 
@@ -168,13 +169,16 @@ class NearbyViewModelTest {
 
         advanceTimeBy(NearbyViewModel.CONNECT_TIMEOUT_MS + 1)
         runCurrent()
-        assertEquals(listOf("e1"), net.disconnected)
+        assertEquals(listOf("e1"), net.cancelled)
+        assertTrue(net.disconnected.isEmpty())
+        // The half-open link is gone but the row stays listed, showing "No response".
+        assertFalse("e1" in net.connectivity.value.connectedEndpointIds)
         assertEquals(ConnectUi.TimedOut, h.row("e1").connect)
         assertTrue(h.events.isEmpty())
     }
 
     @Test
-    fun cancel_drops_a_half_open_link_but_not_a_pending_request() = runTest(dispatcher) {
+    fun cancel_withdraws_a_pending_request_and_drops_a_half_open_link_but_keeps_both_rows() = runTest(dispatcher) {
         net.discoveredPeers.value = mapOf("e1" to endpoint("e1", "Ben"), "e2" to endpoint("e2", "Ana"))
         val h = start()
         h.vm.onAction(NearbyAction.Connect("e1"))
@@ -186,12 +190,29 @@ class NearbyViewModelTest {
         h.vm.onAction(NearbyAction.CancelConnect("e2"))
         h.vm.onAction(NearbyAction.CancelConnect("e1"))
         runCurrent()
-        assertEquals(listOf("e1"), net.disconnected)
+        assertEquals(listOf("e2", "e1"), net.cancelled)
+        assertTrue(net.disconnected.isEmpty())
+        assertEquals(ConnectUi.Idle, h.row("e1").connect)
         assertEquals(ConnectUi.Idle, h.row("e2").connect)
         advanceTimeBy(NearbyViewModel.CONNECT_TIMEOUT_MS * 2)
         runCurrent()
+        assertEquals(ConnectUi.Idle, h.row("e1").connect)
         assertEquals(ConnectUi.Idle, h.row("e2").connect)
+        assertEquals(listOf("e2", "e1"), net.cancelled)
         assertTrue(h.events.isEmpty())
+    }
+
+    @Test
+    fun cancel_keeps_a_link_whose_handshake_already_finished() = runTest(dispatcher) {
+        net.discoveredPeers.value = mapOf("e1" to endpoint("e1", "Ben", deviceId = "d1"))
+        net.connectivity.value = ConnectivityState(connectedEndpointIds = setOf("e1"), connectedDeviceIds = setOf("d1"))
+        val h = start()
+
+        h.vm.onAction(NearbyAction.CancelConnect("e1"))
+        runCurrent()
+        assertTrue(net.cancelled.isEmpty())
+        assertTrue(net.disconnected.isEmpty())
+        assertEquals("d1", h.vm.state.value.connected.single().deviceId)
     }
 
     @Test

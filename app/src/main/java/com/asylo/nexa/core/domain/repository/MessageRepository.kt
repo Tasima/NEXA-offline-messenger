@@ -20,5 +20,8 @@ interface MessageRepository {
     /** The newest text message (payload type 0 or 1) per peer, newest first; one row per peer. */
     suspend fun getLatestMessagesByPeer(localDeviceId: String, ownerUserId: String): List<StoredMessageEntity>
 
+    /** ID to send time of every message [ownerUserId] sent from [localDeviceId] at or after [sinceMillis]. */
+    suspend fun getOutgoingMessageTimes(localDeviceId: String, ownerUserId: String, sinceMillis: Long): Map<String, Long>
+
     suspend fun cleanupConversationCache(ownerUserId: String, localDeviceId: String)
 }

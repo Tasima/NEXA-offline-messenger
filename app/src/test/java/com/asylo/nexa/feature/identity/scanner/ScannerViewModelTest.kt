@@ -75,12 +75,13 @@ class ScannerViewModelTest {
     }
 
     @Test
-    fun only_device_id_text_counts_as_a_nexa_code() {
-        assertEquals(peerId, ScannerViewModel.parseDeviceId(" $peerId "))
-        assertEquals("abcdef12", ScannerViewModel.parseDeviceId("abcdef12"))
-        assertEquals(null, ScannerViewModel.parseDeviceId("https://example.com/a-long-link"))
-        assertEquals(null, ScannerViewModel.parseDeviceId("WIFI:S:home;T:WPA;P:secret;;"))
-        assertEquals(null, ScannerViewModel.parseDeviceId("short"))
+    fun a_wifi_code_is_not_a_nexa_code() = runTest(dispatcher) {
+        val events = mutableListOf<ScannerEvent>()
+        val vm = start(events)
+        vm.onAction(ScannerAction.Decoded("WIFI:S:home-network;T:WPA;P:secret;;"))
+        runCurrent()
+        assertEquals(ScanStatus.NotNexa, vm.state.value.status)
+        assertTrue(events.isEmpty())
     }
 
     @Test

@@ -19,7 +19,6 @@ import com.asylo.nexa.core.domain.repository.UiPreferencesRepository
 import com.asylo.nexa.data.local.GhostCredentialStore
 import com.asylo.nexa.data.local.GhostCredentials
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 
 /** Shared, ordered call log so tests can assert the sign-out sequence across collaborators. */
 class CallLog {
@@ -94,8 +93,8 @@ class FakeSettings(private val log: CallLog) : SettingsRepository {
     var rememberedId: String? = null
     var activeId: String? = null
     val writes = mutableListOf<String>()
-    override val messagingSecurityModeFlow: StateFlow<MessagingSecurityMode> =
-        MutableStateFlow(MessagingSecurityMode.OPEN)
+    /** Like SessionManager: clearSession resets the mode to Open. */
+    override val messagingSecurityModeFlow = MutableStateFlow(MessagingSecurityMode.OPEN)
 
     override fun isRememberMeEnabled() = rememberMe
     override fun setRememberMeEnabled(enabled: Boolean) {
@@ -121,10 +120,13 @@ class FakeSettings(private val log: CallLog) : SettingsRepository {
         rememberMe = false
         rememberedId = null
         activeId = null
+        messagingSecurityModeFlow.value = MessagingSecurityMode.OPEN
     }
-    override fun getMessagingSecurityMode() = MessagingSecurityMode.OPEN
-    override fun setMessagingSecurityMode(mode: MessagingSecurityMode) = Unit
-    override fun isTrustedMessagingRequired() = false
+    override fun getMessagingSecurityMode() = messagingSecurityModeFlow.value
+    override fun setMessagingSecurityMode(mode: MessagingSecurityMode) {
+        messagingSecurityModeFlow.value = mode
+    }
+    override fun isTrustedMessagingRequired() = messagingSecurityModeFlow.value == MessagingSecurityMode.REQUIRE_TRUSTED
 }
 
 class FakeMessages(private val log: CallLog) : MessageRepository {
@@ -137,6 +139,8 @@ class FakeMessages(private val log: CallLog) : MessageRepository {
     ): List<StoredMessageEntity> = emptyList()
     override suspend fun getLatestMessagesByPeer(localDeviceId: String, ownerUserId: String) =
         emptyList<StoredMessageEntity>()
+    override suspend fun getOutgoingMessageTimes(localDeviceId: String, ownerUserId: String, sinceMillis: Long) =
+        emptyMap<String, Long>()
     override suspend fun cleanupConversationCache(ownerUserId: String, localDeviceId: String) {
         log += "cleanupMessages:$ownerUserId"
     }
@@ -215,5 +219,13 @@ class FakeUiPrefs : UiPreferencesRepository {
         private set
     override fun setLegacyTrustResetDone(done: Boolean) {
         legacyTrustResetDone = done
+    }
+    override val securityResetNoticeFor = MutableStateFlow<String?>(null)
+    override fun setSecurityResetNoticeFor(accountTag: String?) {
+        securityResetNoticeFor.value = accountTag
+    }
+    override val legacyTrustNoticePending = MutableStateFlow(false)
+    override fun setLegacyTrustNoticePending(pending: Boolean) {
+        legacyTrustNoticePending.value = pending
     }
 }

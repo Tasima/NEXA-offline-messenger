@@ -9,6 +9,7 @@ import com.asylo.nexa.core.domain.model.MeshPhase
 import com.asylo.nexa.core.domain.model.MeshStatus
 import com.asylo.nexa.core.domain.model.OutboundBundleInfo
 import com.asylo.nexa.core.domain.model.RelayQueueSnapshot
+import com.asylo.nexa.core.domain.repository.MessagingRepository
 import com.asylo.nexa.core.ui.UiText
 import com.asylo.nexa.feature.networking.FakeDeviceStatus
 import com.asylo.nexa.feature.networking.FakeMessaging
@@ -17,10 +18,10 @@ import com.asylo.nexa.feature.networking.RecordingMesh
 import com.asylo.nexa.feature.networking.SELF_ID
 import com.asylo.nexa.feature.networking.endpoint
 import com.asylo.nexa.feature.networking.key
-import com.asylo.nexa.feature.networking.outgoingMessage
 import com.asylo.nexa.feature.networking.profile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -124,15 +125,14 @@ class ControlPanelViewModelTest {
 
     @Test
     fun queue_summary_power_radios_and_last_contact_come_from_their_sources() = runTest(dispatcher) {
-        messaging.queueOwn(
-            RelayQueueSnapshot(
-                own = listOf(
-                    bundle("b1", DeliveryState.QUEUED),
-                    bundle("b2", DeliveryState.FORWARDED),
-                    bundle("b3", DeliveryState.FORWARDED),
-                ),
-                carryingForOthers = 3,
+        // relayQueue is already scoped to the signed-in account by the data layer; shown as is.
+        messaging.queue.value = RelayQueueSnapshot(
+            own = listOf(
+                bundle("b1", DeliveryState.QUEUED),
+                bundle("b2", DeliveryState.FORWARDED),
+                bundle("b3", DeliveryState.FORWARDED),
             ),
+            carryingForOthers = 3,
         )
         device.status.value = DeviceStatus(batteryPercent = 14, bluetoothEnabled = true, wifiEnabled = false, locationEnabled = null)
         net.peerContacts.value = mapOf("d1" to profile("d1", "A", handshakeAt = 1_000L), "d2" to profile("d2", "B", handshakeAt = 5_000L))
@@ -155,15 +155,14 @@ class ControlPanelViewModelTest {
     }
 
     @Test
-    fun another_accounts_queued_bundles_only_add_to_the_carried_count() = runTest(dispatcher) {
-        // b1 is stored for the signed-in account; g1 was queued by another account on this phone.
-        messaging.conversations.value = mapOf("d1" to listOf(outgoingMessage("b1", "d1")))
-        messaging.queue.value = RelayQueueSnapshot(
-            own = listOf(bundle("b1", DeliveryState.QUEUED), bundle("g1", DeliveryState.QUEUED)),
-            carryingForOthers = 1,
-        )
-        val (vm) = start()
-        assertEquals(QueueSummaryUi(queued = 1, forwarded = 0, carryingForOthers = 2), vm.state.value.queue)
+    fun an_unavailable_relay_queue_shows_an_empty_summary() = runTest(dispatcher) {
+        val failing = object : MessagingRepository by messaging {
+            override val relayQueue = flow<RelayQueueSnapshot> { error("queue unavailable") }
+        }
+        val vm = ControlPanelViewModel(net, mesh, device, failing, { SELF_ID }, true, false)
+        backgroundScope.launch { vm.state.collect { } }
+        runCurrent()
+        assertEquals(QueueSummaryUi(queued = 0, forwarded = 0, carryingForOthers = 0), vm.state.value.queue)
     }
 
     @Test

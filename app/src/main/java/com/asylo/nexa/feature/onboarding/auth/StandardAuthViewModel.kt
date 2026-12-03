@@ -37,14 +37,9 @@ import kotlinx.coroutines.launch
  *
  * A successful sign-in or registration switches the session; the shell then replaces the whole
  * signed-out graph, so there is no success event. Remember-me is passed to the session, which
- * writes it only after the account was verified.
- *
- * TODO(P5-merge): blueprint 5.2 wants "Encryption keys couldn't be set up; encrypted chats are
- *  unavailable" as a snackbar after landing when key initialisation fails. SessionController
- *  swallows that failure (`completeSignIn` only logs it), so nothing can show it yet. Needed:
- *  expose it on the session (e.g. `LocalAccount.keysReady` or a `SessionRepository.events` flow)
- *  and show the snackbar from the signed-in graph, since this screen is gone by then. (GhostSetup's
- *  Ready step already shows the same sentence when the device key is missing.)
+ * writes it only after the account was verified. When the device keys could not be set up, the
+ * account arrives with `LocalAccount.keysReady = false` and the signed-in shell says so once
+ * (ShellNoticeHost), since this screen is gone by then.
  */
 class StandardAuthViewModel(
     private val sessionRepository: SessionRepository,

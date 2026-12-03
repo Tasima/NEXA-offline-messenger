@@ -13,9 +13,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * Relay queue (blueprint 5.14): a read-only view of `MessagingRepository.relayQueue`, limited to
- * the signed-in account's own bundles by [ownRelayQueue] (another account's bundles on this phone
- * only add to the carried count), with names from that account's peer contacts. Time-based values
+ * Relay queue (blueprint 5.14): a read-only view of `MessagingRepository.relayQueue`, which already
+ * lists only the signed-in account's own bundles (another account's bundles on this phone only add
+ * to the carried count), with names from that account's peer contacts. Time-based values
  * (ring, minutes left) are computed in the UI from a minute ticker, so this state only changes
  * when the queue or names change.
  */
@@ -25,7 +25,7 @@ class RelayQueueViewModel(
 ) : ViewModel() {
 
     val state: StateFlow<RelayQueueUiState> =
-        combine(ownRelayQueue(messaging).catch { emit(RelayQueueSnapshot()) }, networking.peerContacts) { snapshot, contacts ->
+        combine(messaging.relayQueue.catch { emit(RelayQueueSnapshot()) }, networking.peerContacts) { snapshot, contacts ->
             RelayQueueMapper.map(snapshot, contacts)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), RelayQueueUiState())
 

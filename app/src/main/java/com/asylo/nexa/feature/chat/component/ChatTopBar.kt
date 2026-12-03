@@ -43,10 +43,10 @@ import com.asylo.nexa.core.designsystem.icon.NexaIcon
 import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 import com.asylo.nexa.feature.chat.ChatSecurity
-import com.asylo.nexa.feature.chat.MessagingUiMapper
+import com.asylo.nexa.core.ui.messaging.MessagingUiMapper
 import com.asylo.nexa.feature.chat.PeerHeaderUi
-import com.asylo.nexa.feature.chat.PeerPresenceUi
-import com.asylo.nexa.feature.chat.toPresenceState
+import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
+import com.asylo.nexa.core.ui.messaging.toPresenceState
 
 /**
  * Custom header rather than NexaTopBar: the subtitle carries a fingerprint, a security chip and a

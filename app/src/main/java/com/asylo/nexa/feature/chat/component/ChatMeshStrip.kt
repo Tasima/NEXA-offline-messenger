@@ -21,7 +21,7 @@ import com.asylo.nexa.R
 import com.asylo.nexa.core.designsystem.icon.NexaIcon
 import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
-import com.asylo.nexa.feature.chat.MeshProblem
+import com.asylo.nexa.core.ui.messaging.MeshProblem
 
 /** Test tag on the strip. */
 const val CHAT_MESH_STRIP_TAG = "chat_mesh_strip"

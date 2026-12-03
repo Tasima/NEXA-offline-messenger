@@ -25,6 +25,12 @@ class UiPreferences(context: Context) : UiPreferencesRepository {
     private val _primerDone = MutableStateFlow(prefs.getBoolean(KEY_PRIMER_DONE, false))
     override val permissionsPrimerDone: StateFlow<Boolean> = _primerDone.asStateFlow()
 
+    private val _securityResetNotice = MutableStateFlow(prefs.getString(KEY_SECURITY_RESET_NOTICE_FOR, null))
+    override val securityResetNoticeFor: StateFlow<String?> = _securityResetNotice.asStateFlow()
+
+    private val _legacyTrustNotice = MutableStateFlow(prefs.getBoolean(KEY_LEGACY_TRUST_NOTICE, false))
+    override val legacyTrustNoticePending: StateFlow<Boolean> = _legacyTrustNotice.asStateFlow()
+
     override fun setReduceMotion(value: ReduceMotion) {
         prefs.edit { putString(KEY_REDUCE_MOTION, value.name) }
         _reduceMotion.value = value
@@ -53,6 +59,18 @@ class UiPreferences(context: Context) : UiPreferencesRepository {
         prefs.edit { putBoolean(KEY_LEGACY_TRUST_RESET_DONE, done) }
     }
 
+    override fun setSecurityResetNoticeFor(accountTag: String?) {
+        prefs.edit {
+            if (accountTag == null) remove(KEY_SECURITY_RESET_NOTICE_FOR) else putString(KEY_SECURITY_RESET_NOTICE_FOR, accountTag)
+        }
+        _securityResetNotice.value = accountTag
+    }
+
+    override fun setLegacyTrustNoticePending(pending: Boolean) {
+        prefs.edit { putBoolean(KEY_LEGACY_TRUST_NOTICE, pending) }
+        _legacyTrustNotice.value = pending
+    }
+
     private fun readReduceMotion(): ReduceMotion {
         val raw = prefs.getString(KEY_REDUCE_MOTION, null) ?: return ReduceMotion.System
         return ReduceMotion.entries.firstOrNull { it.name == raw } ?: ReduceMotion.System
@@ -64,6 +82,8 @@ class UiPreferences(context: Context) : UiPreferencesRepository {
         private const val KEY_SCREEN_SECURITY = "screen_security"
         private const val KEY_PRIMER_DONE = "permissions_primer_done"
         private const val KEY_LEGACY_TRUST_RESET_DONE = "legacy_trust_reset_done"
+        private const val KEY_SECURITY_RESET_NOTICE_FOR = "security_reset_notice_for"
+        private const val KEY_LEGACY_TRUST_NOTICE = "legacy_trust_notice_pending"
         private const val ASKED_PREFIX = "asked_"
     }
 }

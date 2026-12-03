@@ -1,10 +1,5 @@
-// MessagingUi - UI models and pure mappers shared by the Chats list and the Chat screen.
-package com.asylo.nexa.feature.chat
-
-// TODO(P5-merge): features may depend only on core (blueprint section 1), but feature/conversations
-//  imports this file and MessageTime.kt. Move both (PeerPresenceUi, MessagingUiMapper,
-//  toPresenceState, reasonRes, MessageDays, formatListTimestamp, ...) to core/ui (package
-//  com.asylo.nexa.core.ui.messaging) and update the imports in feature/chat and feature/conversations.
+// MessagingUi - UI models and pure mappers shared by the Chats list, the Chat screen and Peer details.
+package com.asylo.nexa.core.ui.messaging
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
@@ -46,14 +41,6 @@ object MessagingUiMapper {
 
     private const val MINUTE_MS = 60_000L
 
-    /**
-     * The fixed store-and-forward window the UI promises ("NEXA retries for 1 hour"). It mirrors
-     * the data layer's DTN TTL, which features may not import; summaries don't carry the end time.
-     * TODO(P5-merge): add `lastRelayWindowEndsAt` to ConversationSummary (set in DeliveryMapper.toSummary)
-     *  and drop this copy of the window length.
-     */
-    const val RELAY_WINDOW_MS = 60 * MINUTE_MS
-
     /** Connected beats in range (discovered with a known device id) beats a stored last-seen time. */
     fun presenceOf(
         peerId: String,
@@ -83,12 +70,6 @@ object MessagingUiMapper {
         PeerVisibility.TRUSTED -> TrustLevel.Trusted
         PeerVisibility.BLOCKED -> TrustLevel.Blocked
         PeerVisibility.OPEN, null -> TrustLevel.Unverified
-    }
-
-    /** End of the relay window for a summary's last message (queued or forwarded only). */
-    fun relayWindowEndsAt(sentAtMillis: Long, delivery: DeliveryState?): Long? = when (delivery) {
-        DeliveryState.QUEUED, DeliveryState.FORWARDED -> sentAtMillis + RELAY_WINDOW_MS
-        else -> null
     }
 
     /** NEXA keeps retrying only while the 1h relay window is open. */

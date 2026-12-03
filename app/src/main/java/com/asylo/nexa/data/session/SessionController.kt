@@ -6,6 +6,7 @@ import com.asylo.nexa.core.domain.model.AuthenticationResult
 import com.asylo.nexa.core.domain.model.GhostResult
 import com.asylo.nexa.core.domain.model.GhostStatus
 import com.asylo.nexa.core.domain.model.LocalAccount
+import com.asylo.nexa.core.domain.model.MessagingSecurityMode
 import com.asylo.nexa.core.domain.model.RegistrationResult
 import com.asylo.nexa.core.domain.model.SessionState
 import com.asylo.nexa.core.domain.model.SignOutMode
@@ -18,6 +19,7 @@ import com.asylo.nexa.core.domain.repository.PeerRepository
 import com.asylo.nexa.core.domain.repository.SessionRepository
 import com.asylo.nexa.core.domain.repository.SettingsRepository
 import com.asylo.nexa.core.domain.repository.UiPreferencesRepository
+import com.asylo.nexa.core.domain.util.AccountTag
 import com.asylo.nexa.core.domain.util.KeyFingerprint
 import com.asylo.nexa.core.domain.util.ProfileUtils
 import com.asylo.nexa.core.domain.util.UsernamePolicy
@@ -134,7 +136,7 @@ class SessionController(
         val signedIn = _session.value as? SessionState.SignedIn ?: return
         val user = withContext(ioDispatcher) { runCatching { accounts.getCurrentUser() }.getOrNull() } ?: return
         if (user.id == signedIn.account.userId) {
-            _session.value = SessionState.SignedIn(toAccount(user))
+            _session.value = SessionState.SignedIn(toAccount(user, keysReady = signedIn.account.keysReady))
         }
     }
 
@@ -151,8 +153,12 @@ class SessionController(
                     peers.cleanupOldPeers(owner)
                 }.onFailure { DataLog.w(TAG, "Cache cleanup failed", it) }
             }
-            // 3-4. Account row and session prefs.
+            // 3-4. Account row and session prefs. Clearing the session resets Trusted-only to Open,
+            // so this account is told after its next sign-in (blueprint 5.15).
             runCatching { accounts.logoutCurrentUser() }.onFailure { DataLog.w(TAG, "Logout failed", it) }
+            val wasTrustedOnly = runCatching { settings.getMessagingSecurityMode() }
+                .getOrNull() == MessagingSecurityMode.REQUIRE_TRUSTED
+            if (wasTrustedOnly && owner != null) uiPrefs.setSecurityResetNoticeFor(AccountTag.of(owner))
             settings.clearSession()
         }
         // 5. Owner gone: networking clears its catalog, the messaging centre detaches.
@@ -179,15 +185,29 @@ class SessionController(
         // Remember-me is written only after the account was verified.
         settings.setRememberMeEnabled(rememberMe)
         if (rememberMe) settings.rememberUser(user.id) else settings.clearRememberedUser()
-        withContext(ioDispatcher) {
+        // A failure (thrown or no key pair) is shown once after landing: LocalAccount.keysReady.
+        val keysReady = withContext(ioDispatcher) {
             runCatching { identity.initializeDeviceKeys() }
                 .onFailure { DataLog.w(TAG, "Device keys not ready; mesh start will retry", it) }
+                .getOrNull() != null
         }
         setActiveUser(user.id)
-        val signedIn = SessionState.SignedIn(toAccount(user))
+        settleSecurityResetNotice(user.id)
+        val signedIn = SessionState.SignedIn(toAccount(user, keysReady))
         _session.value = signedIn
         runCatching { onSignedIn() }.onFailure { DataLog.w(TAG, "Post sign-in hook failed", it) }
         return signedIn
+    }
+
+    /**
+     * Keeps the "Message security is Open" notice only while it is about [userId] and still true.
+     * Another account signing in drops it silently (it must not learn that someone else used
+     * Trusted-only), and so does a sign-in that finds the mode no longer Open.
+     */
+    private fun settleSecurityResetNotice(userId: String) {
+        val pendingFor = uiPrefs.securityResetNoticeFor.value ?: return
+        val stillOpen = runCatching { settings.getMessagingSecurityMode() }.getOrNull() == MessagingSecurityMode.OPEN
+        if (pendingFor != AccountTag.of(userId) || !stillOpen) uiPrefs.setSecurityResetNoticeFor(null)
     }
 
     private suspend fun setActiveUser(userId: String?) {
@@ -201,7 +221,7 @@ class SessionController(
         accounts.setActiveOwnerUserId(userId)
     }
 
-    private fun toAccount(user: UserEntity): LocalAccount {
+    private fun toAccount(user: UserEntity, keysReady: Boolean): LocalAccount {
         val vaultUserId = runCatching { ghostStore.read()?.userId }.getOrNull()
         return LocalAccount(
             userId = user.id,
@@ -209,6 +229,7 @@ class SessionController(
             displayName = ProfileUtils.buildDisplayName(user),
             type = if (vaultUserId != null && vaultUserId == user.id) AccountType.GHOST else AccountType.STANDARD,
             hasPhoto = user.profilePicture?.isNotEmpty() == true,
+            keysReady = keysReady,
         )
     }
 
@@ -217,6 +238,8 @@ class SessionController(
         runCatching { resetLegacyTrust() }
             .onSuccess { changed ->
                 DataLog.d(TAG, "Legacy trust reset: $changed peer(s) now OPEN")
+                // Pending before done: a crash in between still shows the notice (the rerun finds 0 rows).
+                if (changed > 0) uiPrefs.setLegacyTrustNoticePending(true)
                 uiPrefs.setLegacyTrustResetDone(true)
             }
             .onFailure { DataLog.w(TAG, "Legacy trust reset failed; will retry", it) }

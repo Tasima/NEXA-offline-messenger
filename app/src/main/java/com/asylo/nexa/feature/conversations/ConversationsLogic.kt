@@ -10,9 +10,9 @@ import com.asylo.nexa.core.domain.model.PeerEntity
 import com.asylo.nexa.core.domain.model.PeerProfile
 import com.asylo.nexa.core.domain.util.IdentityDisplay
 import com.asylo.nexa.core.domain.util.KeyFingerprint
-import com.asylo.nexa.feature.chat.MeshProblem
-import com.asylo.nexa.feature.chat.MessagingUiMapper
-import com.asylo.nexa.feature.chat.PeerPresenceUi
+import com.asylo.nexa.core.ui.messaging.MeshProblem
+import com.asylo.nexa.core.ui.messaging.MessagingUiMapper
+import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
 
 /** Live peer data the rows are built from. */
 data class PeerInputs(
@@ -63,7 +63,7 @@ object ConversationsLogic {
             preview = summary.lastBody,
             previewOutgoing = summary.lastIsOutgoing,
             lastDelivery = if (summary.lastIsOutgoing) MessagingUiMapper.deliveryOf(summary.lastDelivery) else null,
-            lastRelayEndsAt = MessagingUiMapper.relayWindowEndsAt(summary.lastAt, summary.lastDelivery),
+            lastRelayEndsAt = summary.lastRelayWindowEndsAt.takeIf { summary.lastIsOutgoing },
             timestampMillis = summary.lastAt,
             presence = MessagingUiMapper.presenceOf(peerId, peers.connectivity, peers.discovered, profile?.lastSeen),
             trust = MessagingUiMapper.trustOf(profile?.visibility),

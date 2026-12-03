@@ -1,9 +1,10 @@
-// MainGraph - Signed-in graph: tabs, per-tab Nav3 stacks, GlobalStatusBar and shell effects.
+// MainGraph - Signed-in graph: tabs, per-tab Nav3 stacks, GlobalStatusBar, notices and shell effects.
 package com.asylo.nexa.shell
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -27,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
@@ -86,6 +88,14 @@ fun MainGraph(
         factory = StatusBarViewModel.factory(deps, nearbyGranted, ghost),
     )
     LaunchedEffect(nearbyGranted) { statusBarViewModel.onNearbyPermissionChanged(nearbyGranted) }
+    // Session-scoped: the notices are read once per sign-in, and one cut off by a rotation is shown again.
+    // A new Ghost whose keys failed also read the keys sentence on GhostSetup's Ready step; the
+    // snackbar repeats it on purpose, since that step decides from the stored public key, not from
+    // keysReady, so skipping the snackbar could leave a failed key set-up unmentioned.
+    val noticeViewModel: ShellNoticeViewModel = viewModel(
+        viewModelStoreOwner = sessionOwner,
+        factory = ShellNoticeViewModel.factory(account.keysReady, account.userId, deps.uiPreferences),
+    )
     MeshAutoStart(nearbyGranted, deps.meshController)
     PendingDeepLinkEffect(authGate, navigator, account.userId, deps.peerExists)
     FirstRunPrimerEffect(authGate, deps, navigator, nearbyGranted)
@@ -142,24 +152,28 @@ fun MainGraph(
         contentColor = colors.onSurface,
         state = scaffoldState,
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            ShellStatusBar(
-                visible = showStatusBar,
-                viewModel = statusBarViewModel,
-                onClick = { navigator.navigateSingleTop(NexaRoute.ControlPanel) },
-            )
-            val transitions = rememberNexaNavTransitions()
-            NavDisplay(
-                entries = entries,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .then(if (showStatusBar) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier),
-                transitionSpec = transitions.push,
-                popTransitionSpec = transitions.pop,
-                predictivePopTransitionSpec = transitions.predictivePop,
-                onBack = { navigator.goBack() },
-            )
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                ShellStatusBar(
+                    visible = showStatusBar,
+                    viewModel = statusBarViewModel,
+                    onClick = { navigator.navigateSingleTop(NexaRoute.ControlPanel) },
+                )
+                val transitions = rememberNexaNavTransitions()
+                NavDisplay(
+                    entries = entries,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .then(if (showStatusBar) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier),
+                    transitionSpec = transitions.push,
+                    popTransitionSpec = transitions.pop,
+                    predictivePopTransitionSpec = transitions.predictivePop,
+                    onBack = { navigator.goBack() },
+                )
+            }
+            // The scaffold already consumed the navigation bar's insets, so this sits just above it.
+            ShellNoticeHost(viewModel = noticeViewModel, modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
 }

@@ -6,6 +6,7 @@ activityCompose = "1.13.0"
 lifecycle = "2.11.1"
 core = "1.19.1"                      # core-ktx merged into core since 1.19
 coreSplashscreen = "1.2.0"
+exifinterface = "1.4.2"              # EXIF orientation for picked photos on API 24-27
 navigation3 = "1.2.2"
 kotlinxSerialization = "1.9.0"       # matches Kotlin 2.2.x
 coroutines = "1.10.2"
@@ -47,6 +48,7 @@ androidx-lifecycle-viewmodel-navigation3 = { module = "androidx.lifecycle:lifecy
 androidx-lifecycle-service = { module = "androidx.lifecycle:lifecycle-service", version.ref = "lifecycle" }
 androidx-core = { module = "androidx.core:core", version.ref = "core" }
 androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }
+androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3" }
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
 androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }

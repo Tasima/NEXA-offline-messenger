@@ -1,6 +1,7 @@
 // NetworkingRepository - Peer discovery and connectivity, independent of the transport (Nearby today).
 package com.asylo.nexa.core.domain.repository
 
+import androidx.annotation.MainThread
 import com.asylo.nexa.core.domain.model.ConnectivityState
 import com.asylo.nexa.core.domain.model.NetworkingEvent
 import com.asylo.nexa.core.domain.model.PeerEntity
@@ -44,6 +45,14 @@ interface NetworkingRepository {
     /** Requests a connection, advertising this device under its default name. */
     fun requestConnection(endpointId: String)
     fun disconnectFromEndpoint(endpointId: String)
+
+    /**
+     * Withdraws a pending connection request to [endpointId] or drops its link, and forgets the
+     * link (connected endpoints and the endpoint-to-device mapping). Unlike [disconnectFromEndpoint]
+     * the endpoint stays in [discoveredPeers], so a cancelled or timed-out row stays listed.
+     */
+    @MainThread
+    fun cancelConnection(endpointId: String)
     suspend fun ensureActiveConnection(deviceId: String, timeoutMs: Long = 7_000L): Boolean
 
     fun isDeviceConnected(deviceId: String): Boolean

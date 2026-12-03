@@ -6,9 +6,14 @@ import com.asylo.nexa.core.domain.repository.IdentityRepository
 class FakeIdentity(private val log: CallLog) : IdentityRepository {
     var initializeCount = 0
 
+    /** What initializeDeviceKeys returns; null models KeyManager's own failure result. */
+    var keys: Pair<ByteArray, ByteArray>? = ByteArray(32) to ByteArray(32)
+    var initializeError: Exception? = null
+
     override fun initializeDeviceKeys(): Pair<ByteArray, ByteArray>? {
         initializeCount++
-        return ByteArray(32) to ByteArray(32)
+        initializeError?.let { throw it }
+        return keys
     }
 
     override fun clearKeyCache() {

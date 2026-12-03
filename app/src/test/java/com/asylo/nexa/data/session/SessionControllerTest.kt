@@ -4,9 +4,11 @@ import com.asylo.nexa.core.domain.model.AccountType
 import com.asylo.nexa.core.domain.model.AuthenticationResult
 import com.asylo.nexa.core.domain.model.GhostResult
 import com.asylo.nexa.core.domain.model.MeshPhase
+import com.asylo.nexa.core.domain.model.MessagingSecurityMode
 import com.asylo.nexa.core.domain.model.RegistrationResult
 import com.asylo.nexa.core.domain.model.SessionState
 import com.asylo.nexa.core.domain.model.SignOutMode
+import com.asylo.nexa.core.domain.util.AccountTag
 import com.asylo.nexa.core.domain.util.GhostHandle
 import com.asylo.nexa.data.local.GhostCredentials
 import com.asylo.nexa.shell.FakeMeshHost
@@ -34,6 +36,7 @@ class SessionControllerTest {
     private var signedInHooks = 0
     private var signedOutHook: suspend () -> Unit = { log += "meshStop" }
     private var legacyResets = 0
+    private var legacyResetChanged = 0
 
     private fun TestScope.controller(): SessionController {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
@@ -54,7 +57,7 @@ class SessionControllerTest {
             onSignedIn = { signedInHooks++ },
             onSignedOut = { signedOutHook() },
             clearShareCache = { log += "clearShareCache" },
-            resetLegacyTrust = { legacyResets++; 0 },
+            resetLegacyTrust = { legacyResets++; legacyResetChanged },
             scope = backgroundScope,
             ioDispatcher = dispatcher,
             ghostSecretEncoder = { bytes -> bytes.joinToString("") { "%02x".format(it) } },
@@ -112,6 +115,30 @@ class SessionControllerTest {
         controller().restore()
         assertEquals(1, legacyResets)
         assertTrue(uiPrefs.legacyTrustResetDone)
+        // Nothing was reset, so there is nothing to tell.
+        assertFalse(uiPrefs.legacyTrustNoticePending.value)
+    }
+
+    @Test
+    fun restore_legacyTrustResetThatChangedPeers_leavesANoticePending() = runTest(UnconfinedTestDispatcher()) {
+        legacyResetChanged = 2
+        controller().restore()
+        assertTrue(uiPrefs.legacyTrustNoticePending.value)
+        assertTrue(uiPrefs.legacyTrustResetDone)
+    }
+
+    @Test
+    fun restore_failedLegacyTrustReset_leavesNoNotice() = runTest(UnconfinedTestDispatcher()) {
+        val failing = SessionController(
+            accounts = accounts, settings = settings, identity = identity, messages = FakeMessages(log),
+            peers = FakePeers(log), ghostStore = vault, uiPrefs = uiPrefs, deviceId = { "dev" },
+            deviceFingerprint = { null }, onActiveUserChanged = {}, onSignedIn = {}, onSignedOut = {},
+            clearShareCache = {}, resetLegacyTrust = { error("database locked") }, scope = backgroundScope,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+        )
+        failing.restore()
+        assertFalse(uiPrefs.legacyTrustNoticePending.value)
+        assertFalse(uiPrefs.legacyTrustResetDone)
     }
 
     // --- sign-in / registration ---
@@ -137,6 +164,39 @@ class SessionControllerTest {
         assertEquals("alice", controller.activeUserId.value)
         assertEquals(1, identity.initializeCount)
         assertEquals(1, signedInHooks)
+    }
+
+    @Test
+    fun signIn_withDeviceKeys_isKeysReady() = runTest(UnconfinedTestDispatcher()) {
+        seed("alice")
+        val controller = controller()
+        controller.signIn("alice", "pw123456", rememberMe = false)
+        assertTrue((controller.session.value as SessionState.SignedIn).account.keysReady)
+    }
+
+    @Test
+    fun signIn_whenKeyInitialisationReturnsNothing_isNotKeysReady() = runTest(UnconfinedTestDispatcher()) {
+        seed("alice")
+        identity.keys = null
+        val controller = controller()
+
+        val result = controller.signIn("alice", "pw123456", rememberMe = false)
+
+        assertTrue(result is AuthenticationResult.Success)
+        assertFalse((controller.session.value as SessionState.SignedIn).account.keysReady)
+        assertEquals(1, signedInHooks)
+    }
+
+    @Test
+    fun register_whenKeyInitialisationThrows_isNotKeysReadyAndKeepsItOnRefresh() = runTest(UnconfinedTestDispatcher()) {
+        identity.initializeError = IllegalStateException("keystore unavailable")
+        val controller = controller()
+
+        controller.registerStandard("carol", "secret123", rememberMe = false)
+        assertFalse((controller.session.value as SessionState.SignedIn).account.keysReady)
+
+        controller.refreshAccount()
+        assertFalse((controller.session.value as SessionState.SignedIn).account.keysReady)
     }
 
     @Test
@@ -234,6 +294,75 @@ class SessionControllerTest {
         )
         assertEquals(SessionState.SignedOut, controller.session.value)
         assertNull(controller.activeUserId.value)
+    }
+
+    @Test
+    fun signOut_fromTrustedOnly_leavesTheSecurityResetNoticePending() = runTest(UnconfinedTestDispatcher()) {
+        seed("alice")
+        val controller = controller()
+        controller.signIn("alice", "pw123456", rememberMe = false)
+        settings.setMessagingSecurityMode(MessagingSecurityMode.REQUIRE_TRUSTED)
+
+        controller.signOut(SignOutMode.NORMAL)
+
+        // Read before clearSession, which resets the mode to Open; tagged, never the raw user ID.
+        assertEquals(MessagingSecurityMode.OPEN, settings.getMessagingSecurityMode())
+        assertEquals(AccountTag.of("alice"), uiPrefs.securityResetNoticeFor.value)
+    }
+
+    @Test
+    fun signOut_fromOpen_leavesNoSecurityNotice() = runTest(UnconfinedTestDispatcher()) {
+        seed("alice")
+        val controller = controller()
+        controller.signIn("alice", "pw123456", rememberMe = false)
+
+        controller.signOut(SignOutMode.PANIC)
+
+        assertNull(uiPrefs.securityResetNoticeFor.value)
+    }
+
+    @Test
+    fun signIn_sameAccountAfterTrustedOnlySignOut_keepsTheSecurityNoticeForIt() = runTest(UnconfinedTestDispatcher()) {
+        seed("alice")
+        val controller = controller()
+        controller.signIn("alice", "pw123456", rememberMe = false)
+        settings.setMessagingSecurityMode(MessagingSecurityMode.REQUIRE_TRUSTED)
+        controller.signOut(SignOutMode.NORMAL)
+
+        controller.signIn("alice", "pw123456", rememberMe = false)
+
+        assertEquals(AccountTag.of("alice"), uiPrefs.securityResetNoticeFor.value)
+    }
+
+    @Test
+    fun signIn_otherAccount_dropsTheSecurityNoticeSilently() = runTest(UnconfinedTestDispatcher()) {
+        seed("alice")
+        seed("bob")
+        val controller = controller()
+        controller.signIn("alice", "pw123456", rememberMe = false)
+        settings.setMessagingSecurityMode(MessagingSecurityMode.REQUIRE_TRUSTED)
+        controller.signOut(SignOutMode.NORMAL)
+
+        controller.signIn("bob", "pw123456", rememberMe = false)
+
+        // Bob must not learn that another account on this phone used Trusted-only.
+        assertNull(uiPrefs.securityResetNoticeFor.value)
+    }
+
+    @Test
+    fun restore_whileTrustedOnlyIsOn_dropsTheSecurityNotice() = runTest(UnconfinedTestDispatcher()) {
+        // The notice was never shown (e.g. the app closed); then Trusted-only was turned back on.
+        seed("alice")
+        uiPrefs.setSecurityResetNoticeFor(AccountTag.of("alice"))
+        settings.setMessagingSecurityMode(MessagingSecurityMode.REQUIRE_TRUSTED)
+        settings.rememberMe = true
+        settings.rememberedId = "alice"
+
+        val state = controller().restore()
+
+        assertTrue(state is SessionState.SignedIn)
+        // "Message security is Open (not encrypted)" would be false now.
+        assertNull(uiPrefs.securityResetNoticeFor.value)
     }
 
     @Test

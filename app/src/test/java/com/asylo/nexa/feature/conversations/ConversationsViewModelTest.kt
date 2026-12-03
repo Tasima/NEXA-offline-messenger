@@ -17,7 +17,7 @@ import com.asylo.nexa.feature.chat.FakeDeviceStatus
 import com.asylo.nexa.feature.chat.FakeMessagingRepository
 import com.asylo.nexa.feature.chat.FakeNetworkingRepository
 import com.asylo.nexa.feature.chat.LOCAL_ID
-import com.asylo.nexa.feature.chat.PeerPresenceUi
+import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
 import com.asylo.nexa.feature.chat.THANDI
 import com.asylo.nexa.feature.chat.THANDI_KEY
 import com.asylo.nexa.feature.chat.peerProfile
@@ -53,6 +53,9 @@ class ConversationsViewModelTest {
     private val blocked = "b0b0b0b0-0000-4000-8000-000000000000"
     private val stranger = "c0c0c0c0-0000-4000-8000-000000000000"
 
+    /** A window end the UI could not compute from lastAt (42 minutes, not the 1h TTL). */
+    private val thandiWindowEnd = 200L + 42 * 60_000L
+
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
@@ -64,7 +67,7 @@ class ConversationsViewModelTest {
         )
         messaging.summaries.value = listOf(
             ConversationSummary(AMARA, "north side", 100, lastIsOutgoing = false, lastDelivery = null),
-            ConversationSummary(THANDI, "on my way", 200, lastIsOutgoing = true, lastDelivery = DeliveryState.QUEUED),
+            ConversationSummary(THANDI, "on my way", 200, lastIsOutgoing = true, lastDelivery = DeliveryState.QUEUED, lastRelayWindowEndsAt = thandiWindowEnd),
             ConversationSummary(blocked, "buy now", 300, lastIsOutgoing = false, lastDelivery = null),
             ConversationSummary(LOCAL_ID, "note to self", 400, lastIsOutgoing = true, lastDelivery = DeliveryState.DELIVERED),
         )
@@ -96,7 +99,8 @@ class ConversationsViewModelTest {
         assertEquals(KeyFingerprint.of(THANDI_KEY).short, ghost.title)
         assertTrue(ghost.previewOutgoing)
         assertEquals(DeliveryIndicator.Queued, ghost.lastDelivery)
-        assertEquals(200L + 60 * 60_000L, ghost.lastRelayEndsAt)
+        // The relay window end is the data layer's (DTN bundle creation + TTL), not recomputed here.
+        assertEquals(thandiWindowEnd, ghost.lastRelayEndsAt)
         assertEquals(TrustLevel.Trusted, ghost.trust)
 
         val amara = state.rows.last()

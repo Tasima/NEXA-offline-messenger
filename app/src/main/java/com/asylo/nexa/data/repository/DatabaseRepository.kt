@@ -16,11 +16,13 @@ import com.asylo.nexa.core.domain.model.StoredMessageEntity
 import com.asylo.nexa.core.domain.model.UserEntity
 import com.asylo.nexa.data.local.AppDatabase
 import com.asylo.nexa.data.local.getLatestMessagePerPeer
+import com.asylo.nexa.data.local.getOutgoingMessageTimes
 import com.asylo.nexa.data.local.resetLegacyTrust
 import com.asylo.nexa.data.local.updatePeerVisibility
 import com.asylo.nexa.data.local.entity.PendingBundleEntity
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import org.json.JSONObject
@@ -29,6 +31,13 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
 
     private val database = AppDatabase.getDatabase(context)
 
+    private val peerWriteFeed = PeerWriteFeed()
+
+    /**
+     * Every peer row written through this repository (upsert, trust, visibility), so the Nearby peer
+     * catalog also follows writes made elsewhere, such as Find device's "Save & message anyway".
+     */
+    val peerWrites: SharedFlow<PeerWrite> get() = peerWriteFeed.flow
 
     @Volatile
     private var activeOwnerUserId: String? = null
@@ -156,6 +165,7 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
             lastInteraction = resolvedInteraction,
             lastRelayAttempt = resolvedRelay
         )
+        peerWriteFeed.publish(deviceId, resolvedOwnerId)
     }
 
     // markPeerTrusted: flips visibility and relay metadata so peer becomes trusted.
@@ -186,6 +196,7 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
             lastInteraction = timestamp,
             lastRelayAttempt = 0L
         )
+        peerWriteFeed.publish(deviceId, resolvedOwnerId)
 
         database.getPeer(deviceId, resolvedOwnerId) ?: PeerProfile(
             deviceId = deviceId,
@@ -276,9 +287,15 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
     override suspend fun getLatestMessagesByPeer(localDeviceId: String, ownerUserId: String): List<StoredMessageEntity> =
         withContext(Dispatchers.IO) { database.getLatestMessagePerPeer(requireOwner(ownerUserId), localDeviceId) }
 
+    override suspend fun getOutgoingMessageTimes(localDeviceId: String, ownerUserId: String, sinceMillis: Long): Map<String, Long> =
+        withContext(Dispatchers.IO) { database.getOutgoingMessageTimes(requireOwner(ownerUserId), localDeviceId, sinceMillis) }
+
     /** Sets only the visibility of [deviceId]; every other stored field is preserved. */
     suspend fun updatePeerVisibility(deviceId: String, ownerUserId: String, visibility: PeerVisibility): PeerProfile? =
-        withContext(Dispatchers.IO) { database.updatePeerVisibility(deviceId, requireOwner(ownerUserId), visibility) }
+        withContext(Dispatchers.IO) {
+            val owner = requireOwner(ownerUserId)
+            database.updatePeerVisibility(deviceId, owner, visibility)?.also { peerWriteFeed.publish(deviceId, owner) }
+        }
 
     /** One-time data fix: legacy TRUSTED rows were never verified, so they become OPEN. */
     suspend fun resetLegacyTrust(): Int = withContext(Dispatchers.IO) { database.resetLegacyTrust() }
