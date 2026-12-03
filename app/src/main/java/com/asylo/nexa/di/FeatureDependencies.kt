@@ -21,8 +21,16 @@ import kotlinx.coroutines.CoroutineScope
  * tests provide fakes through [LocalFeatureDependencies], so no transport, key store or libsodium
  * loads.
  *
- * Routes read [LocalFeatureDependencies] during composition but touch its getters only inside
- * their `viewModelFactory { initializer { ... } }`, so nothing is built before a ViewModel needs it.
+ * When the getters are read (each [AppModule] getter builds its object on first use):
+ * - Most routes read [LocalFeatureDependencies] during composition and touch the getters only
+ *   inside their `viewModelFactory { initializer { ... } }`, i.e. when their ViewModel is built.
+ * - NearbyRoute, ScannerRoute, SettingsRoute and PermissionsPrimerRoute also read
+ *   [uiPreferencesRepository] during composition (the asked-permission flags).
+ * - `NexaRoot` builds `ShellDependencies.from(...)` on its first composition, signed in or not: it
+ *   reads [deviceStatusRepository], [networkingRepository] (its `connectivity`), [meshController]
+ *   and [uiPreferencesRepository] right away. [peerRepository] and the networking `peerContacts`
+ *   are read only when a deep link is checked.
+ *
  * Legacy View Activities keep using [AppModule] directly until the P6 cutover.
  */
 interface FeatureDependencies {
