@@ -15,6 +15,9 @@ sealed interface PeerDetailUiState {
 
     /**
      * @property fingerprint the peer's full key fingerprint; null when no key was exchanged yet.
+     * @property avatarKeyHex identicon seed only: the fingerprint hex of the account's stored
+     *   profile key (not [fingerprint], which is the key store's), so the avatar matches every
+     *   other screen. Null (no identicon) when the profile has no key.
      * @property lastSeenAt last handshake or heartbeat; formatted relative to "now" in the UI.
      * @property keysExchangedAt last completed key handshake, if any.
      * @property keyChanged the key changed since the last verification (in memory only).
@@ -24,6 +27,7 @@ sealed interface PeerDetailUiState {
         val title: PeerTitleUi,
         val isGhostPeer: Boolean,
         val fingerprint: FingerprintUi?,
+        val avatarKeyHex: String?,
         val trust: TrustLevel,
         val presence: PeerPresenceUi,
         val lastSeenAt: Long?,

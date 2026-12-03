@@ -211,6 +211,7 @@ internal fun previewPeerContent(trust: TrustLevel = TrustLevel.Trusted) = PeerDe
     title = PeerTitleUi.Name("Thandi"),
     isGhostPeer = false,
     fingerprint = PreviewPeerFingerprint,
+    avatarKeyHex = PreviewPeerFingerprint.hex,
     trust = trust,
     presence = PeerPresenceUi.Connected,
     lastSeenAt = PREVIEW_NOW - 3 * 60_000L,

@@ -80,6 +80,7 @@ class PeerDetailViewModel(
             title = peerTitleOf(record.displayName, record.fingerprint, peerId),
             isGhostPeer = GhostHandle.isGhostHandle(record.displayName),
             fingerprint = record.fingerprint?.toUi(),
+            avatarKeyHex = record.avatarKeyHex,
             trust = record.visibility.toTrustLevel(),
             presence = presence,
             lastSeenAt = record.lastSeenAt,

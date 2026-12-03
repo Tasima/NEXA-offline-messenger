@@ -242,7 +242,7 @@ private fun ControlPanelScreenPreview() {
                 bluetooth = RadioState.On,
                 wifi = RadioState.Off,
                 connected = listOf(
-                    ConnectedPeerUi("d1", "d1", "e1", PeerLabelUi(UiText.Raw("Thandi"), false, UiText.Raw("A1B2 C3D4 E5F6 0718"), true, fp, false)),
+                    ConnectedPeerUi("d1", "d1", "e1", PeerLabelUi(UiText.Raw("Thandi"), false, UiText.Raw("A1B2 C3D4 E5F6 0718"), true, fp, false, fp)),
                 ),
                 power = PowerCardUi(batteryPercent = 64, profile = PowerUi.Normal),
                 queue = QueueSummaryUi(queued = 1, forwarded = 2, carryingForOthers = 3),

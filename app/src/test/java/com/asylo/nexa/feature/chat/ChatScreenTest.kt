@@ -55,6 +55,7 @@ class ChatScreenTest {
         titleIsFingerprint = false,
         shortFingerprint = "7F3A 9C12 4B8E 0D1F",
         fingerprintHex = "7F3A9C124B8E0D1F" + "00".repeat(24),
+        avatarKeyHex = "7F3A9C124B8E0D1F" + "00".repeat(24),
         isGhost = false,
         hasKey = true,
         trust = TrustLevel.Unverified,

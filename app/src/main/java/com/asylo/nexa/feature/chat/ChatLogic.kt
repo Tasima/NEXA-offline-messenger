@@ -69,6 +69,10 @@ object ChatLogic {
         else -> null
     }
 
+    /** A change to TRUSTED from a known, non-trusted visibility (never the first value seen). */
+    fun becameTrusted(previous: PeerVisibility?, current: PeerVisibility): Boolean =
+        previous != null && previous != PeerVisibility.TRUSTED && current == PeerVisibility.TRUSTED
+
     /** "Encrypted" is claimed only once the key store has confirmed the peer's key. */
     fun securityOf(mode: MessagingSecurityMode, block: SendBlock?, key: PeerKeyState): ChatSecurity? = when {
         block != null -> null
@@ -92,6 +96,7 @@ object ChatLogic {
             titleIsFingerprint = label.titleIsFingerprint,
             shortFingerprint = label.fingerprintSubtitle,
             fingerprintHex = keyHex,
+            avatarKeyHex = snapshot?.profileKeyHex,
             isGhost = label.isGhost,
             hasKey = key is PeerKeyState.Present,
             trust = MessagingUiMapper.trustOf(snapshot?.visibility),

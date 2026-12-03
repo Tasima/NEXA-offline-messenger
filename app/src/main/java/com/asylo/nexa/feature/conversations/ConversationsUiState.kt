@@ -23,8 +23,8 @@ enum class MeshBanner { NoAccess, RadiosOff, MeshOff }
 
 /**
  * One conversation row. [title] is the display name, or the Short fingerprint for Ghost and
- * nameless peers ([titleIsFingerprint]). [fingerprintHex] is the full key fingerprint (identicon
- * seed and search), never the key bytes.
+ * nameless peers ([titleIsFingerprint]). [fingerprintHex] is the full fingerprint of the
+ * account's stored profile key (identicon seed, as on every avatar, and search), never the key bytes.
  */
 @Immutable
 data class ConversationRowUi(

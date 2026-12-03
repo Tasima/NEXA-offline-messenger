@@ -44,14 +44,14 @@ import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 import com.asylo.nexa.core.ui.RelativeTime
 import com.asylo.nexa.core.ui.label
-import com.asylo.nexa.core.ui.rememberIdenticonSeed
+import com.asylo.nexa.core.ui.rememberIdenticon
 import com.asylo.nexa.core.ui.spokenLabel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PeerHeader(state: PeerDetailUiState.Content, nowMillis: Long, onCopied: () -> Unit) {
     val colors = NexaTheme.colors
-    val seed = rememberIdenticonSeed(state.fingerprint?.hex)
+    val avatar = rememberIdenticon(state.avatarKeyHex)
     val title = state.title
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -59,7 +59,8 @@ internal fun PeerHeader(state: PeerDetailUiState.Content, nowMillis: Long, onCop
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PeerAvatar(
-            seed = seed,
+            seed = avatar.seed,
+            modifier = avatar.modifier,
             size = NexaTheme.dimens.avatarLarge,
             ghost = state.isGhostPeer,
             initials = (title as? PeerTitleUi.Name)?.name,

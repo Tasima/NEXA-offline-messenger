@@ -49,7 +49,7 @@ class NearbyScreenTest {
 
     private fun scrollTo(text: String) = rule.onNode(hasScrollAction()).performScrollToNode(hasText(text))
 
-    private fun label(name: String) = PeerLabelUi(UiText.Raw(name), false, UiText.Raw("7F3A 9C12 4B8E 0D1F"), true, null, false)
+    private fun label(name: String) = PeerLabelUi(UiText.Raw(name), false, UiText.Raw("7F3A 9C12 4B8E 0D1F"), true, null, false, null)
 
     @Test
     fun permission_gate_offers_allow_or_settings() {

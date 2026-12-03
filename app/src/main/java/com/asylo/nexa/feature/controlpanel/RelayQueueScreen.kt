@@ -209,7 +209,7 @@ private fun CarryingCard(count: Int) {
 @Composable
 private fun RelayQueueScreenPreview() {
     val now = 1_700_000_000_000L
-    val label = PeerLabelUi(UiText.Raw("Thandi"), false, UiText.Raw("A1B2 C3D4 E5F6 0718"), true, null, false)
+    val label = PeerLabelUi(UiText.Raw("Thandi"), false, UiText.Raw("A1B2 C3D4 E5F6 0718"), true, null, false, null)
     fun bundle(id: String, state: DeliveryIndicator, ageMin: Long) = QueuedBundleUi(
         bundleId = id,
         destinationId = "d1",

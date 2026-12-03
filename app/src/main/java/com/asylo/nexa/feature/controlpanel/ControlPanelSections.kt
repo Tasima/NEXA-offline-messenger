@@ -37,7 +37,7 @@ import com.asylo.nexa.core.designsystem.component.statusbar.PowerProfileIndicato
 import com.asylo.nexa.core.designsystem.icon.NexaIcon
 import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
-import com.asylo.nexa.core.ui.rememberIdenticonSeed
+import com.asylo.nexa.core.ui.rememberIdenticon
 
 /**
  * Mesh summary ("Visible · Scanning · 2 connected · 5 nearby"), the wavy indicator while
@@ -201,8 +201,10 @@ fun ConnectedPeerRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val avatar = rememberIdenticon(label.avatarKeyHex)
         PeerAvatar(
-            seed = rememberIdenticonSeed(label.fingerprintHex),
+            seed = avatar.seed,
+            modifier = avatar.modifier,
             presence = !peer.identifying,
             ghost = label.isGhost,
             initials = if (peer.identifying) "?" else title,

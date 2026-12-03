@@ -137,22 +137,22 @@ class NearbyMapperTest {
     @Test
     fun labels_follow_the_identity_display_rules() {
         val fp = KeyFingerprint.of(key(3))
-        val named = PeerLabels.of("d1", "Amara", key(3))
+        val named = PeerLabels.of("d1", "Amara", key(3), key(3))
         assertEquals(UiText.Raw("Amara"), named.title)
         assertEquals(UiText.Raw(fp.short), named.subtitle)
         assertTrue(named.subtitleIsFingerprint)
         assertEquals(fp.hex, named.fingerprintHex)
 
-        val ghost = PeerLabels.of("d2", "ghost-0a1b2c3d4e", key(3))
+        val ghost = PeerLabels.of("d2", "ghost-0a1b2c3d4e", key(3), key(3))
         assertEquals(UiText.Raw(fp.short), ghost.title)
         assertTrue(ghost.titleIsFingerprint)
         assertTrue(ghost.isGhost)
         assertEquals(UiText.Res(R.string.nearby_peer_ghost), ghost.subtitle)
 
-        val noKey = PeerLabels.of("d3", "Ben", null)
+        val noKey = PeerLabels.of("d3", "Ben", null, null)
         assertEquals(UiText.Res(R.string.nearby_peer_no_key), noKey.subtitle)
 
-        val unknown = PeerLabels.of("3f2a91c0-1b2c-4d5e", null, null)
+        val unknown = PeerLabels.of("3f2a91c0-1b2c-4d5e", null, null, null)
         assertEquals(UiText.Res(R.string.nearby_peer_device, "3F2A 91C0"), unknown.title)
 
         val unidentified = PeerLabels.unidentified("  ")

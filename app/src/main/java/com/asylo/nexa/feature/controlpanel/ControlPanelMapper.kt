@@ -84,7 +84,12 @@ object ControlPanelMapper {
                     key = deviceId,
                     deviceId = deviceId,
                     endpointId = entity?.endpointId,
-                    label = PeerLabels.of(deviceId, profile?.displayName ?: entity?.deviceDisplayName, profile?.publicKey ?: entity?.publicKey),
+                    label = PeerLabels.of(
+                        deviceId = deviceId,
+                        displayName = profile?.displayName ?: entity?.deviceDisplayName,
+                        publicKey = profile?.publicKey ?: entity?.publicKey,
+                        profileKey = profile?.publicKey,
+                    ),
                 )
             }
             .sortedBy { peer -> ((peer.label.title as? UiText.Raw)?.value ?: peer.key).lowercase(Locale.ROOT) }

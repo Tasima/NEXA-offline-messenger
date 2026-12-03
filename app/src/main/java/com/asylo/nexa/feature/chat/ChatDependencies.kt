@@ -12,8 +12,9 @@ import java.util.WeakHashMap
 
 /**
  * What [ChatViewModel] is built from. [ChatRoute] builds it from `LocalFeatureDependencies` inside
- * the ViewModel initializer, so nothing (no transport, key store or libsodium) is touched before a
- * chat opens, and tests that provide fake [FeatureDependencies] get fakes here too.
+ * the ViewModel initializer, so the chat reads none of these getters (key store, messaging engine)
+ * before a chat opens (the shell has already read some; see [FeatureDependencies]), and tests that
+ * provide fake [FeatureDependencies] get fakes here too.
  *
  * [outbox] must be shared by every chat of the process (it outlives each Chat screen).
  */

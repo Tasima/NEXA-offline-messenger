@@ -13,6 +13,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.asylo.nexa.R
@@ -31,6 +32,9 @@ import kotlinx.coroutines.launch
  *   with the incoming-messages disclaimer; [Security settings] -> [onOpenSafety].
  * - Composer gates: not trusted [Verify & trust] -> [onVerifyPeer], [Use Open mode] ->
  *   [onOpenSafety]; no key [Connect now]; blocked [Unblock].
+ * - Both Verify paths ([Verify & trust], Message info [Verify]) dispatch
+ *   [ChatAction.VerifyOpened] before [onVerifyPeer], so "<name> is trusted" shows here when the
+ *   chat is back; [onOpenPeer] does not (PeerDetail announces its own).
  * - Optimistic sends, "Not sent · reason" + Retry, Message info and Relay window sheets.
  * - The draft lives in a saveable `TextFieldState` (route args are passed explicitly; no
  *   SavedStateHandle per entry).
@@ -76,8 +80,21 @@ fun ChatRoute(
         }
     }
 
-    val navigation = remember(onBack, onOpenPeer, onOpenSafety, onVerifyPeer) {
-        ChatNavigation(onBack = onBack, onOpenPeer = onOpenPeer, onOpenSafety = onOpenSafety, onVerifyPeer = onVerifyPeer)
+    // Only Verify opened from here is announced on return; PeerDetail (header, (i)) announces its own.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onAction(ChatAction.ScreenResumed)
+        onPauseOrDispose { }
+    }
+    val navigation = remember(viewModel, onBack, onOpenPeer, onOpenSafety, onVerifyPeer) {
+        ChatNavigation(
+            onBack = onBack,
+            onOpenPeer = onOpenPeer,
+            onOpenSafety = onOpenSafety,
+            onVerifyPeer = {
+                viewModel.onAction(ChatAction.VerifyOpened)
+                onVerifyPeer()
+            },
+        )
     }
     ChatScreen(
         state = state,
