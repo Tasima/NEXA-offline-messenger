@@ -56,7 +56,7 @@ class ForegroundNotificationTest {
     fun tap_opens_conversations_in_main_activity_through_an_immutable_intent() {
         val pending = ForegroundNotification.build(context, ForegroundNotificationContent.Standard).contentIntent
         val shadow = shadowOf(pending)
-        assertTrue(shadow.isActivityIntent)
+        assertTrue(pending.isActivity)
         assertTrue(shadow.flags and PendingIntent.FLAG_IMMUTABLE != 0)
         assertTrue(shadow.flags and PendingIntent.FLAG_UPDATE_CURRENT != 0)
         val intent = shadow.savedIntent
