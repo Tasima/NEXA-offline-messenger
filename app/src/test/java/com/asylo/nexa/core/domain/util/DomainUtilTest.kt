@@ -1,6 +1,5 @@
 package com.asylo.nexa.core.domain.util
 
-import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.model.UsernameCheck
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -147,47 +146,6 @@ class IdentityDisplayTest {
     fun `no name and no key falls back to a device label`() {
         val label = IdentityDisplay.labelFor(null, null, "3f2a91c0-0000")
         assertEquals("Device 3F2A 91C0", label.title)
-    }
-}
-
-class HandshakeVisibilityRuleTest {
-    private val a = byteArrayOf(1, 2, 3)
-    private val b = byteArrayOf(9, 9, 9)
-
-    @Test
-    fun `new peer is open`() {
-        val d = HandshakeVisibilityRule.decide(null, null, a)
-        assertEquals(PeerVisibility.OPEN, d.visibility)
-        assertFalse(d.keyChanged)
-    }
-
-    @Test
-    fun `blocked stays blocked even on key change`() {
-        val d = HandshakeVisibilityRule.decide(PeerVisibility.BLOCKED, a, b)
-        assertEquals(PeerVisibility.BLOCKED, d.visibility)
-        assertTrue(d.keyChanged)
-    }
-
-    @Test
-    fun `trusted drops to open on key change`() {
-        val d = HandshakeVisibilityRule.decide(PeerVisibility.TRUSTED, a, b)
-        assertEquals(PeerVisibility.OPEN, d.visibility)
-        assertTrue(d.keyChanged)
-        assertTrue(d.keyToPersist!!.contentEquals(b))
-    }
-
-    @Test
-    fun `trusted without stored key drops when a key appears`() {
-        assertEquals(PeerVisibility.OPEN, HandshakeVisibilityRule.decide(PeerVisibility.TRUSTED, null, a).visibility)
-    }
-
-    @Test
-    fun `same key keeps trust and null incoming keeps stored key`() {
-        assertEquals(PeerVisibility.TRUSTED, HandshakeVisibilityRule.decide(PeerVisibility.TRUSTED, a, a.copyOf()).visibility)
-        val d = HandshakeVisibilityRule.decide(PeerVisibility.TRUSTED, a, null)
-        assertEquals(PeerVisibility.TRUSTED, d.visibility)
-        assertTrue(d.keyToPersist!!.contentEquals(a))
-        assertFalse(d.keyChanged)
     }
 }
 

@@ -823,10 +823,10 @@ class NearbyService(
             schedulePurge()
 
             // Key-change invalidation (S1/F4): a different key for a known device revokes every
-            // cached secret before the new key is stored.
+            // cached secret before the new key is stored. The store is phone-wide, so this runs
+            // even while signed out; trust is decided per account below.
             val storedKey = keyManager.getPeerPublicKey(remoteDeviceId)
-            val keyReplaced = publicKey != null && storedKey != null && !publicKey.contentEquals(storedKey)
-            if (keyReplaced) {
+            if (HandshakeVisibilityRule.revokesDeviceKey(storedKey, publicKey)) {
                 DataLog.w(TAG, "A peer's public key changed; revoking its cached keys")
                 keyManager.removePeerKey(remoteDeviceId)
             }
@@ -848,12 +848,14 @@ class NearbyService(
                 try {
                     val ownerId = this@NearbyService.resolveOwnerUserId() ?: return@launch
                     val existing = databaseRepository.getPeerProfile(remoteDeviceId, ownerId)
+                    // This account's row key first, then the phone-wide store (see the rule's KDoc).
                     val decision = HandshakeVisibilityRule.decide(
                         existing = existing?.visibility,
-                        storedKey = storedKey ?: existing?.publicKey,
+                        accountKey = existing?.publicKey,
+                        deviceStoreKey = storedKey,
                         incomingKey = publicKey
                     )
-                    if (keyReplaced || decision.keyChanged) {
+                    if (decision.keyChanged) {
                         state.markKeyChanged(remoteDeviceId)
                     }
                     databaseRepository.upsertPeerProfile(
