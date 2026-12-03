@@ -10,8 +10,10 @@ import com.asylo.nexa.core.domain.model.PeerVisibility
  * - the **account key** is the `public_key` of the signed-in account's own `peers` row: the key
  *   this account last saw in a handshake, or the key it compared when trusting (trust is per account).
  *
- * Trust is decided against both, the account key first, so a key the store learnt while this
- * account wasn't looking (signed out, or another account was signed in) never inherits its trust.
+ * Trust is decided against both, the account key first, so a key the store learnt without this
+ * account's row being updated (a handshake while nobody was signed in, or whose row write failed)
+ * never inherits its trust. A handshake under another account leaves no stale row behind: it
+ * replaces this account's row outright (the gap below).
  *
  * Known gap (needs a schema change, not allowed): `peers` has `device_id` as its only primary key,
  * so a handshake under another account replaces this account's row for that device (owner, key
@@ -23,7 +25,11 @@ object HandshakeVisibilityRule {
         val visibility: PeerVisibility,
         /** What this account's row stores: the incoming key, else the account key it already had. */
         val keyToPersist: ByteArray?,
-        /** The incoming key differs from the account key or from the device-store key. */
+        /**
+         * The incoming key differs from the account key or from the device-store key, or it is the
+         * first key for a row trusted without one. Every trust reset is reported, so the trust UI
+         * (`keyChangedPeers`) can explain it.
+         */
         val keyChanged: Boolean,
     )
 
@@ -47,7 +53,8 @@ object HandshakeVisibilityRule {
      *   device-store key (for example: row trusted with K1, store already holding K2 from a handshake
      *   made while signed out, K2 arrives: K2 was never compared, so trust goes).
      * - TRUSTED drops to OPEN when a key appears for a row trusted without one: trust is only ever
-     *   for the key that was compared, and no key was recorded for this account's trust.
+     *   for the key that was compared, and no key was recorded for this account's trust. This is
+     *   reported as a key change too, so the reset never happens silently.
      */
     fun decide(
         existing: PeerVisibility?,
@@ -56,13 +63,14 @@ object HandshakeVisibilityRule {
         incomingKey: ByteArray?,
     ): Decision {
         val keyToPersist = incomingKey ?: accountKey
+        val unrecordedTrust = existing == PeerVisibility.TRUSTED && accountKey == null && incomingKey != null
         val keyChanged = PeerKeyRules.differs(incomingKey, accountKey) ||
-            PeerKeyRules.differs(incomingKey, deviceStoreKey)
+            PeerKeyRules.differs(incomingKey, deviceStoreKey) ||
+            unrecordedTrust
         val visibility = when {
             existing == null -> PeerVisibility.OPEN
             existing == PeerVisibility.BLOCKED -> PeerVisibility.BLOCKED
-            existing == PeerVisibility.TRUSTED && (keyChanged || (accountKey == null && incomingKey != null)) ->
-                PeerVisibility.OPEN
+            existing == PeerVisibility.TRUSTED && keyChanged -> PeerVisibility.OPEN
             else -> existing
         }
         return Decision(visibility, keyToPersist, keyChanged)

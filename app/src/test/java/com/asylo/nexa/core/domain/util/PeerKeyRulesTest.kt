@@ -73,15 +73,34 @@ class HandshakeVisibilityRuleTest {
     }
 
     @Test
-    fun `trusted without any key drops when a key appears`() {
-        assertEquals(PeerVisibility.OPEN, decide(PeerVisibility.TRUSTED, null, null, K1).visibility)
+    fun `trusted without any key drops when a key appears, reported as a key change`() {
+        val d = decide(PeerVisibility.TRUSTED, null, null, K1)
+        assertEquals(PeerVisibility.OPEN, d.visibility)
+        assertTrue(d.keyChanged)
     }
 
     @Test
     fun `trusted without an account key drops even when the store already holds that key`() {
+        // The reset is flagged, so the trust UI explains why the Trusted badge went away.
         val d = decide(PeerVisibility.TRUSTED, null, K1, K1)
         assertEquals(PeerVisibility.OPEN, d.visibility)
+        assertTrue(d.keyChanged)
+        assertTrue(d.keyToPersist!!.contentEquals(K1))
+    }
+
+    @Test
+    fun `an open row receiving its first key is not a key change`() {
+        val d = decide(PeerVisibility.OPEN, null, K1, K1.copyOf())
+        assertEquals(PeerVisibility.OPEN, d.visibility)
         assertFalse(d.keyChanged)
+    }
+
+    @Test
+    fun `a trusted row without a key and no incoming key keeps its state quietly`() {
+        val d = decide(PeerVisibility.TRUSTED, null, K1, null)
+        assertEquals(PeerVisibility.TRUSTED, d.visibility)
+        assertFalse(d.keyChanged)
+        assertNull(d.keyToPersist)
     }
 
     @Test
