@@ -89,8 +89,6 @@ class NexaApp : Application() {
         AppModule.sessionController.adoptActiveUserId(userId)
     }
 
-    fun getMessagingSecurityMode(): MessagingSecurityMode = sessionManager.getMessagingSecurityMode()
-
     fun applyMessagingSecurityMode(mode: MessagingSecurityMode) {
         val requirement = if (mode == MessagingSecurityMode.REQUIRE_TRUSTED) {
             PeerVisibility.TRUSTED
@@ -98,11 +96,6 @@ class NexaApp : Application() {
             PeerVisibility.OPEN
         }
         dtnMessageManager.updateDefaultVisibilityRequirement(requirement)
-    }
-
-    fun updateMessagingSecurityMode(mode: MessagingSecurityMode) {
-        sessionManager.setMessagingSecurityMode(mode)
-        applyMessagingSecurityMode(mode)
     }
 
     fun ensureMessagingServiceStarted() {
@@ -149,26 +142,14 @@ class NexaApp : Application() {
         }
     }
 
-    /** Starts advertising, discovery and the foreground service. Requires [ensureCoreInitialized]. */
-    fun startMesh() {
-        startNearbyServices()
-        ensureMessagingServiceStarted()
-    }
-
-    /** Legacy entry point: always initialises the core and (re)starts the mesh (F1). */
-    fun initializeServicesAfterPermissions() {
-        ensureCoreInitialized()
-        startMesh()
-    }
-
-    fun startNearbyServices(deviceName: String? = null, advertise: Boolean = true, discover: Boolean = true) {
-        // Siyabonga: wraps every entry point that needs active advertising; avoids duplicate start when activity resumes.
+    /** Starts advertising and/or discovery. Requires [ensureCoreInitialized] (MeshController calls both). */
+    fun startNearbyServices(advertise: Boolean = true, discover: Boolean = true) {
         if (!coreInitialized) {
-            Log.w(TAG, "Services not initialized yet. Call initializeServicesAfterPermissions() first.")
+            Log.w(TAG, "Services not initialized yet. Call ensureCoreInitialized() first.")
             return
         }
         appScope.launch {
-            val advertisingName = deviceName ?: resolveAdvertisingName()
+            val advertisingName = resolveAdvertisingName()
             withContext(Dispatchers.Main) {
                 try {
                     if (advertise) {
@@ -197,19 +178,6 @@ class NexaApp : Application() {
         Log.e(TAG, "Unable to determine local display name", t)
         null
     }?.takeIf { it.isNotBlank() } ?: FALLBACK_ADVERTISING_NAME
-
-    fun stopNearbyServices() {
-        if (!coreInitialized) {
-            return
-        }
-        try {
-            nearbyService.stopAdvertising()
-            nearbyService.stopDiscovery()
-            Log.d(TAG, "Nearby services stopped")
-        } catch (e: Exception) {
-            Log.e(TAG, "Error stopping nearby services", e)
-        }
-    }
 
     fun isSystemReady(): Boolean = coreInitialized
 
