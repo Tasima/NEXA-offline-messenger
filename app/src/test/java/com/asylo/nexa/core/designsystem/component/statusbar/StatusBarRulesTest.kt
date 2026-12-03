@@ -63,6 +63,18 @@ class StatusBarRulesTest {
     }
 
     @Test
+    fun overridesAreLabelledAndOnlyAMeshThatCannotRunWarns() {
+        assertEquals(R.string.status_override_no_access, overrideLabelRes(ConnectivityOverride.NoAccess))
+        assertEquals(R.string.status_override_mesh_off, overrideLabelRes(ConnectivityOverride.MeshOff))
+        assertEquals(R.string.status_override_mesh_starting, overrideLabelRes(ConnectivityOverride.MeshStarting))
+        assertTrue(ConnectivityOverride.NoAccess.isWarning())
+        assertTrue(ConnectivityOverride.MeshOff.isWarning())
+        assertFalse(ConnectivityOverride.MeshStarting.isWarning())
+        assertEquals(NexaIcons.Warning, overrideIcon(ConnectivityOverride.MeshOff))
+        assertEquals(NexaIcons.HourglassBottom, overrideIcon(ConnectivityOverride.MeshStarting))
+    }
+
+    @Test
     fun connectedCountHiddenAtZero() {
         assertFalse(showConnectedCount(0))
         assertTrue(showConnectedCount(1))

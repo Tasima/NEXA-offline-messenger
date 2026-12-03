@@ -2,8 +2,12 @@
 package com.asylo.nexa.shell
 
 import com.asylo.nexa.NexaApp
+import com.asylo.nexa.core.domain.model.ConnectivityState
+import com.asylo.nexa.core.domain.model.NetworkingEvent
 import com.asylo.nexa.core.permissions.PermissionUtils
 import com.asylo.nexa.di.AppModule
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 class NexaAppMeshHost(private val app: NexaApp) : MeshHost {
     override fun isSignedIn(): Boolean = AppModule.sessionController.activeUserId.value != null
@@ -35,4 +39,12 @@ class NexaAppMeshHost(private val app: NexaApp) : MeshHost {
     override fun ensureMessagingService() = app.ensureMessagingServiceStarted()
 
     override fun stopMessagingService() = app.stopMessagingService()
+
+    /** Nearby publishes advertising/discovery success here once its start task completes. */
+    override val connectivity: StateFlow<ConnectivityState>
+        get() = AppModule.nearbyService.connectivity
+
+    /** Nearby emits AdvertisingFailed / DiscoveryFailed here when a start task fails. */
+    override val transportEvents: Flow<NetworkingEvent>
+        get() = AppModule.nearbyService.events
 }

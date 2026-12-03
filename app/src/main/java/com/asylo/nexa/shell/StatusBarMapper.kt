@@ -17,9 +17,11 @@ import com.asylo.nexa.core.domain.model.MeshStatus
  *   Normal. Unknown battery level never reads as low.
  * - Radios: a disabled or unknown radio is Off; an enabled one is Active while the mesh advertises
  *   or discovers, otherwise Idle. Tor is always Unavailable (not in this build).
- * - Override: missing Nearby permissions -> NoAccess; otherwise a failed mesh, or one that is
- *   neither advertising, discovering, starting nor connected -> MeshOff. Connectivity is read
- *   from the transport, so radios started by the legacy screens also count.
+ * - Override: missing Nearby permissions -> NoAccess; otherwise none while the mesh advertises,
+ *   discovers or is connected; MeshStarting while the controller waits for the radios to confirm
+ *   (so a cold start or Restart radios never flashes "Mesh off"); else MeshOff (failed, stopped,
+ *   or running with no radio work). Connectivity is read from the transport, so radios started by
+ *   the legacy screens also count.
  * - Battery impact is an estimate: Low with no radio work, Moderate with one of advertising /
  *   discovery, High with both.
  */
@@ -78,8 +80,8 @@ object StatusBarMapper {
         val working = connectivity.isAdvertising || connectivity.isDiscovering ||
             connectedCountOf(connectivity) > 0
         return when {
-            mesh.phase is MeshPhase.Failed && !working -> ConnectivityOverride.MeshOff
-            working || mesh.phase == MeshPhase.Starting -> null
+            working -> null
+            mesh.phase == MeshPhase.Starting -> ConnectivityOverride.MeshStarting
             else -> ConnectivityOverride.MeshOff
         }
     }
