@@ -49,7 +49,7 @@ import com.asylo.nexa.core.ui.messaging.MessagingUiMapper
 import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
 import com.asylo.nexa.core.ui.messaging.formatListTimestamp
 import com.asylo.nexa.core.ui.messaging.toPresenceState
-import com.asylo.nexa.core.ui.rememberIdenticonSeed
+import com.asylo.nexa.core.ui.rememberIdenticon
 
 /**
  * A merged row node. Tap opens the chat; long-press and the "Peer details" custom action open
@@ -84,9 +84,10 @@ internal fun ConversationRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val seed = rememberIdenticonSeed(row.fingerprintHex)
+        val avatar = rememberIdenticon(row.fingerprintHex)
         PeerAvatar(
-            seed = seed,
+            seed = avatar.seed,
+            modifier = avatar.modifier,
             presence = if (row.presence == PeerPresenceUi.Connected) true else null,
             ghost = row.isGhost,
             initials = row.title.take(1),

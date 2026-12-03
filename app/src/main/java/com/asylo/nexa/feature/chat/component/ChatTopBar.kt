@@ -41,7 +41,7 @@ import com.asylo.nexa.core.designsystem.component.nexaFocusRing
 import com.asylo.nexa.core.designsystem.icon.NexaIcon
 import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
-import com.asylo.nexa.core.ui.rememberIdenticonSeed
+import com.asylo.nexa.core.ui.rememberIdenticon
 import com.asylo.nexa.feature.chat.ChatSecurity
 import com.asylo.nexa.feature.chat.PeerHeaderUi
 import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
@@ -85,9 +85,10 @@ internal fun ChatTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val seed = rememberIdenticonSeed(peer.avatarKeyHex)
+            val avatar = rememberIdenticon(peer.avatarKeyHex)
             PeerAvatar(
-                seed = seed,
+                seed = avatar.seed,
+                modifier = avatar.modifier,
                 presence = if (peer.presence == PeerPresenceUi.Connected) true else null,
                 ghost = peer.isGhost,
                 initials = peer.title.take(1),

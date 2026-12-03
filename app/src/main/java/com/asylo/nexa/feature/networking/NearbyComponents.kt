@@ -48,7 +48,7 @@ import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 import com.asylo.nexa.core.ui.RelativeTime
 import com.asylo.nexa.core.ui.label
-import com.asylo.nexa.core.ui.rememberIdenticonSeed
+import com.asylo.nexa.core.ui.rememberIdenticon
 import com.asylo.nexa.core.ui.rememberNow
 
 /** Which section a row sits in: it decides the trailing action. */
@@ -176,8 +176,10 @@ fun NearbyPeerRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val avatar = rememberIdenticon(label.avatarKeyHex)
         PeerAvatar(
-            seed = rememberIdenticonSeed(label.avatarKeyHex),
+            seed = avatar.seed,
+            modifier = avatar.modifier,
             presence = if (kind == NearbyRowKind.Connected) true else null,
             ghost = label.isGhost,
             initials = if (kind == NearbyRowKind.Unidentified) "?" else title,

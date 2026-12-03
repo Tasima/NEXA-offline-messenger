@@ -37,7 +37,7 @@ import com.asylo.nexa.core.designsystem.component.nexaFocusRing
 import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
-import com.asylo.nexa.core.ui.rememberIdenticonSeed
+import com.asylo.nexa.core.ui.rememberIdenticon
 
 /** Test tag on the sheet's content column. */
 const val NEW_CHAT_SHEET_TAG = "new_chat_sheet"
@@ -128,9 +128,10 @@ private fun ContactRow(contact: ContactRowUi, nowMillis: Long, onClick: () -> Un
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val seed = rememberIdenticonSeed(contact.fingerprintHex)
+        val avatar = rememberIdenticon(contact.fingerprintHex)
         PeerAvatar(
-            seed = seed,
+            seed = avatar.seed,
+            modifier = avatar.modifier,
             presence = if (contact.presence == PeerPresenceUi.Connected) true else null,
             ghost = contact.isGhost,
             initials = contact.title.take(1),

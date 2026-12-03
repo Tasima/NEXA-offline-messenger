@@ -13,7 +13,7 @@ import com.asylo.nexa.core.ui.UiText
  *
  * @property subtitleIsFingerprint render [subtitle] in the monospace fingerprint style.
  * @property fingerprintHex the key the title or subtitle shows.
- * @property avatarKeyHex identicon seed only (`rememberIdenticonSeed`, core/ui): the fingerprint
+ * @property avatarKeyHex identicon seed only (`rememberIdenticon`, core/ui): the fingerprint
  *   hex of the signed-in account's stored profile key, never a key only the transport reported, so
  *   the avatar matches every other screen. Null (no identicon) without a profile key. No default:
  *   every label states its avatar key, so a new call site can't drop to the neutral avatar silently.
