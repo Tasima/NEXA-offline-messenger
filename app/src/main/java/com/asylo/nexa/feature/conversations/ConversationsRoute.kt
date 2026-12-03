@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.asylo.nexa.core.permissions.PermissionGroup
 import com.asylo.nexa.core.permissions.rememberPermissionGranted
+import com.asylo.nexa.di.LocalFeatureDependencies
 
 /**
  * Chats tab root (blueprint 5.5). The shell draws the GlobalStatusBar above and the navigation
@@ -41,10 +42,10 @@ fun ConversationsRoute(
     onFixPermissions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val provided = LocalConversationsDependencies.current
+    val features = LocalFeatureDependencies.current
     val nearbyGranted = rememberPermissionGranted(PermissionGroup.Nearby)
     val viewModel: ConversationsViewModel = viewModel(
-        factory = ConversationsViewModel.factory(provided, nearbyGranted),
+        factory = ConversationsViewModel.factory(features, nearbyGranted),
     )
     LaunchedEffect(viewModel, nearbyGranted) {
         viewModel.onAction(ConversationsAction.NearbyPermissionChanged(nearbyGranted))

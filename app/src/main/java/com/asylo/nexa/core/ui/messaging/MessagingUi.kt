@@ -99,14 +99,6 @@ object MessagingUiMapper {
             connectivity.connectedDeviceIds.isNotEmpty() || connectivity.connectedEndpointIds.isNotEmpty()
         return if (working || mesh.phase == MeshPhase.Starting) null else MeshProblem.MeshOff
     }
-
-    /** Bytes of a fingerprint's hex, used only as a deterministic identicon seed. */
-    fun identiconSeed(fingerprintHex: String?): ByteArray? =
-        fingerprintHex
-            ?.chunked(2)
-            ?.mapNotNull { it.toIntOrNull(16)?.toByte() }
-            ?.toByteArray()
-            ?.takeIf { it.isNotEmpty() }
 }
 
 /** Label for this presence at [nowMillis], or null when nothing honest can be said. */

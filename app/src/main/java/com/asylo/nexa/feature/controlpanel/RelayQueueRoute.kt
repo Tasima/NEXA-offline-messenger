@@ -8,7 +8,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.asylo.nexa.feature.networking.ConnectivityDependencies
+import com.asylo.nexa.di.FeatureDependencies
+import com.asylo.nexa.di.LocalFeatureDependencies
 
 /**
  * Relay queue (blueprint 5.14; [RelayQueueScreen]).
@@ -24,14 +25,14 @@ fun RelayQueueRoute(
     onOpenChat: (peerId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val viewModel: RelayQueueViewModel = viewModel(factory = relayQueueViewModelFactory)
+    val features = LocalFeatureDependencies.current
+    val viewModel: RelayQueueViewModel = viewModel(factory = relayQueueViewModelFactory(features))
     val state by viewModel.state.collectAsStateWithLifecycle()
     RelayQueueScreen(state = state, onBack = onBack, onOpenChat = onOpenChat, modifier = modifier)
 }
 
-private val relayQueueViewModelFactory = viewModelFactory {
+private fun relayQueueViewModelFactory(features: FeatureDependencies) = viewModelFactory {
     initializer {
-        val deps = ConnectivityDependencies.current
-        RelayQueueViewModel(messaging = deps.messaging(), networking = deps.networking())
+        RelayQueueViewModel(messaging = features.messagingRepository, networking = features.networkingRepository)
     }
 }

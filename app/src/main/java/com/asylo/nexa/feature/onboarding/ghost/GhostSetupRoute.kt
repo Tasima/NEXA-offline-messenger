@@ -1,13 +1,8 @@
 // GhostSetupRoute - Entry point of Ghost identity creation / resume.
 package com.asylo.nexa.feature.onboarding.ghost
 
-import android.app.Activity
-import android.os.Build
-import android.view.WindowManager
-import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -21,7 +16,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.asylo.nexa.core.designsystem.theme.NexaIdentityMode
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 import com.asylo.nexa.core.ui.ObserveAsEvents
-import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.core.ui.SecureScreenEffect
+import com.asylo.nexa.di.LocalFeatureDependencies
 import kotlinx.coroutines.launch
 
 /**
@@ -34,21 +30,10 @@ import kotlinx.coroutines.launch
  *   orphaned vault) so the hold is released.
  * - System Back is ignored while Creating; on Ready it enters NEXA (the user is already signed in).
  * - The whole screen is FLAG_SECURE (no screenshots, no Recents thumbnail), as the Intro promises.
- *
- * TODO(P5-merge): shell/NexaRoot.kt calls `OnboardingGraph` from two `when` branches (SignedOut,
- *  and SignedIn while `holdOnboarding`). When `continueAsGhost` signs in, the SignedOut subtree is
- *  disposed and a new graph starts at Welcome (`rememberNexaBackStack` is keyed by composition
- *  position), so this screen's Ready step never shows. Render onboarding from ONE call site:
- *  ```
- *  val signedIn = current as? SessionState.SignedIn
- *  if (current is SessionState.SignedOut || (signedIn != null && holdOnboarding)) {
- *      ScreenSecurityEffect(enabled = signedIn?.account?.type == AccountType.GHOST)
- *      NexaTheme(NexaIdentityMode.Standard, reducedMotion) { OnboardingGraph(authGate, modifier) }
- *  } else when (current) { Loading -> black box; SignedIn -> the existing main-graph branch }
- *  ```
- *  The `ScreenSecurityEffect` line keeps FLAG_SECURE on for the held Ghost session on top of this
- *  screen's own effect. Add a NexaRoot regression test (SignedOut -> GhostSetup -> SignedIn with
- *  the hold set must still show "You're a Ghost") once the shell can render routes over fakes.
+ *   The request is reference-counted ([SecureScreenEffect]): the shell keeps its own one for the
+ *   Ghost session, so leaving this screen (Enter NEXA) never clears the flag.
+ * - Rendered by the shell's single onboarding call site, so the graph survives the sign-in that
+ *   `continueAsGhost` causes and the Ready step shows.
  *
  * @param onBack returns to Welcome.
  * @param onUseStandard opens StandardAuth in Create mode.
@@ -63,9 +48,10 @@ fun GhostSetupRoute(
     onEnter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val features = LocalFeatureDependencies.current
     val viewModel: GhostSetupViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { GhostSetupViewModel(AppModule.sessionRepository, AppModule.identityRepository) }
+            initializer { GhostSetupViewModel(features.sessionRepository, features.identityRepository) }
         },
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -83,7 +69,7 @@ fun GhostSetupRoute(
             }
         }
     }
-    GhostScreenSecurityEffect()
+    SecureScreenEffect(enabled = true)
     NexaTheme(NexaIdentityMode.Ghost, reducedMotion = NexaTheme.motion.reduced) {
         GhostOnboardingScreen(
             state = state,
@@ -97,26 +83,3 @@ fun GhostSetupRoute(
     }
 }
 
-/**
- * FLAG_SECURE plus no Recents screenshot while Ghost setup is on screen (mirrors the shell's
- * `ScreenSecurityEffect`, which features must not depend on). Cleared when the screen leaves; the
- * signed-in graph applies its own effect for Ghost sessions afterwards (Compose runs disposals
- * before new effects, so the flag stays set across the hand-over).
- */
-@Composable
-private fun GhostScreenSecurityEffect() {
-    val activity = LocalActivity.current ?: return
-    DisposableEffect(activity) {
-        activity.setScreenSecure(true)
-        onDispose { activity.setScreenSecure(false) }
-    }
-}
-
-private fun Activity.setScreenSecure(secure: Boolean) {
-    if (secure) {
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-    } else {
-        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-    }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(!secure)
-}

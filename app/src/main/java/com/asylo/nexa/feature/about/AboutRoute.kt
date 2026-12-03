@@ -14,7 +14,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.asylo.nexa.R
-import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.di.LocalFeatureDependencies
 
 /**
  * About (blueprint 5.20). Used in the signed-out graph (from Welcome) and the signed-in graph
@@ -27,9 +27,10 @@ fun AboutRoute(
     onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val features = LocalFeatureDependencies.current
     val viewModel: AboutViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { AboutViewModel(AppModule.sessionRepository, AppModule.identityRepository) }
+            initializer { AboutViewModel(features.sessionRepository, features.identityRepository) }
         },
     )
     val state by viewModel.state.collectAsStateWithLifecycle()

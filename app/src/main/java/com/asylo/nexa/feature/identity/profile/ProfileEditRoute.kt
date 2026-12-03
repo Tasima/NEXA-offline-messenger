@@ -23,7 +23,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.asylo.nexa.R
 import com.asylo.nexa.core.ui.ObserveAsEvents
-import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.di.LocalFeatureDependencies
 import com.asylo.nexa.feature.identity.AndroidIdentityImages
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -50,14 +50,15 @@ fun ProfileEditRoute(
     onChangePassword: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val features = LocalFeatureDependencies.current
     val context = LocalContext.current
     val viewModel: ProfileEditViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
                 ProfileEditViewModel(
-                    session = AppModule.sessionRepository,
-                    accounts = AppModule.accountRepository,
-                    networking = AppModule.networkingRepository,
+                    session = features.sessionRepository,
+                    accounts = features.accountRepository,
+                    networking = features.networkingRepository,
                     images = AndroidIdentityImages(context.applicationContext.contentResolver),
                 )
             }

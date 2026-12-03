@@ -17,7 +17,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.asylo.nexa.R
 import com.asylo.nexa.core.ui.ObserveAsEvents
-import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.di.LocalFeatureDependencies
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -43,15 +43,16 @@ fun YouRoute(
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val features = LocalFeatureDependencies.current
     val context = LocalContext.current
     val viewModel: YouViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
                 YouViewModel(
-                    session = AppModule.sessionRepository,
-                    accounts = AppModule.accountRepository,
-                    identity = AppModule.identityRepository,
-                    deviceId = AppModule.deviceIdProvider,
+                    session = features.sessionRepository,
+                    accounts = features.accountRepository,
+                    identity = features.identityRepository,
+                    deviceId = features.deviceIdProvider,
                     images = AndroidIdentityImages(context.applicationContext.contentResolver),
                 )
             }

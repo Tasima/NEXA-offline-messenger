@@ -8,7 +8,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.di.LocalFeatureDependencies
 
 /**
  * Safety (blueprint 5.16; [SafetyScreen]).
@@ -17,7 +17,7 @@ import com.asylo.nexa.di.AppModule
  *   dialogs; "Verify someone" -> [onVerifySomeone]. Written with
  *   `settingsRepository.setMessagingSecurityMode` (the app applies it to DTN).
  * - SCREEN: Block screenshots (Standard default off; Ghost on and locked) ->
- *   `uiPreferences.setScreenSecurity` (the shell's ScreenSecurityEffect applies FLAG_SECURE).
+ *   `uiPreferences.setScreenSecurity` (the shell's SecureScreenEffect applies FLAG_SECURE).
  * - EMERGENCY: Panic sign-out with HoldToConfirmButton -> `SessionRepository.signOut(PANIC)`;
  *   "Doesn't erase messages; a full wipe isn't available yet." The shell switches to the
  *   signed-out graph by itself.
@@ -29,15 +29,16 @@ fun SafetyRoute(
     onVerifySomeone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val features = LocalFeatureDependencies.current
     val viewModel: SafetyViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
                 SafetyViewModel(
-                    settings = AppModule.settingsRepository,
-                    networking = AppModule.networkingRepository,
-                    messaging = AppModule.messagingRepository,
-                    uiPreferences = AppModule.uiPreferencesRepository,
-                    session = AppModule.sessionRepository,
+                    settings = features.settingsRepository,
+                    networking = features.networkingRepository,
+                    messaging = features.messagingRepository,
+                    uiPreferences = features.uiPreferencesRepository,
+                    session = features.sessionRepository,
                 )
             }
         },

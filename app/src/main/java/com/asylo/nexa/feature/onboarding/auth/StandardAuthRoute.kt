@@ -13,7 +13,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.asylo.nexa.core.ui.ObserveAsEvents
-import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.di.LocalFeatureDependencies
 import kotlinx.coroutines.launch
 
 /**
@@ -36,9 +36,10 @@ fun StandardAuthRoute(
     onGoGhost: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val features = LocalFeatureDependencies.current
     val viewModel: StandardAuthViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { StandardAuthViewModel(AppModule.sessionRepository, startInCreateMode) }
+            initializer { StandardAuthViewModel(features.sessionRepository, startInCreateMode) }
         },
     )
     val state by viewModel.state.collectAsStateWithLifecycle()

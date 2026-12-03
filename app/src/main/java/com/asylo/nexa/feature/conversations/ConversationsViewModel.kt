@@ -12,6 +12,7 @@ import com.asylo.nexa.core.domain.repository.MeshController
 import com.asylo.nexa.core.domain.repository.MessagingRepository
 import com.asylo.nexa.core.domain.repository.NetworkingRepository
 import com.asylo.nexa.core.domain.repository.SessionRepository
+import com.asylo.nexa.di.FeatureDependencies
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -141,10 +142,10 @@ class ConversationsViewModel(
     companion object {
         private const val STOP_TIMEOUT_MS = 5_000L
 
-        /** AppModule getters are only read inside the initializer, i.e. when the ViewModel is first built. */
-        fun factory(provided: ConversationsDependencies?, nearbyPermissionGranted: Boolean) = viewModelFactory {
+        /** [features] getters are only read inside the initializer, i.e. when the ViewModel is first built. */
+        fun factory(features: FeatureDependencies, nearbyPermissionGranted: Boolean) = viewModelFactory {
             initializer {
-                val deps = provided ?: ConversationsDependencies.fromAppModule()
+                val deps = ConversationsDependencies.from(features)
                 ConversationsViewModel(
                     messaging = deps.messaging,
                     networking = deps.networking,

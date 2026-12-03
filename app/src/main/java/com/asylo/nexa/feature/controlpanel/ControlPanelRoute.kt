@@ -16,7 +16,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.asylo.nexa.core.permissions.PermissionGroup
 import com.asylo.nexa.core.permissions.rememberPermissionGranted
 import com.asylo.nexa.core.ui.ObserveAsEvents
-import com.asylo.nexa.feature.networking.ConnectivityDependencies
+import com.asylo.nexa.di.FeatureDependencies
+import com.asylo.nexa.di.LocalFeatureDependencies
 import kotlinx.coroutines.launch
 
 /**
@@ -37,8 +38,9 @@ fun ControlPanelRoute(
     onFixPermissions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val features = LocalFeatureDependencies.current
     val granted = rememberPermissionGranted(PermissionGroup.Nearby)
-    val viewModel: ControlPanelViewModel = viewModel(factory = controlPanelViewModelFactory(granted))
+    val viewModel: ControlPanelViewModel = viewModel(factory = controlPanelViewModelFactory(features, granted))
     LaunchedEffect(granted) { viewModel.onAction(ControlPanelAction.PermissionChanged(granted)) }
 
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -70,15 +72,14 @@ fun ControlPanelRoute(
     )
 }
 
-private fun controlPanelViewModelFactory(nearbyPermissionGranted: Boolean) = viewModelFactory {
+private fun controlPanelViewModelFactory(features: FeatureDependencies, nearbyPermissionGranted: Boolean) = viewModelFactory {
     initializer {
-        val deps = ConnectivityDependencies.current
         ControlPanelViewModel(
-            networking = deps.networking(),
-            mesh = deps.mesh(),
-            deviceStatus = deps.deviceStatus(),
-            messaging = deps.messaging(),
-            selfDeviceId = deps.selfDeviceId,
+            networking = features.networkingRepository,
+            mesh = features.meshController,
+            deviceStatus = features.deviceStatusRepository,
+            messaging = features.messagingRepository,
+            selfDeviceId = features.deviceIdProvider,
             nearbyPermissionGranted = nearbyPermissionGranted,
             locationRequired = locationProviderRequired,
         )

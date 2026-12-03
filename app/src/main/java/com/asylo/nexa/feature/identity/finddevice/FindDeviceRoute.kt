@@ -14,7 +14,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.asylo.nexa.core.ui.ObserveAsEvents
-import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.di.LocalFeatureDependencies
 import kotlinx.coroutines.launch
 
 /**
@@ -39,16 +39,17 @@ fun FindDeviceRoute(
     onOpenNearby: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val features = LocalFeatureDependencies.current
     val context = LocalContext.current
     val viewModel: FindDeviceViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
                 FindDeviceViewModel(
                     deviceId = deviceId,
-                    session = AppModule.sessionRepository,
-                    networking = AppModule.networkingRepository,
-                    peers = AppModule.peerRepository,
-                    settings = AppModule.settingsRepository,
+                    session = features.sessionRepository,
+                    networking = features.networkingRepository,
+                    peers = features.peerRepository,
+                    settings = features.settingsRepository,
                 )
             }
         },

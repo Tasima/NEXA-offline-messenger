@@ -22,6 +22,7 @@ import com.asylo.nexa.core.ui.messaging.MeshProblem
 import com.asylo.nexa.core.ui.messaging.MessageDays
 import com.asylo.nexa.core.ui.messaging.MessagingUiMapper
 import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
+import com.asylo.nexa.di.FeatureDependencies
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -72,6 +73,10 @@ private data class ScreenInputs(
  *   status bar while the keyboard is up.
  * - The peer key is read from the key store on [ioDispatcher] whenever the stored profile, the
  *   key-changed set or a connection attempt may have changed it.
+ * - Verify can be opened from here ("Verify & trust"). When the peer becomes TRUSTED while this
+ *   chat exists, "<name> is trusted" is announced: the watch runs in `viewModelScope`, not in the
+ *   UI state, so a change made while Verify is on top is caught and the snackbar event waits in
+ *   the channel until the chat is visible again.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModel(
@@ -133,6 +138,10 @@ class ChatViewModel(
             .distinctUntilChanged()
 
     private val screenInputs: Flow<ScreenInputs> = combine(sheet, bannerCollapsed, connecting, meshBanner, ::ScreenInputs)
+
+    init {
+        announceWhenTrusted()
+    }
 
     val state: StateFlow<ChatUiState> = combine(
         messages,
@@ -260,6 +269,21 @@ class ChatViewModel(
         }
     }
 
+    /** Announces a change to TRUSTED (from a known, non-trusted visibility) while this chat exists. */
+    private fun announceWhenTrusted() {
+        viewModelScope.launch {
+            var previous: PeerVisibility? = null
+            snapshot.collect { snap ->
+                val current = snap?.visibility ?: return@collect
+                if (previous != null && previous != PeerVisibility.TRUSTED && current == PeerVisibility.TRUSTED) {
+                    val title = ChatLogic.header(peerId, snap, PeerKeyState.Loading, PeerPresenceUi.Unknown).title
+                    emit(ChatEvent.Snackbar(UiText.Res(R.string.peer_detail_now_trusted, title)))
+                }
+                previous = current
+            }
+        }
+    }
+
     private fun emit(event: ChatEvent) {
         eventChannel.trySend(event)
     }
@@ -274,10 +298,10 @@ class ChatViewModel(
         const val CONNECT_TIMEOUT_MS = 10_000L
         const val CLIENT_ID_PREFIX = "local-"
 
-        /** AppModule getters are only read inside the initializer, i.e. when the ViewModel is first built. */
-        fun factory(peerId: String, provided: ChatDependencies?) = viewModelFactory {
+        /** [features] getters are only read inside the initializer, i.e. when the ViewModel is first built. */
+        fun factory(peerId: String, features: FeatureDependencies) = viewModelFactory {
             initializer {
-                val deps = provided ?: ChatDependencies.fromAppModule()
+                val deps = ChatDependencies.from(features)
                 ChatViewModel(
                     peerId = peerId,
                     messaging = deps.messaging,

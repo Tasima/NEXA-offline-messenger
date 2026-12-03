@@ -6,7 +6,6 @@ import com.asylo.nexa.core.domain.model.ConnectivityState
 import com.asylo.nexa.core.domain.model.DeliveryState
 import com.asylo.nexa.core.domain.model.PeerEntity
 import com.asylo.nexa.core.domain.model.PeerVisibility
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -64,13 +63,6 @@ class MessagingUiMapperTest {
         assertEquals(TrustLevel.Unverified, MessagingUiMapper.trustOf(PeerVisibility.OPEN))
         assertEquals(TrustLevel.Trusted, MessagingUiMapper.trustOf(PeerVisibility.TRUSTED))
         assertEquals(TrustLevel.Blocked, MessagingUiMapper.trustOf(PeerVisibility.BLOCKED))
-    }
-
-    @Test
-    fun identicon_seed_is_the_fingerprint_bytes() {
-        assertArrayEquals(byteArrayOf(0x7F, 0x3A, -1), MessagingUiMapper.identiconSeed("7F3AFF"))
-        assertNull(MessagingUiMapper.identiconSeed(null))
-        assertNull(MessagingUiMapper.identiconSeed(""))
     }
 
     private companion object {

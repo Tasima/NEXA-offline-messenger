@@ -19,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,8 +41,8 @@ import com.asylo.nexa.core.designsystem.component.nexaFocusRing
 import com.asylo.nexa.core.designsystem.icon.NexaIcon
 import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
+import com.asylo.nexa.core.ui.rememberIdenticonSeed
 import com.asylo.nexa.feature.chat.ChatSecurity
-import com.asylo.nexa.core.ui.messaging.MessagingUiMapper
 import com.asylo.nexa.feature.chat.PeerHeaderUi
 import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
 import com.asylo.nexa.core.ui.messaging.toPresenceState
@@ -86,7 +85,7 @@ internal fun ChatTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val seed = remember(peer.fingerprintHex) { MessagingUiMapper.identiconSeed(peer.fingerprintHex) }
+            val seed = rememberIdenticonSeed(peer.fingerprintHex)
             PeerAvatar(
                 seed = seed,
                 presence = if (peer.presence == PeerPresenceUi.Connected) true else null,

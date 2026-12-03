@@ -15,7 +15,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
@@ -37,8 +36,8 @@ import com.asylo.nexa.core.designsystem.component.TrustLevel
 import com.asylo.nexa.core.designsystem.component.nexaFocusRing
 import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
-import com.asylo.nexa.core.ui.messaging.MessagingUiMapper
 import com.asylo.nexa.core.ui.messaging.PeerPresenceUi
+import com.asylo.nexa.core.ui.rememberIdenticonSeed
 
 /** Test tag on the sheet's content column. */
 const val NEW_CHAT_SHEET_TAG = "new_chat_sheet"
@@ -129,7 +128,7 @@ private fun ContactRow(contact: ContactRowUi, nowMillis: Long, onClick: () -> Un
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val seed = remember(contact.fingerprintHex) { MessagingUiMapper.identiconSeed(contact.fingerprintHex) }
+        val seed = rememberIdenticonSeed(contact.fingerprintHex)
         PeerAvatar(
             seed = seed,
             presence = if (contact.presence == PeerPresenceUi.Connected) true else null,

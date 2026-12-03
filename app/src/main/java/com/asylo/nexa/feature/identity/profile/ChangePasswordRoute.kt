@@ -20,7 +20,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.asylo.nexa.R
 import com.asylo.nexa.core.ui.ObserveAsEvents
-import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.di.LocalFeatureDependencies
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -39,10 +39,11 @@ fun ChangePasswordRoute(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val features = LocalFeatureDependencies.current
     val context = LocalContext.current
     val viewModel: ChangePasswordViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { ChangePasswordViewModel(AppModule.sessionRepository, AppModule.accountRepository) }
+            initializer { ChangePasswordViewModel(features.sessionRepository, features.accountRepository) }
         },
     )
     val state by viewModel.state.collectAsStateWithLifecycle()

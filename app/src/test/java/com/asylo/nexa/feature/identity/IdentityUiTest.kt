@@ -6,10 +6,8 @@ import com.asylo.nexa.feature.identity.profile.UsernameStatus
 import com.asylo.nexa.feature.identity.profile.blocksSave
 import com.asylo.nexa.feature.identity.profile.isError
 import com.asylo.nexa.feature.identity.profile.toStatus
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,13 +17,6 @@ class IdentityUiTest {
     fun device_id_prefix_is_eight_upper_case_hex_in_two_groups() {
         assertEquals("3F2A 91C0", IdentityUi.deviceIdPrefix("3f2a91c0-1b2c-4d5e-8f90-a1b2c3d4e5f6"))
         assertEquals("AB", IdentityUi.deviceIdPrefix("ab"))
-    }
-
-    @Test
-    fun identicon_seed_is_the_fingerprint_bytes() {
-        assertArrayEquals(byteArrayOf(0x7F, 0x3A, 0x91.toByte()), IdentityUi.identiconSeed("7F3A91"))
-        assertNull(IdentityUi.identiconSeed(null))
-        assertNull(IdentityUi.identiconSeed(""))
     }
 
     @Test
