@@ -12,7 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import com.asylo.nexa.core.designsystem.component.NexaSnackbarHost
 import com.asylo.nexa.core.ui.ObserveAsEvents
 import kotlinx.coroutines.launch
@@ -27,10 +27,10 @@ import kotlinx.coroutines.launch
 fun ShellNoticeHost(viewModel: ShellNoticeViewModel, modifier: Modifier = Modifier) {
     val hostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val resources = LocalResources.current
     ObserveAsEvents(viewModel.notices) { notice ->
         scope.launch {
-            hostState.showSnackbar(context.getString(notice.message), duration = SnackbarDuration.Short)
+            hostState.showSnackbar(resources.getString(notice.message), duration = SnackbarDuration.Short)
             viewModel.onAction(ShellNoticeAction.Shown(notice))
         }
     }

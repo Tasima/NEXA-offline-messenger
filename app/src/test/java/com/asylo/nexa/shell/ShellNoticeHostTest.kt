@@ -51,7 +51,8 @@ class ShellNoticeHostTest {
 
     @Test
     fun nothing_shows_without_a_pending_notice() {
-        rule.setContent { NexaTheme(reducedMotion = true) { ShellNoticeHost(ShellNoticeViewModel(true, prefs)) } }
+        val vm = ShellNoticeViewModel(keysReady = true, uiPreferences = prefs)
+        rule.setContent { NexaTheme(reducedMotion = true) { ShellNoticeHost(vm) } }
         rule.onNodeWithText(KEYS).assertDoesNotExist()
         rule.onNodeWithText(SECURITY).assertDoesNotExist()
         rule.onNodeWithText(TRUST).assertDoesNotExist()
