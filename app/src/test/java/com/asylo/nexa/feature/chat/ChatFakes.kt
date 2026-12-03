@@ -18,6 +18,7 @@ import com.asylo.nexa.core.domain.repository.IdentityRepository
 import com.asylo.nexa.core.domain.repository.MessagingRepository
 import com.asylo.nexa.core.domain.repository.NetworkingRepository
 import com.asylo.nexa.core.domain.repository.SettingsRepository
+import com.asylo.nexa.core.domain.util.KeyFingerprint
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -109,6 +110,7 @@ class FakeNetworkingRepository : NetworkingRepository {
     var connectResult = true
     val connectRequests = mutableListOf<String>()
     val visibilityWrites = mutableListOf<Pair<String, PeerVisibility>>()
+    val trustWrites = mutableListOf<Pair<String, String>>()
 
     fun setPeers(vararg profiles: PeerProfile) {
         peerContacts.value = profiles.associateBy { it.deviceId }
@@ -138,6 +140,15 @@ class FakeNetworkingRepository : NetworkingRepository {
         visibilityWrites += deviceId to visibility
         val updated = peerContacts.value[deviceId]?.copy(visibility = visibility) ?: return null
         peerContacts.value = peerContacts.value + (deviceId to updated)
+        return updated
+    }
+
+    /** Like NearbyService after a successful pinned save: TRUSTED in the catalog, key-changed cleared. */
+    override suspend fun trustPeerKey(deviceId: String, comparedKey: KeyFingerprint): PeerProfile? {
+        trustWrites += deviceId to comparedKey.hex
+        val updated = peerContacts.value[deviceId]?.copy(visibility = PeerVisibility.TRUSTED) ?: return null
+        peerContacts.value = peerContacts.value + (deviceId to updated)
+        keyChangedPeers.value = keyChangedPeers.value - deviceId
         return updated
     }
 

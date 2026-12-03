@@ -23,7 +23,8 @@ import kotlinx.coroutines.launch
  *
  * - Their code (Verify form, 20sp mono, "Show full" for all 64 hex) next to your own code;
  *   each group is read on its own ("group 1 of 8").
- * - [Codes match: trust] -> `setPeerVisibility(TRUSTED)` (clears keyChanged), then [onVerified];
+ * - [Codes match: trust] -> `trustPeerKey(peerId, comparedKey)`, which pins the compared key and
+ *   clears keyChanged (refused if the key changed meanwhile), then [onVerified];
  *   the screen below announces "<name> is trusted" itself: PeerDetail and Chat (composer
  *   "Verify & trust") both watch the peer's trust and post the snackbar once they are visible
  *   again. If their key changes while the screen is open, a banner says so and [Codes match]
