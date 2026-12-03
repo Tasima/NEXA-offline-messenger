@@ -87,6 +87,16 @@ class FakeNetworkingRepository : NetworkingRepository {
         disconnected += endpointId
     }
 
+    val cancelled = mutableListOf<String>()
+
+    /** Like NearbyService: the link is forgotten but the endpoint stays discovered. */
+    override fun cancelConnection(endpointId: String) {
+        cancelled += endpointId
+        connectivity.value = connectivity.value.let { link ->
+            link.copy(connectedEndpointIds = link.connectedEndpointIds - endpointId)
+        }
+    }
+
     override fun resolveDeviceId(endpointId: String): String? = discoveredPeers.value[endpointId]?.deviceId
     override fun resolveEndpoint(deviceId: String): String? =
         discoveredPeers.value.values.firstOrNull { it.deviceId == deviceId }?.endpointId

@@ -121,6 +121,7 @@ class FakeNetworkingRepository : NetworkingRepository {
     override fun stopDiscovery() = Unit
     override fun requestConnection(endpointId: String) = Unit
     override fun disconnectFromEndpoint(endpointId: String) = Unit
+    override fun cancelConnection(endpointId: String) = Unit
 
     override suspend fun ensureActiveConnection(deviceId: String, timeoutMs: Long): Boolean {
         connectRequests += deviceId

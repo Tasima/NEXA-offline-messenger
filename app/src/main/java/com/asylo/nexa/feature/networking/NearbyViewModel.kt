@@ -42,8 +42,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Connect state machine per endpoint: Idle -> Requesting (`requestConnection` on [mainDispatcher])
  * -> Handshaking (endpoint connected, device ID unresolved) -> Connected (emits [NearbyEvent.OpenChat]),
  * or Failed (a failure event for that endpoint) / TimedOut (after [connectTimeoutMs]). Cancel and
- * TimedOut both drop a half-open link. A connect that turns out to be a blocked device is
- * disconnected and never opens the chat.
+ * TimedOut both withdraw a pending request or drop a half-open link, and the row stays listed. A
+ * connect that turns out to be a blocked device is disconnected and never opens the chat.
  *
  * @param initialPermission the Nearby permission status when the screen opened; the route pushes
  *   later changes through [NearbyAction.PermissionChanged].
@@ -144,8 +144,8 @@ class NearbyViewModel(
                 Outcome.Failed -> attempts.update { it + (endpointId to ConnectUi.Failed) }
                 // awaitOutcome only finishes on Connected or Failed; Handshaking cannot reach here.
                 Outcome.Handshaking, Outcome.TimedOut -> {
-                    // If the link came up but the key exchange never finished, drop it so "No response" is true.
-                    dropHalfOpenLink(endpointId)
+                    // Withdraw the request, or drop a link whose key exchange never finished, so "No response" is true.
+                    abandonLink(endpointId)
                     attempts.update { it + (endpointId to ConnectUi.TimedOut) }
                 }
             }
@@ -182,23 +182,21 @@ class NearbyViewModel(
         return if (deviceId != null) Outcome.Connected(deviceId) else Outcome.Handshaking
     }
 
-    // TODO(P5-merge): NetworkingRepository cannot cancel an in-flight requestConnection, and
-    //  disconnectFromEndpoint also drops the endpoint from discoveredPeers (NearbyService runs
-    //  onDisconnected), so a cancelled or timed-out half-open row vanishes until it is rediscovered. Needed:
-    //  `fun cancelConnection(endpointId: String)` that calls connectionsClient.disconnectFromEndpoint
-    //  and clears the connected / endpoint-to-device maps but keeps the discovered PeerEntity.
     private fun cancel(endpointId: String) {
         jobs.remove(endpointId)?.cancel()
         attempts.update { it - endpointId }
-        dropHalfOpenLink(endpointId)
+        abandonLink(endpointId)
     }
 
-    /** Disconnects [endpointId] when its link is up but the handshake never told us the device ID. */
-    private fun dropHalfOpenLink(endpointId: String) {
-        val halfOpen = endpointId in networking.connectivity.value.connectedEndpointIds &&
-            networking.discoveredPeers.value[endpointId]?.deviceId == null &&
-            networking.resolveDeviceId(endpointId) == null
-        if (halfOpen) networking.disconnectFromEndpoint(endpointId)
+    /**
+     * Withdraws a pending request to [endpointId] or drops its half-open link (up, but the handshake
+     * never told us the device ID), so a late link cannot appear after Cancel or "No response". A
+     * finished link stays. `cancelConnection` keeps the endpoint discovered, so its row stays listed.
+     */
+    private fun abandonLink(endpointId: String) {
+        val identified = endpointId in networking.connectivity.value.connectedEndpointIds &&
+            (networking.discoveredPeers.value[endpointId]?.deviceId ?: networking.resolveDeviceId(endpointId)) != null
+        if (!identified) networking.cancelConnection(endpointId)
     }
 
     private fun refresh() {

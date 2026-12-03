@@ -202,11 +202,7 @@ class NearbyService(
 
         override fun onDisconnected(endpointId: String) {
             Log.d(TAG, "Disconnected: $endpointId")
-            connectedEndpoints.remove(endpointId)
-            val deviceId = endpointToDevice.remove(endpointId)
-            if (deviceId != null) {
-                deviceToEndpoint.remove(deviceId)
-            }
+            EndpointLinks.forget(endpointId, connectedEndpoints, endpointToDevice, deviceToEndpoint)
             endpointPeers.remove(endpointId)
             pushPeerUpdate()
             cancelHeartbeatLoopIfIdle()
@@ -407,6 +403,19 @@ class NearbyService(
     override fun disconnectFromEndpoint(endpointId: String) {
         connectionsClient.disconnectFromEndpoint(endpointId)
         lifecycleCallback.onDisconnected(endpointId)
+    }
+
+    /**
+     * Withdraws a pending request (Nearby's disconnectFromEndpoint also cancels one) or drops the
+     * link, but keeps the endpoint in [discoveredPeers]: the row the user cancelled stays listed.
+     */
+    @MainThread
+    override fun cancelConnection(endpointId: String) {
+        runCatching { connectionsClient.disconnectFromEndpoint(endpointId) }
+            .onFailure { Log.w(TAG, "Failed to cancel a connection", it) }
+        EndpointLinks.forget(endpointId, connectedEndpoints, endpointToDevice, deviceToEndpoint)
+        publishConnectivity()
+        cancelHeartbeatLoopIfIdle()
     }
 
     // shutdown: stops discovery/advertising and clears scheduled work for app exit.
