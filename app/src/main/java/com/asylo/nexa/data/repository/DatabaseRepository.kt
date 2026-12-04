@@ -14,9 +14,11 @@ import com.asylo.nexa.core.domain.model.PeerProfile
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.model.StoredMessageEntity
 import com.asylo.nexa.core.domain.model.UserEntity
+import com.asylo.nexa.core.domain.util.HandshakeVisibilityRule
 import com.asylo.nexa.data.local.AppDatabase
 import com.asylo.nexa.data.local.getLatestMessagePerPeer
 import com.asylo.nexa.data.local.getOutgoingMessageTimes
+import com.asylo.nexa.data.local.mergePeer
 import com.asylo.nexa.data.local.resetLegacyTrust
 import com.asylo.nexa.data.local.trustPeerKey
 import com.asylo.nexa.data.local.updatePeerVisibility
@@ -314,6 +316,50 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
             val owner = requireOwner(ownerUserId)
             database.trustPeerKey(deviceId, owner, publicKey)?.also { peerWriteFeed.publish(deviceId, owner) }
         }
+
+    /** What [recordHandshake] decided and the row it stored. */
+    class HandshakeRecord(val decision: HandshakeVisibilityRule.Decision, val peer: PeerProfile?)
+
+    /**
+     * Stores a handshake for [ownerUserId]: reads the account's row, lets [decide] choose the
+     * visibility and key from it, and writes the merged row, all in one write transaction
+     * ([mergePeer]). A Block, Remove trust or trust saved meanwhile ([updatePeerVisibility],
+     * [trustPeerKey]) is therefore never overwritten by a decision made from the row before it.
+     * The row is written as the handshake's [upsertPeerProfile] call wrote it: identity hash from
+     * the name, service id and the key kept; relay attempt kept; seen, handshake and interaction
+     * times all [seenAt]. [decide] runs inside the transaction (pure, no I/O). Doesn't cache the owner.
+     */
+    suspend fun recordHandshake(
+        deviceId: String,
+        ownerUserId: String,
+        displayName: String?,
+        lastEndpointId: String?,
+        serviceId: String?,
+        seenAt: Long,
+        decide: (existing: PeerProfile?) -> HandshakeVisibilityRule.Decision,
+    ): HandshakeRecord = withContext(Dispatchers.IO) {
+        val owner = requireOwner(ownerUserId)
+        var decision: HandshakeVisibilityRule.Decision? = null
+        val stored = database.mergePeer(deviceId, owner) { existing ->
+            val made = decide(existing).also { decision = it }
+            PeerProfile(
+                deviceId = deviceId,
+                displayName = displayName,
+                lastEndpointId = lastEndpointId,
+                lastSeen = seenAt,
+                visibility = made.visibility,
+                handshakeTimestamp = seenAt,
+                publicKey = made.keyToPersist,
+                serviceId = serviceId,
+                identityHash = PeerProfile.computeIdentityFingerprint(displayName, serviceId, made.keyToPersist),
+                ownerUserId = owner,
+                lastInteraction = seenAt,
+                lastRelayAttempt = existing?.lastRelayAttempt ?: 0L,
+            )
+        }
+        peerWriteFeed.publish(deviceId, owner)
+        HandshakeRecord(checkNotNull(decision), stored)
+    }
 
     /** One-time data fix: legacy TRUSTED rows were never verified, so they become OPEN. */
     suspend fun resetLegacyTrust(): Int = withContext(Dispatchers.IO) { database.resetLegacyTrust() }

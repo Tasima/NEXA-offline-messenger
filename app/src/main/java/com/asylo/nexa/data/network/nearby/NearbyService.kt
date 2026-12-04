@@ -872,35 +872,28 @@ class NearbyService(
             scope.launch {
                 try {
                     val ownerId = this@NearbyService.resolveOwnerUserId() ?: return@launch
-                    val existing = databaseRepository.getPeerProfile(remoteDeviceId, ownerId)
-                    // This account's row key first, then the phone-wide store (see the rule's KDoc).
-                    val decision = HandshakeVisibilityRule.decide(
-                        existing = existing?.visibility,
-                        accountKey = existing?.publicKey,
-                        deviceStoreKey = storedKey,
-                        incomingKey = publicKey
-                    )
-                    if (decision.keyChanged) {
-                        state.markKeyChanged(remoteDeviceId)
-                    }
-                    databaseRepository.upsertPeerProfile(
+                    // Read, decide and write in one transaction: a Block, Remove trust or trust
+                    // saved meanwhile is never overwritten by a decision made from an older row.
+                    val record = databaseRepository.recordHandshake(
                         deviceId = remoteDeviceId,
+                        ownerUserId = ownerId,
                         displayName = effectiveDisplayName,
                         lastEndpointId = endpointId,
-                        lastSeen = now,
-                        visibility = decision.visibility,
-                        publicKey = decision.keyToPersist,
-                        handshakeTimestamp = now,
                         serviceId = remoteServiceId,
-                        identityHash = PeerProfile.computeIdentityFingerprint(
-                            effectiveDisplayName,
-                            remoteServiceId,
-                            decision.keyToPersist
-                        ),
-                        ownerUserId = ownerId,
-                        lastRelayAttempt = existing?.lastRelayAttempt
-                    )
-                    databaseRepository.getPeerProfile(remoteDeviceId, ownerId)?.let { upsertPeerCatalog(it) }
+                        seenAt = now,
+                    ) { existing ->
+                        // This account's row key first, then the phone-wide store (see the rule's KDoc).
+                        HandshakeVisibilityRule.decide(
+                            existing = existing?.visibility,
+                            accountKey = existing?.publicKey,
+                            deviceStoreKey = storedKey,
+                            incomingKey = publicKey
+                        )
+                    }
+                    if (record.decision.keyChanged) {
+                        state.markKeyChanged(remoteDeviceId)
+                    }
+                    record.peer?.let { upsertPeerCatalog(it) }
                     databaseRepository.cleanupOldPeers(ownerUserId = ownerId)
                     databaseRepository.cleanupConversationCache(ownerUserId = ownerId, localDeviceId = deviceId)
                 } catch (persistError: Exception) {
