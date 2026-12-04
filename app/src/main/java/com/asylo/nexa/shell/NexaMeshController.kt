@@ -6,11 +6,13 @@ import com.asylo.nexa.core.domain.model.MeshPhase
 import com.asylo.nexa.core.domain.model.MeshStatus
 import com.asylo.nexa.core.domain.model.NetworkingEvent
 import com.asylo.nexa.core.domain.repository.MeshController
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +63,9 @@ internal enum class MeshRadio { Advertising, Discovery }
  * ([MeshPhase.Failed] with [MeshPhase.REASON_START_TIMEOUT]). With both radios paused there is
  * nothing to wait for, so it is Running at once. A Failed start still turns Running if the radios
  * come up later. Waiting never holds the lock, so pauses, restarts and sign-out are not delayed.
+ *
+ * The restarts run in [scope], not in the caller's Job ([detached]): the person asked for them, so
+ * leaving the screen mid-restart never leaves the radios stopped or the phase stuck in Starting.
  */
 class NexaMeshController(
     private val host: MeshHost,
@@ -75,16 +80,20 @@ class NexaMeshController(
         /** Nearby confirmed after ~4 s on the emulator and ~18 s on a first launch after install. */
         const val START_TIMEOUT_MS = 45_000L
 
-        /** Outcome of a start attempt once the transport has answered; null while it has not. */
+        /**
+         * Outcome of a start attempt once the transport has answered; null while it has not. Only
+         * the [requested] radios that are not paused are waited for.
+         */
         internal fun startVerdict(
             link: ConnectivityState,
             status: MeshStatus,
             failures: Map<MeshRadio, String?>,
+            requested: Set<MeshRadio> = MeshRadio.entries.toSet(),
         ): MeshPhase? {
             if (link.isWorking()) return MeshPhase.Running
             val wanted = buildSet {
-                if (!status.advertisingPaused) add(MeshRadio.Advertising)
-                if (!status.discoveryPaused) add(MeshRadio.Discovery)
+                if (MeshRadio.Advertising in requested && !status.advertisingPaused) add(MeshRadio.Advertising)
+                if (MeshRadio.Discovery in requested && !status.discoveryPaused) add(MeshRadio.Discovery)
             }
             if (wanted.isEmpty()) return MeshPhase.Running
             if (!failures.keys.containsAll(wanted)) return null
@@ -92,8 +101,10 @@ class NexaMeshController(
             return MeshPhase.Failed(reason)
         }
 
-        private fun ConnectivityState.isWorking(): Boolean =
-            isAdvertising || isDiscovering || connectedEndpointIds.isNotEmpty() || connectedDeviceIds.isNotEmpty()
+        private fun ConnectivityState.isWorking(): Boolean = isDiscovering || isWorkingWithoutDiscovery()
+
+        private fun ConnectivityState.isWorkingWithoutDiscovery(): Boolean =
+            isAdvertising || connectedEndpointIds.isNotEmpty() || connectedDeviceIds.isNotEmpty()
     }
 
     private val lock = Mutex()
@@ -110,16 +121,26 @@ class NexaMeshController(
         scope.launch { lock.withLock { start() } }
     }
 
-    override suspend fun restartDiscovery() = lock.withLock {
+    /**
+     * Stops discovery, pauses and starts it again. When discovery is all that keeps a Running mesh
+     * working (advertising paused or failed, no connection), the phase is Starting from before the
+     * stop until discovery confirms or fails, so a refresh never flashes "Mesh off".
+     */
+    override suspend fun restartDiscovery() = detached {
+        val waitForDiscovery = _status.value.phase == MeshPhase.Running && !_status.value.discoveryPaused &&
+            !host.connectivity.value.isWorkingWithoutDiscovery()
+        val myAttempt = if (waitForDiscovery) beginAttempt(MeshPhase.Starting) else null
         onMain { host.stopDiscovery() }
         delay(RESTART_PAUSE_MS)
+        // Paused meanwhile: the watcher has nothing left to wait for and settles Running at once.
+        if (myAttempt != null) startWatch = watchStart(myAttempt, requested = setOf(MeshRadio.Discovery))
         if (isActive() && !_status.value.discoveryPaused) {
             onMain { host.startRadios(advertise = false, discover = true) }
         }
     }
 
     /** Starting is published before the radios stop, so the phase never dips to "off". */
-    override suspend fun restartAll() = lock.withLock {
+    override suspend fun restartAll() = detached {
         val canStart = host.isSignedIn() && host.hasMeshPermissions()
         if (canStart) beginAttempt(MeshPhase.Starting)
         onMain {
@@ -130,6 +151,15 @@ class NexaMeshController(
         if (!start() && _status.value.phase == MeshPhase.Starting) {
             _status.update { it.copy(phase = MeshPhase.Stopped) }
         }
+    }
+
+    /**
+     * Runs [block] under the lock in [scope] and waits for it. Cancelling the caller (the screen
+     * that asked was closed) only ends the wait: the restart still brings the radios back and
+     * settles the phase.
+     */
+    private suspend fun detached(block: suspend () -> Unit) {
+        scope.async { lock.withLock { block() } }.await()
     }
 
     override fun setAdvertisingPaused(paused: Boolean) {
@@ -194,6 +224,8 @@ class NexaMeshController(
             }
         }
         outcome.exceptionOrNull()?.let { error ->
+            // A cancelled start is not a start failure.
+            if (error is CancellationException) throw error
             beginAttempt(MeshPhase.Failed(error.message ?: MeshPhase.REASON_START_FAILED))
         }
         return outcome.isSuccess
@@ -211,9 +243,12 @@ class NexaMeshController(
     /**
      * Subscribes to the start failures before the radios are asked to start (undispatched), then
      * settles Starting into Running or Failed, and a Failed start into Running if the radios come
-     * up later.
+     * up later. Only the [requested] radios are waited for ([startVerdict]).
      */
-    private fun watchStart(myAttempt: Int): Job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+    private fun watchStart(
+        myAttempt: Int,
+        requested: Set<MeshRadio> = MeshRadio.entries.toSet(),
+    ): Job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
         val failures = MutableStateFlow<Map<MeshRadio, String?>>(emptyMap())
         val failureCollector = launch(start = CoroutineStart.UNDISPATCHED) {
             host.transportEvents.collect { event ->
@@ -225,7 +260,9 @@ class NexaMeshController(
             }
         }
         val verdict = withTimeoutOrNull(startTimeoutMs) {
-            combine(host.connectivity, _status, failures) { link, status, failed -> startVerdict(link, status, failed) }
+            combine(host.connectivity, _status, failures) { link, status, failed ->
+                startVerdict(link, status, failed, requested)
+            }
                 .filterNotNull()
                 .first()
         } ?: MeshPhase.Failed(MeshPhase.REASON_START_TIMEOUT)
