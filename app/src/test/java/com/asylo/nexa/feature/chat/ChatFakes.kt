@@ -165,13 +165,11 @@ class FakeSecuritySettings(mode: MessagingSecurityMode = MessagingSecurityMode.O
     override fun clearRememberedUser() = Unit
     override fun setActiveUserId(userId: String?) = Unit
     override fun getActiveUserId(): String? = null
-    override fun shouldAutoLogin() = false
     override fun clearSession() = Unit
     override fun getMessagingSecurityMode() = messagingSecurityModeFlow.value
     override fun setMessagingSecurityMode(mode: MessagingSecurityMode) {
         messagingSecurityModeFlow.value = mode
     }
-    override fun isTrustedMessagingRequired() = messagingSecurityModeFlow.value == MessagingSecurityMode.REQUIRE_TRUSTED
 }
 
 /** Key store fake: only peer public keys matter to the chat. */

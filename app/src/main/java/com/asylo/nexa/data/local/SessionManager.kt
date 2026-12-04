@@ -68,9 +68,6 @@ class SessionManager(context: Context) : SettingsRepository {
         return persisted
     }
 
-    // shouldAutoLogin: determines if app should attempt automatic login at startup.
-    override fun shouldAutoLogin(): Boolean = isRememberMeEnabled() && !getRememberedUserId().isNullOrEmpty()
-
     // clearSession: wipes all session-related keys from preferences.
     override fun clearSession() {
         activeUserIdCache = null
@@ -96,10 +93,6 @@ class SessionManager(context: Context) : SettingsRepository {
         prefs.edit { putString(KEY_MESSAGING_SECURITY_MODE, mode.name) }
         securityMode.value = mode
     }
-
-    // isTrustedMessagingRequired: returns true when trusted messaging mode is active.
-    override fun isTrustedMessagingRequired(): Boolean =
-        getMessagingSecurityMode() == MessagingSecurityMode.REQUIRE_TRUSTED
 
     companion object {
         private const val PREF_NAME = "nexa_session"

@@ -216,13 +216,11 @@ class FakeSettingsRepository : SettingsRepository {
     }
     override fun setActiveUserId(userId: String?) = Unit
     override fun getActiveUserId(): String? = OWNER
-    override fun shouldAutoLogin() = rememberMe && rememberedId != null
     override fun clearSession() = Unit
     override fun getMessagingSecurityMode() = messagingSecurityModeFlow.value
     override fun setMessagingSecurityMode(mode: MessagingSecurityMode) {
         messagingSecurityModeFlow.value = mode
     }
-    override fun isTrustedMessagingRequired() = messagingSecurityModeFlow.value == MessagingSecurityMode.REQUIRE_TRUSTED
 }
 
 /** Session that records sign-out modes and then reports SignedOut. */

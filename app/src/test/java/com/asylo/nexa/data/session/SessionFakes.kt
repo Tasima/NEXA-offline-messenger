@@ -114,7 +114,6 @@ class FakeSettings(private val log: CallLog) : SettingsRepository {
         activeId = userId
     }
     override fun getActiveUserId() = activeId
-    override fun shouldAutoLogin() = rememberMe && rememberedId != null
     override fun clearSession() {
         log += "clearSession"
         rememberMe = false
@@ -126,7 +125,6 @@ class FakeSettings(private val log: CallLog) : SettingsRepository {
     override fun setMessagingSecurityMode(mode: MessagingSecurityMode) {
         messagingSecurityModeFlow.value = mode
     }
-    override fun isTrustedMessagingRequired() = messagingSecurityModeFlow.value == MessagingSecurityMode.REQUIRE_TRUSTED
 }
 
 class FakeMessages(private val log: CallLog) : MessageRepository {
