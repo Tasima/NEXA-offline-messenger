@@ -112,12 +112,22 @@ class NexaMeshControllerTest {
     }
 
     @Test
-    fun ensureStarted_withoutPermissions_fails() = runTest(UnconfinedTestDispatcher()) {
+    fun ensureStarted_withoutPermissions_failsAndStopsTheService() = runTest(UnconfinedTestDispatcher()) {
         host.permissions = false
         val mesh = controller()
         mesh.ensureStarted()
         advanceUntilIdle()
-        assertTrue(host.calls.isEmpty())
+        // A service a sticky restart brought back would relay nothing: no radio can run.
+        assertEquals(listOf("stopMessagingService"), host.calls)
+        assertEquals(MeshPhase.Failed(MeshPhase.REASON_PERMISSIONS), phase(mesh))
+    }
+
+    @Test
+    fun restartAll_withoutPermissions_stopsTheServiceAndSaysWhy() = runTest(UnconfinedTestDispatcher()) {
+        host.permissions = false
+        val mesh = controller()
+        mesh.restartAll()
+        assertEquals(listOf("stopAdvertising", "stopDiscovery", "stopMessagingService"), host.calls)
         assertEquals(MeshPhase.Failed(MeshPhase.REASON_PERMISSIONS), phase(mesh))
     }
 

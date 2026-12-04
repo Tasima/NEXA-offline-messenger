@@ -87,11 +87,18 @@ class NexaMessagingService : LifecycleService() {
             if (stopSelfResult(startId)) poster.stop()
             return START_NOT_STICKY
         }
-        // A later start (e.g. after a notification grant) shows the notification again.
-        if (alreadyForeground) poster.repost(sessions.session.value)
-        if (PermissionUtils.hasAllPermissions(this, PermissionUtils.getNearbyPermissions())) {
-            AppModule.meshController.ensureStarted()
+        // No radio runs without the Nearby permissions (e.g. a sticky restart after one was
+        // revoked): stop instead of spending the dataSync budget on a relay that relays nothing.
+        // Once they are granted, the mesh controller's start sends a new start command.
+        if (!PermissionUtils.hasAllPermissions(this, PermissionUtils.getNearbyPermissions())) {
+            Log.i(TAG, "Nearby permissions missing; nothing to relay with, stopping")
+            if (stopSelfResult(startId)) poster.stop()
+            return START_NOT_STICKY
         }
+        // Every start re-posts: the first repeats startForeground's post (unseen, it alerts once),
+        // and a later one (e.g. after a notification grant) shows the notification again.
+        if (alreadyForeground) poster.repost(sessions.session.value)
+        AppModule.meshController.ensureStarted()
         return START_STICKY
     }
 

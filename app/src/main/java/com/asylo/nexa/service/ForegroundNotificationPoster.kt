@@ -12,7 +12,8 @@ import com.asylo.nexa.core.domain.model.SessionState
  *   If POST_NOTIFICATIONS was granted after startForeground, its post was hidden, and this shows it.
  * - Never for [SessionState.SignedOut]: sign-out stops the service, and a post racing that stop
  *   would leave an ongoing notification that no service owns.
- * - Never after [stop] (onDestroy, onTimeout, or a start with nobody to relay for), for the same reason.
+ * - Never after [stop] (onDestroy, onTimeout, or a start with nobody to relay for or without the
+ *   Nearby permissions), for the same reason.
  *
  * @param canPost false while POST_NOTIFICATIONS is denied (API 33+); nothing would show.
  * @param post posts [ForegroundNotificationContent]; returns false if the platform refused.

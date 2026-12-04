@@ -227,11 +227,14 @@ class NexaMeshController(
     /**
      * Caller holds [lock]. Starts only for a signed-in user with the Nearby permissions; returns
      * whether it asked the radios to start. An idempotent call on a working mesh stays Running.
+     * Without the permissions no radio can run, so a running service (a sticky restart after one
+     * was revoked) is stopped too; the start after a grant starts it again.
      */
     private suspend fun start(): Boolean {
         if (!host.isSignedIn()) return false
         if (!host.hasMeshPermissions()) {
             beginAttempt(MeshPhase.Failed(MeshPhase.REASON_PERMISSIONS))
+            onMain { host.stopMessagingService() }
             return false
         }
         // Running implies core init, so connectivity is only read once the transport exists.
