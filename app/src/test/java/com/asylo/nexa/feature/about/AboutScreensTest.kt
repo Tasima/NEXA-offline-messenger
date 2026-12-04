@@ -13,7 +13,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.asylo.nexa.core.designsystem.component.FingerprintUi
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,7 +33,7 @@ class AboutScreensTest {
         NexaTheme(reducedMotion = true) {
             AboutScreen(
                 state = state,
-                versionLabel = "NEXA 1.0 (1)",
+                versionLabel = "NEXA 2.0 (2)",
                 onAction = { actions += it },
                 onOpenLicenses = { licensesOpened++ },
                 onBack = {},
@@ -45,7 +44,7 @@ class AboutScreensTest {
     @Test
     fun signed_out_about_has_version_and_licence_but_no_fingerprint() {
         setAbout(AboutUiState())
-        rule.onNodeWithText("NEXA 1.0 (1)").assertIsDisplayed()
+        rule.onNodeWithText("NEXA 2.0 (2)").assertIsDisplayed()
         rule.onNodeWithText("Device fingerprint").assertDoesNotExist()
         rule.onNodeWithText("Apache License 2.0").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Open-source licences").performScrollTo().performClick()
@@ -95,6 +94,6 @@ class AboutScreensTest {
     @Test
     fun version_label_comes_from_the_package() {
         val label = ApplicationProvider.getApplicationContext<android.content.Context>().versionLabel()
-        assertTrue(label, label.startsWith("NEXA"))
+        assertEquals("NEXA 2.0 (2)", label)
     }
 }
