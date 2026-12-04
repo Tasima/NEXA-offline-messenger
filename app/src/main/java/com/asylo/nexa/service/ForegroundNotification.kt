@@ -43,7 +43,8 @@ data class ForegroundNotificationContent(
          * - Standard account: [Standard].
          * - Ghost: [Neutral].
          * - Loading (a sticky restart before the session is restored) and SignedOut: [Neutral],
-         *   because the account could be a Ghost and nothing is relayed for anyone else.
+         *   because the account could be a Ghost and nothing is relayed for anyone else. The
+         *   service never posts for SignedOut (it is being stopped; see ForegroundNotificationPoster).
          */
         fun forSession(session: SessionState): ForegroundNotificationContent = when (session) {
             is SessionState.SignedIn -> when (session.account.type) {
@@ -79,7 +80,8 @@ object ForegroundNotification {
 
     /**
      * Opens MainActivity through [NotificationRoute] (validated again on arrival). AuthGateViewModel
-     * holds the link until someone is signed in, so a signed-out tap lands on onboarding.
+     * applies the link only after sign-in (a tap during a cold start's Loading waits for it) and
+     * drops it while signed out, so a signed-out tap lands on onboarding.
      */
     fun contentIntent(context: Context): PendingIntent = PendingIntent.getActivity(
         context,
