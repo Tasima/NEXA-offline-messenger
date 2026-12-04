@@ -55,13 +55,15 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
         activeOwnerUserId ?: database.getCurrentUser()?.id?.also { activeOwnerUserId = it }
     }
 
-    // normalizeOwnerId: trims the owner id, ensures it is non-blank, and updates cache.
-    private fun normalizeOwnerId(ownerUserId: String): String {
-        val trimmed = ownerUserId.trim()
-        require(trimmed.isNotEmpty()) { "ownerUserId must not be blank" }
-        activeOwnerUserId = trimmed
-        return trimmed
-    }
+    /**
+     * Trims the owner id and ensures it is non-blank. It no longer caches the id as the active
+     * owner: only sign-in, restore and sign-out set that (setActiveOwnerUserId, registerUser,
+     * authenticateUser, restoreRememberedUser, logoutCurrentUser). A message save, a history read
+     * or a peer read still in flight during sign-out (a send in the app scope, a handshake, a
+     * catalog reload) would otherwise make the outgoing account active again, and NearbyService
+     * falls back to the cached owner while signed out.
+     */
+    private fun normalizeOwnerId(ownerUserId: String): String = requireOwner(ownerUserId)
 
     // registerUser: validates uniqueness, hashes password, stores user, and marks them current.
     override suspend fun registerUser(
@@ -294,8 +296,9 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
         withContext(Dispatchers.IO) { database.getOutgoingMessageTimes(requireOwner(ownerUserId), localDeviceId, sinceMillis) }
 
     /**
-     * [getPeerProfile] without caching [ownerUserId] as the active owner: a read still in flight
-     * during sign-out must not make the outgoing account active again.
+     * The account's peer row, never caching [ownerUserId] as the active owner: a read still in
+     * flight during sign-out must not make the outgoing account active again. (getPeerProfile now
+     * behaves the same; this is the name the trust and messaging wiring tests pin.)
      */
     suspend fun findPeerProfile(deviceId: String, ownerUserId: String): PeerProfile? =
         withContext(Dispatchers.IO) { database.getPeer(deviceId, requireOwner(ownerUserId)) }

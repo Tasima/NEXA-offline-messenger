@@ -9,8 +9,9 @@ import java.io.File
 /**
  * AppModule needs NexaApp (an Android context and libsodium), so it can't be built on the JVM; this
  * guards the one wiring line instead. MessagingEngine reads the peer row on every send, possibly
- * during sign-out, so the read must not go through getPeerProfile, which caches the owner it is
- * given as the active owner (blueprint 6.4) and could make a signed-out account active again.
+ * during sign-out, so the read goes through findPeerProfile (requireOwner), which never caches the
+ * owner it is given as the active owner and so can't make a signed-out account active again.
+ * (getPeerProfile cached it too, blueprint 6.4, until normalizeOwnerId stopped caching.)
  */
 class MessagingEngineWiringTest {
 
