@@ -12,9 +12,6 @@ import com.asylo.nexa.data.network.dtn.DTNMessageManager
 import com.asylo.nexa.data.network.dtn.MessageMode
 import android.util.Log
 import com.google.android.gms.nearby.connection.Payload
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import org.libsodium.jni.Sodium
 
 class EnhancedMsgHandler(
@@ -27,10 +24,8 @@ class EnhancedMsgHandler(
         private const val TAG = "EnhancedMsgHandler"
     }
 
-    private val coroutineScope = CoroutineScope(Dispatchers.IO)
     private val nonceSize = Sodium.crypto_secretbox_noncebytes()
 
-    private val myPublicKey: ByteArray
     private val myPrivateKey: ByteArray
 
     init {
@@ -41,7 +36,6 @@ class EnhancedMsgHandler(
                 Log.w(TAG, "Generated ephemeral key pair because persistent keys were unavailable")
             }
 
-        myPublicKey = keys.first
         myPrivateKey = keys.second
 
         setupDTNCallbacks()
@@ -104,30 +98,6 @@ class EnhancedMsgHandler(
         } catch (e: Exception) {
             Log.e(TAG, "Failed to send open P2P message", e)
             null
-        }
-    }
-
-    fun sendGroupMessage(groupId: String, payload: Payload) {
-        coroutineScope.launch {
-            try {
-                val plaintextContent = payload.asBytes() ?: ByteArray(0)
-                val groupKey = keyManager.getGroupKey(groupId)
-                val nonce = ByteArray(nonceSize).also {
-                    Sodium.randombytes_buf(it, it.size)
-                }
-                val encryptedContent = encryptionService.encryptMessage(plaintextContent, nonce, groupKey)
-                val encryptedPayload = Payload.fromBytes(nonce + encryptedContent)
-                val bundleId = dtnManager.sendGroupMessage(groupId, encryptedPayload)
-                Log.d(TAG, "Encrypted group message sent with bundle ID: $bundleId")
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to send encrypted group message", e)
-            }
-        }
-    }
-
-    fun processIncomingPayload(endpointId: String, payload: Payload) {
-        coroutineScope.launch {
-            dtnManager.handleIncomingPayload(endpointId, payload)
         }
     }
 
@@ -202,8 +172,6 @@ class EnhancedMsgHandler(
         return fallback
         // Tasima: legacy path keeps compatibility with peers that have not rotated keys yet.
     }
-
-    fun getMyPublicKey(): ByteArray = myPublicKey.copyOf()
 
     var onMessageReceiveCallback: ((MessageEntity) -> Unit)? = null
 }

@@ -50,6 +50,7 @@ class DTNMessageManager(
 
     //Group Management
     private val groupMemberships = mutableMapOf<String, DTNBundle.GroupMembership>()
+    // Groups are off (blueprint 5.19): nothing joins one, so group bundles are only relayed.
     private val myGroups = mutableSetOf<String>()
 
     //State flows for UI
@@ -83,9 +84,6 @@ class DTNMessageManager(
     fun updateDefaultVisibilityRequirement(requiredVisibility: PeerVisibility) {
         defaultRequiredVisibility = requiredVisibility
     }
-
-    // getDefaultVisibilityRequirement: exposes current gating rule for callers making routing choices.
-    fun getDefaultVisibilityRequirement(): PeerVisibility = defaultRequiredVisibility
 
     //Send P2P message - tries direct with Nearby first, falls back to DTN
     // sendP2PMessage: packages payload into bundle, persists state, and dispatches based on visibility.
@@ -122,35 +120,6 @@ class DTNMessageManager(
         Log.d(TAG, "Direct P2P failed, sending using DTN")
         return sendViaDTN(bundle, MessageMode.DTN_P2P)
     }
-    //Send group message- always uses mesh
-    // sendGroupMessage: encrypts and distributes payload to group peers while tracking bundle id.
-    suspend fun sendGroupMessage(groupID: String, message: Payload): String {
-        val bundle = DTNBundle(
-            messageType = DTNConfig.TYPE_GROUP_MESSAGE,
-            sourceID = deviceID,
-            destinationID = groupID,
-            content = message.asBytes()
-        )
-        Log.d(TAG, "Sending group message")
-        return sendViaDTN(bundle, MessageMode.GROUP_MESH)
-    }
-
-    //Join a group
-    // joinGroup: records interest in a mesh group and notifies peers about membership.
-    fun joinGroup(groupID: String) {
-        myGroups.add(groupID)
-        announceGroupMembership()
-        Log.d(TAG, "Joined a group")
-    }
-
-    //Leave a group
-    // leaveGroup: removes local membership and broadcasts an unsubscribe announcement.
-    fun leaveGroup(groupID: String) {
-        myGroups.remove(groupID)
-        announceGroupMembership()
-        Log.d(TAG, "Left a group")
-    }
-
     //Process incoming payload from NearbyService
     // handleIncomingPayload: decodes incoming Nearby bytes and routes to appropriate handler.
     suspend fun handleIncomingPayload(endpointId: String, payload: Payload) {
@@ -418,33 +387,6 @@ class DTNMessageManager(
 
         Log.d(TAG, "Updated a peer's group membership (${groups.size} group(s))")
 
-    }
-
-    // announceGroupMembership: informs connected peers about current group roster for fan-out decisions.
-    private fun announceGroupMembership() {
-        if (myGroups.isEmpty()) {
-            return
-        }
-
-        val announcement = myGroups.joinToString(",")
-        val bundle = DTNBundle(
-            messageType = DTNConfig.TYPE_GROUP_ANNOUNCEMENT,
-            sourceID = deviceID,
-            destinationID = "broadcast",
-            content = announcement.toByteArray()
-        )
-        coroutineScope.launch {
-            val connectedPeers = getConnectedPeers()
-            for (peerId in connectedPeers) {
-                try {
-                    val payload = Payload.fromBytes(serializeBundle(bundle))
-                    sendPayloadToPeer(peerId, payload)
-                    Log.d(TAG, "Announced group membership to a peer")
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed to announce membership to a peer: ${e.javaClass.simpleName}")
-                }
-            }
-        }
     }
 
     // startRetryLoop: launches coroutine that periodically re-attempts queued bundles.
@@ -830,12 +772,6 @@ class DTNMessageManager(
     fun bundleToPayload(bundle: DTNBundle): Payload {
         val serializedData = serializeBundle(bundle)
         return Payload.fromBytes(serializedData)
-    }
-
-    // payloadToBundle: reconstructs bundle object from bytes received over Nearby.
-    fun payloadToBundle(payload: Payload): DTNBundle {
-        val data = payload.asBytes() ?: throw IllegalArgumentException("Payload has no byte data")
-        return deserializeBundle(data)
     }
 }
 
