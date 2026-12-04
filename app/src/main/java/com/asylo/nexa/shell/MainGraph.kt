@@ -83,6 +83,7 @@ fun MainGraph(
 
     // Shell effects: permissions, mesh start, deep link, first-run primer.
     val nearbyGranted = rememberPermissionGranted(PermissionGroup.Nearby)
+    val notificationsGranted = rememberPermissionGranted(PermissionGroup.Notifications)
     val statusBarViewModel: StatusBarViewModel = viewModel(
         viewModelStoreOwner = sessionOwner,
         factory = StatusBarViewModel.factory(deps, nearbyGranted, ghost),
@@ -96,7 +97,7 @@ fun MainGraph(
         viewModelStoreOwner = sessionOwner,
         factory = ShellNoticeViewModel.factory(account.keysReady, account.userId, deps.uiPreferences),
     )
-    MeshAutoStart(nearbyGranted, deps.meshController)
+    MeshAutoStart(nearbyGranted, notificationsGranted, deps.meshController)
     PendingDeepLinkEffect(authGate, navigator, account.userId, deps.peerExists)
     FirstRunPrimerEffect(authGate, deps, navigator, nearbyGranted)
 

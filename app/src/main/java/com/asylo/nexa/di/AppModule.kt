@@ -145,7 +145,6 @@ object AppModule : FeatureDependencies {
             onSignedOut = { nexaMeshController.stopForSignOut() },
             clearShareCache = { File(context.cacheDir, SHARE_CACHE_DIR).deleteRecursively() },
             resetLegacyTrust = { databaseRepository.resetLegacyTrust() },
-            scope = appScope
         )
     }
 

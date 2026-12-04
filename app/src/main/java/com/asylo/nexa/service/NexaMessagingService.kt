@@ -26,8 +26,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Not bindable: screens reach messaging through MessagingRepository (AppModule.messagingEngine). */
@@ -50,29 +48,48 @@ class NexaMessagingService : LifecycleService() {
         fun stop(context: Context) {
             context.applicationContext.stopService(Intent(context.applicationContext, NexaMessagingService::class.java))
         }
+
+        /** False on API 33+ while POST_NOTIFICATIONS is denied: a posted notification would not show. */
+        fun canPostNotifications(context: Context): Boolean =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var foregroundStarted = false
+    private var followingSession = false
 
-    /** What the posted notification shows; it follows the session (Standard, Ghost, signed out). */
-    @Volatile private var shownContent: ForegroundNotificationContent? = null
+    /** What the notification shows follows the session; see [ForegroundNotificationPoster]. */
+    private val poster = ForegroundNotificationPoster(
+        canPost = { canPostNotifications(this) },
+        post = ::post,
+    )
 
     override fun onCreate() {
         super.onCreate()
         // The engine owns the DTN receive callbacks: make sure it exists while the service runs.
         AppModule.messagingEngine
-        if (startForegroundIfNeeded()) followSession()
+        startForegroundIfNeeded()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        val alreadyForeground = foregroundStarted
         if (!startForegroundIfNeeded()) {
             return START_NOT_STICKY
         }
-        // Sticky restart without any UI (C-A2.4): bring the mesh back for a signed-in user.
-        val signedIn = AppModule.sessionController.activeUserId.value != null
-        if (signedIn && PermissionUtils.hasAllPermissions(this, PermissionUtils.getNearbyPermissions())) {
+        // The mesh runs only for someone signed in or, after a process restart (a sticky restart
+        // without any UI, C-A2.4), for the account restore() will sign back in. Nobody: stop.
+        val sessions = AppModule.sessionController
+        if (sessions.meshOwner() == null) {
+            Log.i(TAG, "Nobody signed in to relay for; stopping")
+            if (stopSelfResult(startId)) poster.stop()
+            return START_NOT_STICKY
+        }
+        // A later start (e.g. after a notification grant) shows the notification again.
+        if (alreadyForeground) poster.repost(sessions.session.value)
+        if (PermissionUtils.hasAllPermissions(this, PermissionUtils.getNearbyPermissions())) {
             AppModule.meshController.ensureStarted()
         }
         return START_STICKY
@@ -85,42 +102,37 @@ class NexaMessagingService : LifecycleService() {
 
     /** Android 15 dataSync time limit reached: stop cleanly instead of being killed. */
     override fun onTimeout(startId: Int, fgsType: Int) {
+        poster.stop()
         Log.w(TAG, "Foreground service timeout (type $fgsType); stopping")
         stopSelf()
     }
 
     override fun onDestroy() {
+        poster.stop()
         serviceScope.cancel()
         NexaApp.getInstance().onMessagingServiceDestroyed()
         super.onDestroy()
     }
 
-    /** Re-posts the notification whenever its content changes (Standard <-> Ghost, sign-out). */
+    /**
+     * Re-posts the notification when the session changes its content (Standard <-> Ghost). Runs
+     * on the main thread, so it is ordered with the system's stop, onTimeout and onDestroy.
+     */
     private fun followSession() {
-        serviceScope.launch {
-            AppModule.sessionRepository.session
-                .map(ForegroundNotificationContent::forSession)
-                .distinctUntilChanged()
-                .collect(::repost)
+        if (followingSession) return
+        followingSession = true
+        serviceScope.launch(Dispatchers.Main.immediate) {
+            AppModule.sessionRepository.session.collect { poster.onSession(it) }
         }
     }
 
-    private fun repost(content: ForegroundNotificationContent) {
-        if (content == shownContent) return
-        // API 33+: without POST_NOTIFICATIONS the shade shows nothing, so there is nothing to update.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        try {
-            NotificationManagerCompat.from(this)
-                .notify(ForegroundNotification.NOTIFICATION_ID, ForegroundNotification.build(this, content))
-            shownContent = content
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Unable to update the foreground notification", e)
-        }
+    private fun post(content: ForegroundNotificationContent): Boolean = try {
+        NotificationManagerCompat.from(this)
+            .notify(ForegroundNotification.NOTIFICATION_ID, ForegroundNotification.build(this, content))
+        true
+    } catch (e: SecurityException) {
+        Log.w(TAG, "Unable to update the foreground notification", e)
+        false
     }
 
     /** Returns false when Android refused the foreground start; the service then stops itself. */
@@ -149,8 +161,10 @@ class NexaMessagingService : LifecycleService() {
                 ForegroundNotification.build(this, content),
                 type
             )
-            shownContent = content
+            poster.onForegroundStarted(content)
             foregroundStarted = true
+            // Wherever the foreground start succeeds (onCreate or a later start's retry).
+            followSession()
             true
         } catch (e: Exception) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is ForegroundServiceStartNotAllowedException) {

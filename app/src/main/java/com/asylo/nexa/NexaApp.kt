@@ -7,6 +7,7 @@ import com.asylo.nexa.core.domain.model.MessagingSecurityMode
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.util.ProfileUtils
 import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.service.ForegroundNotificationPoster
 import com.asylo.nexa.service.NexaMessagingService
 import android.app.Application
 import android.util.Log
@@ -34,6 +35,8 @@ class NexaApp : Application() {
     private val coreLock = Any()
     @Volatile private var coreInitialized = false
     @Volatile private var messagingServiceStarted = false
+    /** Whether POST_NOTIFICATIONS was granted when the service was last sent a start command. */
+    @Volatile private var startedWithNotifications = false
 
     val deviceID: String by lazy {
         getSharedPreferences("NexaPrefs", MODE_PRIVATE).getString("DEVICE_ID", null)
@@ -64,9 +67,9 @@ class NexaApp : Application() {
         } catch (t: Throwable) {
             Log.e(TAG, "libsodium failed to load", t)
         }
-        // Non-blocking: verifying the account against the DB is SessionController.restore()'s job.
-        runCatching { setActiveUserId(sessionManager.getActiveUserId()) }
-            .onFailure { Log.e(TAG, "Unable to adopt the persisted owner", it) }
+        // Reads the persisted owner early (prefs only, no DB): restore() verifies the account later.
+        runCatching { AppModule.sessionController }
+            .onFailure { Log.e(TAG, "Unable to read the persisted owner", it) }
         // Reading deviceID still creates and persists it at start-up; only its value stays out of logcat.
         if (deviceID.isBlank()) Log.w(TAG, "Device ID is blank")
         Log.d(TAG, "Nexa Application created")
@@ -83,13 +86,9 @@ class NexaApp : Application() {
     }
 
     /** The signed-in owner; [com.asylo.nexa.data.session.SessionController] is the source of truth. */
-    fun getActiveUserId(): String? = AppModule.sessionController.activeUserId.value
+    private fun getActiveUserId(): String? = AppModule.sessionController.activeUserId.value
 
-    fun setActiveUserId(userId: String?) {
-        AppModule.sessionController.adoptActiveUserId(userId)
-    }
-
-    fun applyMessagingSecurityMode(mode: MessagingSecurityMode) {
+    private fun applyMessagingSecurityMode(mode: MessagingSecurityMode) {
         val requirement = if (mode == MessagingSecurityMode.REQUIRE_TRUSTED) {
             PeerVisibility.TRUSTED
         } else {
@@ -98,11 +97,22 @@ class NexaApp : Application() {
         dtnMessageManager.updateDefaultVisibilityRequirement(requirement)
     }
 
+    /**
+     * Starts the foreground service once. A running service gets one more start only after the
+     * notification permission was granted since its last start, so it shows its notification.
+     */
     fun ensureMessagingServiceStarted() {
         // Tasima: centralised guard so every caller can safely assume the foreground service is running.
-        if (!messagingServiceStarted) {
+        val notificationsAllowed = NexaMessagingService.canPostNotifications(this)
+        if (ForegroundNotificationPoster.startCommandNeeded(
+                running = messagingServiceStarted,
+                startedWithNotifications = startedWithNotifications,
+                notificationsAllowed = notificationsAllowed,
+            )
+        ) {
             NexaMessagingService.start(this)
             messagingServiceStarted = true
+            startedWithNotifications = notificationsAllowed
         }
     }
 
