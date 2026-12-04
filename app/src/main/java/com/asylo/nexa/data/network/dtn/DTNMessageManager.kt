@@ -837,12 +837,6 @@ class DTNMessageManager(
         val data = payload.asBytes() ?: throw IllegalArgumentException("Payload has no byte data")
         return deserializeBundle(data)
     }
-
-    //Helper methods for when Chat Uis
-    // getDTNManagerInstance: legacy static accessor kept for components still expecting singleton access.
-    fun getDTNManagerInstance() : DTNMessageManager{
-        return this
-    }
 }
 
 
