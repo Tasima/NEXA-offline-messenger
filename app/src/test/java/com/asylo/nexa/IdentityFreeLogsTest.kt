@@ -27,20 +27,40 @@ class IdentityFreeLogsTest {
     private val identifying =
         Regex("""\$\{?(peerDeviceId|deviceId|deviceID|generatedId|bundleId|owner|userId|text|bytes|message)\b""")
 
-    /** The message literal of every log call, including calls whose arguments span lines. */
-    private fun everyLogMessage(): Map<String, List<String>> {
-        val call = Regex("""\b(?:DataLog|Log)\.[vdiwe]\(\s*(?:\w+|"[^"]*"),\s*"((?:[^"\\]|\\.)*)"""")
-        return mainSources.walk().filter { it.isFile && it.extension == "kt" }.associate { file ->
-            file.relativeTo(mainSources).invariantSeparatorsPath to
-                call.findAll(file.readText()).map { it.groupValues[1] }.toList()
-        }
-    }
+    /** One string literal, escapes included. */
+    private val literal = """"(?:[^"\\]|\\.)*""""
 
-    /** A device, peer, endpoint or group ID, also as a property (`${bundle.sourceID}`). */
+    /** Every literal matched by [pattern]'s first group, per file under main. */
+    private fun everyMatch(pattern: Regex): Map<String, List<String>> =
+        mainSources.walk().filter { it.isFile && it.extension == "kt" }.associate { file ->
+            file.relativeTo(mainSources).invariantSeparatorsPath to
+                pattern.findAll(file.readText()).map { it.groupValues[1] }.toList()
+        }
+
+    /**
+     * The message of every log call, including calls whose arguments span lines and messages
+     * wrapped into several literals joined with `+`.
+     */
+    private fun everyLogMessage(): Map<String, List<String>> =
+        everyMatch(Regex("""\b(?:DataLog|Log)\.[vdiwe]\(\s*(?:\w+|"[^"]*"),\s*($literal(?:\s*\+\s*$literal)*)"""))
+
+    /** The message of every exception the app builds itself; callers log these with the throwable. */
+    private fun everyExceptionMessage(): Map<String, List<String>> =
+        everyMatch(Regex("""(?:\b\w*(?:Exception|Error)|\berror)\(\s*($literal(?:\s*\+\s*$literal)*)"""))
+
+    /**
+     * A device, peer, endpoint, group or account ID, or a name, also as a property
+     * (`${bundle.sourceID}`, `${bundle?.sourceID}`).
+     */
     private val anIdentity = Regex(
-        """\$\{?(?:\w+\.)*(peerDeviceId|deviceId|deviceID|remoteDeviceId|sourceDeviceId|recipientId|receiverID|""" +
-            """senderID|sourceID|destinationID|peerId|peerID|endpointId|groupId|groupID|userId|generatedId|keyName)\b"""
+        """\$\{?(?:\w+\??\.)*(peerDeviceId|deviceId|deviceID|remoteDeviceId|sourceDeviceId|recipientId|recipientID|""" +
+            """receiverId|receiverID|senderId|senderID|sourceId|sourceID|destinationId|destinationID|peerId|peerID|""" +
+            """peerIds|endpointId|groupId|groupID|userId|ownerId|ownerUserId|owner|username|displayName|""" +
+            """generatedId|keyName)\b"""
     )
+
+    private fun leaks(messages: Map<String, List<String>>, pattern: Regex): List<String> =
+        messages.flatMap { (file, list) -> list.filter { pattern.containsMatchIn(it) }.map { "$file: $it" } }
 
     @Test
     fun nexaAppLogsNoDeviceId() {
@@ -63,8 +83,22 @@ class IdentityFreeLogsTest {
         for (file in listOf("data/network/dtn/DTNMessageManager.kt", "data/crypto/KeyManager.kt", "data/messaging/EnhancedMsgHandler.kt")) {
             assertTrue(file, messages[file].orEmpty().size >= 5)
         }
-        assertTrue(messages.getValue("data/network/dtn/DTNMessageManager.kt").any { it.startsWith("Destination ") })
-        val leaks = messages.flatMap { (file, list) -> list.filter { anIdentity.containsMatchIn(it) }.map { "$file: $it" } }
-        assertEquals(emptyList<String>(), leaks)
+        assertTrue(messages.getValue("data/network/dtn/DTNMessageManager.kt").any { it.startsWith("\"Destination ") })
+        assertEquals(emptyList<String>(), leaks(messages, anIdentity))
+    }
+
+    @Test
+    fun noExceptionTheAppThrowsNamesAnId() {
+        val messages = everyExceptionMessage()
+        // Sanity: the scan sees the app's own exceptions (DTN bundle parsing, payload sends, crypto sizes).
+        assertTrue(messages.getValue("data/network/dtn/DTNMessageManager.kt").any { it.contains("Failed to send payload") })
+        assertEquals(emptyList<String>(), leaks(messages, anIdentity))
+    }
+
+    @Test
+    fun noLogMessageRepeatsAnExceptionMessage() {
+        // An exception's text can carry whatever its thrower put there; log its class instead.
+        val exceptionText = Regex("""\$\{?\w+\??\.(message|localizedMessage)\b""")
+        assertEquals(emptyList<String>(), leaks(everyLogMessage(), exceptionText))
     }
 }

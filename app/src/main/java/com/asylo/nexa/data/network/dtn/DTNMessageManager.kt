@@ -441,7 +441,7 @@ class DTNMessageManager(
                     sendPayloadToPeer(peerId, payload)
                     Log.d(TAG, "Announced group membership to a peer")
                 } catch (e: Exception) {
-                    Log.w(TAG, "Failed to announce membership to a peer: ${e.message}")
+                    Log.w(TAG, "Failed to announce membership to a peer: ${e.javaClass.simpleName}")
                 }
             }
         }
@@ -697,10 +697,11 @@ class DTNMessageManager(
     }
 
     // sendPayloadToPeer: hands payload to Nearby service and handles exception reporting.
+    // The exception text never names the peer: callers log it, and IDs stay out of logcat.
     private suspend fun sendPayloadToPeer(peerId: String, payload: Payload) {
         val success = nearbyService.sendPayloadToDevice(peerId, payload)
         if (!success) {
-            throw IllegalStateException("Failed to send payload to $peerId")
+            throw IllegalStateException("Failed to send payload to a peer")
         }
     }
 
