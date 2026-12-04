@@ -158,17 +158,8 @@ class FakePeers(private val log: CallLog) : PeerRepository {
         ownerUserId: String,
         lastRelayAttempt: Long?,
     ) = Unit
-    override suspend fun markPeerTrusted(
-        deviceId: String,
-        displayName: String?,
-        lastEndpointId: String?,
-        publicKey: ByteArray?,
-        serviceId: String?,
-        ownerUserId: String,
-    ): PeerProfile = throw UnsupportedOperationException()
     override suspend fun getPeerProfile(deviceId: String, ownerUserId: String): PeerProfile? = null
     override suspend fun getPeerProfiles(ownerUserId: String) = emptyList<PeerProfile>()
-    override suspend fun getTrustedPeers(ownerUserId: String) = emptyList<PeerProfile>()
     override suspend fun cleanupOldPeers(ownerUserId: String, maxCount: Int) {
         log += "cleanupPeers:$ownerUserId"
     }

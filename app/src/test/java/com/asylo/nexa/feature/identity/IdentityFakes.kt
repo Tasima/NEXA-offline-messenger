@@ -259,18 +259,8 @@ class FakePeers : PeerRepository {
         upserts += profile
         profiles[deviceId] = profile
     }
-    override suspend fun markPeerTrusted(
-        deviceId: String,
-        displayName: String?,
-        lastEndpointId: String?,
-        publicKey: ByteArray?,
-        serviceId: String?,
-        ownerUserId: String,
-    ): PeerProfile = throw UnsupportedOperationException()
     override suspend fun getPeerProfile(deviceId: String, ownerUserId: String): PeerProfile? = profiles[deviceId]
     override suspend fun getPeerProfiles(ownerUserId: String) = profiles.values.toList()
-    override suspend fun getTrustedPeers(ownerUserId: String) =
-        profiles.values.filter { it.visibility == PeerVisibility.TRUSTED }
     override suspend fun cleanupOldPeers(ownerUserId: String, maxCount: Int) = Unit
 }
 

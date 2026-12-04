@@ -173,52 +173,6 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
         peerWriteFeed.publish(deviceId, resolvedOwnerId)
     }
 
-    // markPeerTrusted: flips visibility and relay metadata so peer becomes trusted.
-    override suspend fun markPeerTrusted(
-        deviceId: String,
-        displayName: String?,
-        lastEndpointId: String?,
-        publicKey: ByteArray?,
-        serviceId: String?,
-        ownerUserId: String
-    ): PeerProfile = withContext(Dispatchers.IO) {
-        val timestamp = System.currentTimeMillis()
-        val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: queries use the trimmed owner id (Room expects trimmed values).
-        val fingerprint = PeerProfile.computeIdentityFingerprint(displayName, serviceId, publicKey)
-
-        database.upsertPeer(
-            deviceId = deviceId,
-            displayName = displayName,
-            lastEndpoint = lastEndpointId,
-            lastSeen = timestamp,
-            visibility = PeerVisibility.TRUSTED,
-            handshakeTimestamp = timestamp,
-            publicKey = publicKey,
-            serviceId = serviceId,
-            identityHash = fingerprint,
-            ownerUserId = resolvedOwnerId,
-            lastInteraction = timestamp,
-            lastRelayAttempt = 0L
-        )
-        peerWriteFeed.publish(deviceId, resolvedOwnerId)
-
-        database.getPeer(deviceId, resolvedOwnerId) ?: PeerProfile(
-            deviceId = deviceId,
-            displayName = displayName,
-            lastEndpointId = lastEndpointId,
-            lastSeen = timestamp,
-            visibility = PeerVisibility.TRUSTED,
-            handshakeTimestamp = timestamp,
-            publicKey = publicKey,
-            serviceId = serviceId,
-            identityHash = fingerprint,
-            ownerUserId = resolvedOwnerId,
-            lastInteraction = timestamp,
-            lastRelayAttempt = 0L
-        )
-    }
-
     // saveMessage: writes message to store, pruning oldest when thresholds exceed.
     override suspend fun saveMessage(message: StoredMessageEntity, ownerUserId: String): Boolean = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
@@ -255,13 +209,6 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
         // Thanyani: queries use the trimmed owner id (Room expects trimmed values).
         database.getPeers(resolvedOwnerId)
-    }
-
-    // getTrustedPeers: filters peer list to only trusted entries for secure messaging flows.
-    override suspend fun getTrustedPeers(ownerUserId: String): List<PeerProfile> = withContext(Dispatchers.IO) {
-        val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: queries use the trimmed owner id (Room expects trimmed values).
-        database.getPeers(resolvedOwnerId).filter { it.visibility == PeerVisibility.TRUSTED }
     }
 
     // cleanupOldPeers: trims peer table using database helper when exceeding cap.

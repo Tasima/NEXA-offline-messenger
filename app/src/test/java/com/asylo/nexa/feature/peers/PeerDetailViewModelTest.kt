@@ -147,7 +147,6 @@ class PeerDetailViewModelTest {
         assertEquals(PeerSecurityUi.Blocked, vm.content().security)
         assertNull(vm.content().dialog)
         assertEquals(listOf(R.string.peer_detail_blocked_done), messageIds(events))
-        assertEquals(0, peers.markTrustedCalls)
     }
 
     @Test

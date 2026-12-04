@@ -90,7 +90,6 @@ class VerifyPeerViewModelTest {
         assertEquals(listOf(VerifyPeerEvent.Verified), events)
         assertEquals(TrustLevel.Trusted, vm.content().trust)
         assertTrue(networking.keyChangedPeers.value.isEmpty())
-        assertEquals(0, peers.markTrustedCalls)
     }
 
     @Test

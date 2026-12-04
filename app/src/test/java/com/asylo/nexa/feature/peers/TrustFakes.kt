@@ -120,10 +120,9 @@ class FakeNetworking : NetworkingRepository {
     override fun shutdown() = Unit
 }
 
-/** Database peers; `markPeerTrusted` must never be used by the trust screens. */
+/** Database peers. Trust goes through NetworkingRepository.trustPeerKey (it pins the compared key), never here. */
 class FakePeerRepository : PeerRepository {
     val stored = mutableMapOf<String, PeerProfile>()
-    var markTrustedCalls = 0
 
     override suspend fun upsertPeerProfile(
         deviceId: String,
@@ -139,24 +138,10 @@ class FakePeerRepository : PeerRepository {
         lastRelayAttempt: Long?,
     ) = Unit
 
-    override suspend fun markPeerTrusted(
-        deviceId: String,
-        displayName: String?,
-        lastEndpointId: String?,
-        publicKey: ByteArray?,
-        serviceId: String?,
-        ownerUserId: String,
-    ): PeerProfile {
-        markTrustedCalls++
-        throw AssertionError("Trust must go through NetworkingRepository.trustPeerKey")
-    }
-
     override suspend fun getPeerProfile(deviceId: String, ownerUserId: String) =
         stored[deviceId]?.takeIf { it.ownerUserId == ownerUserId }
 
     override suspend fun getPeerProfiles(ownerUserId: String) = stored.values.toList()
-    override suspend fun getTrustedPeers(ownerUserId: String) =
-        stored.values.filter { it.visibility == PeerVisibility.TRUSTED }
 
     override suspend fun cleanupOldPeers(ownerUserId: String, maxCount: Int) = Unit
 }

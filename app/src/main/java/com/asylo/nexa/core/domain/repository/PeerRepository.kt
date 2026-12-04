@@ -19,17 +19,7 @@ interface PeerRepository {
         lastRelayAttempt: Long? = null
     )
 
-    suspend fun markPeerTrusted(
-        deviceId: String,
-        displayName: String?,
-        lastEndpointId: String?,
-        publicKey: ByteArray?,
-        serviceId: String?,
-        ownerUserId: String
-    ): PeerProfile
-
     suspend fun getPeerProfile(deviceId: String, ownerUserId: String): PeerProfile?
     suspend fun getPeerProfiles(ownerUserId: String): List<PeerProfile>
-    suspend fun getTrustedPeers(ownerUserId: String): List<PeerProfile>
     suspend fun cleanupOldPeers(ownerUserId: String, maxCount: Int = 100)
 }
