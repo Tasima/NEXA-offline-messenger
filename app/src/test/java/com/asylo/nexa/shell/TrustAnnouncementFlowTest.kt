@@ -58,8 +58,13 @@ class TrustAnnouncementFlowTest {
     private val session = FakeSessionRepository(SessionState.SignedOut)
     private val features = FakeFeatureDependencies(sessionRepository = session)
 
-    /** Signs in with Trusted-only on and opens the chat with Amara (deep link, Chats tab). */
+    /**
+     * Signs in with Trusted-only on and opens the chat with Amara (deep link, Chats tab). The link
+     * arrives while the session is restoring, like a cold start from the notification: a link that
+     * arrives while signed out is dropped.
+     */
     private fun openChat() {
+        session.session.value = SessionState.Loading
         features.settings.messagingSecurityModeFlow.value = MessagingSecurityMode.REQUIRE_TRUSTED
         features.networking.setPeers(peerProfile(AMARA, "Amara", PeerVisibility.OPEN, AMARA_KEY))
         features.keys.keys[AMARA] = AMARA_KEY
