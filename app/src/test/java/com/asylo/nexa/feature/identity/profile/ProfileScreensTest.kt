@@ -1,7 +1,8 @@
 package com.asylo.nexa.feature.identity.profile
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -160,7 +161,8 @@ class ProfileScreensTest {
 
     @Test
     fun a_photo_is_kept_instead_of_the_identicon() {
-        setProfile(loaded.copy(avatarKeyHex = KEY_HEX, photo = ImageBitmap(4, 4)))
+        val photo = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).asImageBitmap()
+        setProfile(loaded.copy(avatarKeyHex = KEY_HEX, photo = photo))
         assertEquals(emptyList<String>(), recordedAvatarKeys())
     }
 
