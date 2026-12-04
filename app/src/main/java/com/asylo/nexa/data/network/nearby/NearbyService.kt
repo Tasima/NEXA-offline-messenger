@@ -99,8 +99,6 @@ class NearbyService(
     @Volatile private var cachedOwnerUserId: String? = null
     private val _peerContacts = MutableStateFlow<Map<String, PeerProfile>>(emptyMap())
     override val peerContacts: StateFlow<Map<String, PeerProfile>> = _peerContacts
-    @Deprecated("Use peerContacts instead")
-    val trustedContacts: StateFlow<Map<String, PeerProfile>> = peerContacts
 
     private val _discoveredPeers = MutableStateFlow<Map<String, PeerEntity>>(emptyMap())
     override val discoveredPeers: StateFlow<Map<String, PeerEntity>> = _discoveredPeers
@@ -117,7 +115,9 @@ class NearbyService(
     )
 
     init {
-        // Peers saved without a handshake (Find device) reach peerContacts too.
+        // Every peer row written through DatabaseRepository reaches peerContacts this way, re-read
+        // after each write in order: handshakes (recordHandshake), Find device's save, trust and
+        // visibility changes, and reconciliation's trust removals.
         PeerCatalogSync(
             writes = databaseRepository.peerWrites,
             activeOwner = { cachedOwnerUserId },
@@ -557,10 +557,6 @@ class NearbyService(
             DataLog.w(TAG, "No active endpoint for the device")
             return false
         }
-        return sendPayloadInternal(endpointId, payload)
-    }
-
-    suspend fun sendPayloadToEndpoint(endpointId: String, payload: Payload): Boolean {
         return sendPayloadInternal(endpointId, payload)
     }
 
