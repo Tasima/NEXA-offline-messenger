@@ -57,7 +57,6 @@ interface NetworkingRepository {
     suspend fun ensureActiveConnection(deviceId: String, timeoutMs: Long = 7_000L): Boolean
 
     fun isDeviceConnected(deviceId: String): Boolean
-    fun isEndpointConnected(endpointId: String): Boolean
     fun getConnectedDeviceIds(): List<String>
     fun resolveDeviceId(endpointId: String): String?
     fun resolveEndpoint(deviceId: String): String?

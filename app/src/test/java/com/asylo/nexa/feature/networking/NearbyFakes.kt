@@ -108,7 +108,6 @@ class FakeNetworkingRepository : NetworkingRepository {
     override fun stopDiscovery() = Unit
     override suspend fun ensureActiveConnection(deviceId: String, timeoutMs: Long) = false
     override fun isDeviceConnected(deviceId: String) = deviceId in connectivity.value.connectedDeviceIds
-    override fun isEndpointConnected(endpointId: String) = endpointId in connectivity.value.connectedEndpointIds
     override fun getConnectedDeviceIds() = connectivity.value.connectedDeviceIds.toList()
     override suspend fun setPeerVisibility(deviceId: String, visibility: PeerVisibility): PeerProfile? = null
     override fun disconnectAll() = Unit

@@ -494,9 +494,6 @@ class NearbyService(
         return connectedEndpoints.contains(endpoint)
     }
 
-    // isEndpointConnected: quick check for active endpoint membership.
-    override fun isEndpointConnected(endpointId: String): Boolean = connectedEndpoints.contains(endpointId)
-
     // getConnectedDeviceIds: returns list of devices with healthy connections for UI/reporting.
     override fun getConnectedDeviceIds(): List<String> = deviceToEndpoint.keys.filter { isDeviceConnected(it) }
 

@@ -112,7 +112,6 @@ class FakeNetworking : NetworkingRepository {
     override fun cancelConnection(endpointId: String) = Unit
     override suspend fun ensureActiveConnection(deviceId: String, timeoutMs: Long) = false
     override fun isDeviceConnected(deviceId: String) = deviceId in connectivity.value.connectedDeviceIds
-    override fun isEndpointConnected(endpointId: String) = false
     override fun getConnectedDeviceIds() = connectivity.value.connectedDeviceIds.toList()
     override fun resolveDeviceId(endpointId: String): String? = null
     override fun resolveEndpoint(deviceId: String): String? = null
