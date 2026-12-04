@@ -1,252 +1,163 @@
-# NEXA — Peer-to-Peer Offline Messenger for Android
+# NEXA
 
-> **Privacy-first, serverless messaging** powered by Nearby Connections and Delay-Tolerant Networking (DTN).
+NEXA is an Android messenger that works without the internet. Phones running NEXA find each other over Bluetooth and Wi-Fi with Google Nearby Connections and exchange text messages directly. When the recipient is out of range, other NEXA phones nearby carry the message for up to an hour and pass it on (store and forward). There is no server: accounts, contacts and messages exist only on the phone.
 
-NEXA lets nearby Android devices discover each other and exchange encrypted messages without any internet connection or central server. When a recipient isn't directly reachable, messages are routed through intermediate peers using a store-and-forward DTN layer, making it ideal for disaster-response scenarios, remote areas, and privacy-conscious communications.
+NEXA is a research-grade app. Read [Privacy and security](#privacy-and-security) before relying on it.
 
----
+## Contents
 
-## Table of Contents
+- [Features](#features)
+- [Not in NEXA](#not-in-nexa)
+- [Requirements](#requirements)
+- [Build and run](#build-and-run)
+- [Checks before a merge](#checks-before-a-merge)
+- [Testing](#testing)
+- [Project structure](#project-structure)
+- [Privacy and security](#privacy-and-security)
+- [Documentation](#documentation)
+- [Licence](#licence)
 
-- [Key Features](#key-features)
-- [Architecture at a Glance](#architecture-at-a-glance)
-- [Project Structure](#project-structure)
-- [Documentation Guide](#-documentation-guide)
-- [Prerequisites](#prerequisites)
-- [Getting Started](#getting-started)
-- [Running Tests](#running-tests)
-- [Key Dependencies](#key-dependencies)
-- [Roadmap](#roadmap)
-- [Known Gaps / TODOs](#known-gaps--todos)
-- [Contributing](#contributing)
-- [License](#license)
+## Features
 
----
+- **Two kinds of local account.** A Standard account has a username and password stored on the phone; passwords can't be recovered because there is no server. A Ghost account has a generated `ghost-` name, no password and no profile; its credentials are kept in an encrypted vault on the phone.
+- **Nearby mesh.** NEXA advertises and discovers nearby NEXA phones, connects to them and shows who is in range. The Control panel pauses advertising or discovery and restarts the mesh.
+- **One-to-one text chat.** Messages go straight to a connected recipient, or are relayed by other NEXA phones for up to one hour and twelve hops.
+- **Honest delivery states.** Each sent message shows Sending, Queued, Forwarded, Sent directly, Expired or Not sent; a queued message also shows a ring for the time left in its relay window. There are no read or delivery receipts.
+- **Relay queue.** A list of your own messages waiting to be relayed, plus a count of messages your phone carries for others.
+- **Contacts and trust.** Share or scan a QR code with your device ID to connect. Trust a contact by comparing security codes in person. Block a device to stop sending to it and relaying through it.
+- **Message security.** Open mode (the default) sends plain text. Trusted-only mode encrypts messages with libsodium and sends only to contacts you verified.
+- **Screen security.** Block screenshots and the Recents preview; always on for Ghost.
+- **Panic sign-out.** A press-and-hold action in Safety that stops the radios and the background service, signs you out and turns off automatic sign-in. It does not erase messages.
+- **Accessibility.** Screen-reader labels, large-font and right-to-left layouts, and a Reduce motion setting.
 
-## Key Features
+## Not in NEXA
 
-| Area | What It Does |
+These are not built. Some appear in the app as "Soon" or "Not available" so nobody mistakes them for working features:
+
+- group chats (the Groups screen is a placeholder)
+- attachments: photos, files
+- voice messages and calls
+- Tor or any internet transport
+- disappearing messages
+- notifications for new messages (the only notification is the relay's ongoing one)
+- app lock, duress PIN and full wipe
+- any server, cloud backup, sync or multi-device account
+- relay windows other than one hour
+
+## Requirements
+
+| What | Version |
 |---|---|
-| **Identity & Sessions** | Local account registration/login, remember-me auto-login, active user tracking |
-| **Nearby Discovery** | Advertising + discovery via Google Nearby Connections; connection acceptance and handshake (device ID, display name, public key) |
-| **DTN Messaging** | Direct P2P send, store-and-forward routing for unreachable peers, retry + pending bundle persistence |
-| **Chat UI** | Chats list with filters, in-chat conversation view, basic send/receive flow |
-| **QR Onboarding** | QR code generation of device ID, scan + connect flow |
-| **Security** | Device keypair generation (libsodium), optional trusted messaging mode, encrypted payloads (secretbox) |
+| JDK | 21 for the Gradle daemon (`gradle/gradle-daemon-jvm.properties`; Gradle downloads it if missing) |
+| Gradle | 9.6.0 through the wrapper |
+| Android Gradle Plugin | 9.5.3, with its built-in Kotlin (2.2.21) |
+| Android SDK | compileSdk 37.1 (`release(37) { minorApiLevel = 1 }`), targetSdk 36, minSdk 24 |
+| Java target | 17 |
+| Phones | Two or more Android 7.0+ phones with Google Play services to try messaging |
 
----
+The UI is Jetpack Compose with Material 3 (Compose BOM 2026.12.00) and Navigation 3. Library versions live in `gradle/libs.versions.toml`.
 
-## Architecture at a Glance
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│  NexaApp (Application) · service/NexaMessagingService        │
-│  bootstrap · device ID · Nearby start/stop · foreground svc  │
-├──────────────────────────────────────────────────────────────┤
-│  feature/  (UI only: Activities, adapters, UI models)        │
-│  onboarding · networking · conversations · chat ·            │
-│  identity · groups · settings                                │
-├──────────────────────────────┬───────────────────────────────┤
-│  di/AppModule                │  core/                        │
-│  manual DI: owns singletons, │  ├ domain/model      models   │
-│  hands features interfaces   │  ├ domain/repository contracts│
-│                              │  ├ navigation · permissions   │
-├──────────────────────────────┴───────────────────────────────┤
-│  data/  (implements core/domain/repository)                  │
-│  ├ repository/  DatabaseRepository                           │
-│  ├ local/       AppDatabase (SQLite) · SessionManager        │
-│  ├ crypto/      EncryptionService · KeyManager               │
-│  ├ network/     nearby/NearbyService · dtn/DTNMessageManager │
-│  └ messaging/   MessageCenter · EnhancedMsgHandler           │
-└──────────────────────────────────────────────────────────────┘
-```
-
-**Design philosophy:** Offline-first, no cloud dependency. Features depend only on domain interfaces, and `data/` implements them. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the package layout and dependency rules, and [`docs/DESIGN.md`](docs/DESIGN.md) for design decisions.
-
----
-
-## Project Structure
-
-```
-NEXA-offline-messenger/
-├── app/
-│   ├── build.gradle.kts          # Module-level build config (dependencies, SDK targets)
-│   ├── proguard-rules.pro        # ProGuard / R8 rules
-│   └── src/
-│       ├── main/
-│       │   ├── AndroidManifest.xml
-│       │   ├── java/com/asylo/nexa/
-│       │   │   ├── NexaApp.kt                    # Application entry point
-│       │   │   ├── service/                      # NexaMessagingService (foreground messaging)
-│       │   │   ├── di/                           # AppModule: manual dependency wiring
-│       │   │   ├── core/
-│       │   │   │   ├── domain/model/             # Shared data models
-│       │   │   │   ├── domain/repository/        # Repository interfaces
-│       │   │   │   ├── domain/util/              # ProfileUtils
-│       │   │   │   ├── navigation/               # Activity transitions
-│       │   │   │   └── permissions/              # Runtime permission sets
-│       │   │   ├── data/
-│       │   │   │   ├── repository/               # DatabaseRepository
-│       │   │   │   ├── local/                    # AppDatabase, SessionManager, entities
-│       │   │   │   ├── crypto/                   # EncryptionService, KeyManager
-│       │   │   │   ├── network/nearby/           # NearbyService (Nearby Connections)
-│       │   │   │   ├── network/dtn/              # DTNMessageManager, DTNBundle, DTNConfig
-│       │   │   │   └── messaging/                # MessageCenter, EnhancedMsgHandler
-│       │   │   └── feature/                      # One folder per feature (UI only)
-│       │   │       ├── onboarding/               # LoginActivity, SignUpActivity
-│       │   │       ├── networking/               # HomeActivity, NearbyPeersAdapter
-│       │   │       ├── conversations/            # ChatsActivity, ChatListAdapter
-│       │   │       ├── chat/                     # ChatActivity, MessageAdapter
-│       │   │       ├── identity/                 # ProfileActivity, QRCodeActivity, QRCodeGenerator
-│       │   │       ├── groups/                   # GroupActivity (stub)
-│       │   │       └── settings/                 # SettingsActivity
-│       │   └── res/                              # Android resources (layouts, drawables, etc.)
-│       ├── test/java/com/asylo/nexa/             # Unit tests (mirror main packages)
-│       └── androidTest/                          # Instrumented tests
-├── docs/                                         # 📖 Project documentation (see below)
-├── build.gradle.kts                              # Root build file
-├── settings.gradle.kts                           # Gradle settings
-├── gradle.properties                             # Gradle & Android properties
-└── gradle/                                       # Gradle wrapper
-```
-
----
-
-## 📖 Documentation Guide
-
-All detailed documentation lives in the [`docs/`](docs/) directory. Start here if you're new to the project:
-
-| Document | What You'll Find | Start Here If… |
-|---|---|---|
-| [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Package layout (`core` / `data` / `di` / `feature`), dependency rules, repository interfaces, and how to wire a new implementation | You are adding or moving code and need to know where it goes |
-| [`DESIGN.md`](docs/DESIGN.md) | High-level architecture overview, project goals & non-goals, application lifecycle, and comms-layer design decisions | You want to understand **why** the code is structured the way it is and what trade-offs were made |
-| [`PROJECT_BREAKDOWN.md`](docs/PROJECT_BREAKDOWN.md) | Current scope of all implemented features, a high-level file map, suggested roadmap for future work, testing strategies, and known gaps | You want a **quick map** of what's built, what's missing, and what to work on next |
-| [`design-patterns-used.md`](docs/design-patterns-used.md) | Comprehensive GoF (Gang of Four) design pattern catalog — every pattern mapped to specific files with explanations, plus multi-pattern and file-by-file classifications | You want to understand the **design patterns** at play before reading or modifying any source file |
-
-### Recommended Reading Order for New Developers
-
-1. **This README** — get the big picture and set up your environment
-2. **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** — learn where code lives and which way dependencies point
-3. **[`docs/DESIGN.md`](docs/DESIGN.md)** — understand the architecture and design rationale
-4. **[`docs/PROJECT_BREAKDOWN.md`](docs/PROJECT_BREAKDOWN.md)** — see the feature scope, file map, and roadmap
-5. **[`docs/design-patterns-used.md`](docs/design-patterns-used.md)** — reference this when diving into specific source files
-
----
-
-## Prerequisites
-
-| Requirement | Version |
-|---|---|
-| **Android Studio** | Ladybug (2025.x) or later recommended |
-| **JDK** | 17 |
-| **Android SDK** | compileSdk 35, minSdk 24 |
-| **Gradle** | 8.13+ (wrapper included) |
-| **Physical devices** | Two Android devices required for Nearby Connections testing (emulators don't support Nearby) |
-
----
-
-## Getting Started
+## Build and run
 
 ```bash
-# 1. Clone the repository
-git clone <repo-url>
-cd Nexa-Final-main
-
-# 2. Open in Android Studio
-#    File → Open → select the Nexa-Final-main directory
-
-# 3. Sync Gradle
-#    Android Studio will prompt you — click "Sync Now"
-
-# 4. Build the project
-./gradlew assembleDebug        # Linux/macOS
-gradlew.bat assembleDebug      # Windows
-
-# 5. Run on a physical device
-#    Select your device in the toolbar and click ▶ Run
+git clone https://github.com/Tasima/NEXA-offline-messenger.git
+cd NEXA-offline-messenger
+./gradlew :app:assembleDebug          # Windows: gradlew.bat :app:assembleDebug
+./gradlew :app:installDebug           # install on a connected phone
 ```
 
-### Permissions
+Or open the folder in an Android Studio version that supports AGP 9.5 and run the `app` configuration.
 
-NEXA requires the following runtime permissions on the device — the app will prompt for them on first launch:
+`./gradlew :app:assembleRelease` builds an unsigned, unminified release APK; signing is up to you.
 
-- **Nearby Connections:** `ACCESS_FINE_LOCATION`, `BLUETOOTH_SCAN`, `BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT`, `NEARBY_WIFI_DEVICES`
-- **Camera:** Required for QR code scanning
-- **Notifications:** `POST_NOTIFICATIONS` (Android 13+)
+On first launch NEXA asks for:
 
----
+- **Nearby devices**: Bluetooth scan, connect and advertise (Android 12+), Nearby Wi-Fi devices (Android 13+) and location. These are needed for the mesh.
+- **Camera**: only to scan QR codes.
+- **Notifications** (Android 13+): only for the relay's ongoing notification.
 
-## Running Tests
+## Checks before a merge
+
+Every change must pass the gate:
 
 ```bash
-# Unit tests
-./gradlew test                            # Linux/macOS
-gradlew.bat test                          # Windows
-
-# Instrumented tests (requires a connected device)
-./gradlew connectedAndroidTest
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+./gradlew :app:assembleRelease
 ```
 
-### Current Test Coverage
+On a machine with little memory, add these flags to any Gradle command:
 
-| Test File | What It Covers |
+```bash
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug \
+  -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+  -Pkotlin.compiler.execution.strategy=in-process
+```
+
+Changes to screens or the shell also run the instrumented tests (below). See [CONTRIBUTING.md](CONTRIBUTING.md) for the rest of the rules.
+
+## Testing
+
+- **Unit tests** (`app/src/test/`) run on the JVM: plain JUnit 4 with coroutine test dispatchers for ViewModels and rules, and Robolectric with the Compose test rule for screens. They use hand-written fakes, never a mocking library, and never load libsodium.
+
+  ```bash
+  ./gradlew :app:testDebugUnitTest
+  ```
+
+  Besides Gradle's HTML report, a plain-text summary of every test is written to `app/build/reports/tests/unit-test-details.txt`.
+
+- **Instrumented tests** (`app/src/androidTest/`) run on a connected phone or emulator:
+
+  ```bash
+  ./gradlew :app:connectedDebugAndroidTest
+  ```
+
+- **The mesh itself** (discovery, connections, relaying) needs real phones; emulators can't stand in for Nearby Connections.
+
+## Project structure
+
+```
+app/src/main/java/com/asylo/nexa/
+├── MainActivity.kt, NexaApp.kt   the single Activity and the Application
+├── shell/      session gate, navigation graphs, tabs, status bar, mesh controller
+├── feature/    one folder per screen group (UI only)
+├── core/       domain models and interfaces, navigation keys, design system, shared UI
+├── data/       database, crypto, Nearby transport, DTN relay, messaging, session
+├── di/         manual dependency wiring (AppModule)
+└── service/    the foreground service that keeps the relay running
+```
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the full tree, the dependency rules and the storage and wire contracts.
+
+## Privacy and security
+
+What NEXA does:
+
+- No servers and no analytics. Nothing leaves the phone except over Nearby Connections to other NEXA phones.
+- Trusted-only mode encrypts message content with libsodium secretbox, using a key derived from both phones' key pairs, and refuses to send to anyone you haven't verified by comparing codes.
+- The Ghost vault and the key store use Android Keystore-backed EncryptedSharedPreferences. (If that can't be created, the key store falls back to plain app-private preferences; the Ghost vault has no fallback.)
+- NEXA data is left out of Android cloud backup and device-to-device transfer.
+- Logs never contain device, peer or account IDs, names or message text.
+
+What it does not do (the app says the same under About, "How NEXA protects you"):
+
+- Open mode, the default, sends plain text that every relaying phone can read.
+- There is no forward secrecy: if a phone's key leaks, its past Trusted-only messages can be read.
+- One key pair per phone is shared by every account on it, Ghost included; a Ghost account has the same device ID, QR code and fingerprint as the phone's other accounts.
+- Incoming messages aren't authenticated, so another device can pretend to be a contact.
+- Relaying phones see which devices talk to each other and when.
+- While NEXA advertises, nearby phones see your device ID and your display name (your profile name or username; for Ghost, its `ghost-` name).
+- Messages are stored unencrypted in the app's private database and stay there after sign-out.
+- There are no delivery receipts.
+
+## Documentation
+
+| Document | Contents |
 |---|---|
-| `DTNBundleTest.kt` | DTN bundle creation and serialization |
-| `DTNConfigTest.kt` | DTN configuration constants |
-| `PeerProfileTest.kt` | Peer profile data handling |
-| `PeerVisibilityTest.kt` | Peer visibility enum logic |
-| `GroupEntityTest.kt` | Group entity data class |
-| `QRCodeGeneratorTest.kt` | QR code generation & verification |
-| `MessagingSecurityModeTest.kt` | Security mode enum logic |
-| `ProfileUtilsTest.kt` | Profile formatting utilities |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Package tree, layers, navigation, DI, mesh, messaging, session, contracts, known limitations |
+| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Colour, type, shape and motion tokens, components, icons, accessibility, Ghost theming, spec deviations |
+| [docs/design-patterns-used.md](docs/design-patterns-used.md) | The patterns the code uses, with file pointers |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, conventions, testing rules and the merge gate |
 
-Test results are also logged to `app/build/reports/tests/unit-test-details.txt` after each run.
+## Licence
 
----
-
-## Key Dependencies
-
-| Library | Purpose |
-|---|---|
-| [Google Play Services Nearby](https://developers.google.com/nearby/connections/overview) | Short-range device discovery and peer-to-peer data transfer |
-| [Lazysodium (libsodium)](https://github.com/nickelaway/lazysodium-android) | Cryptographic operations — keypair generation, secretbox encryption |
-| [ZXing](https://github.com/journeyapps/zxing-android-embedded) | QR code generation and scanning |
-| [AndroidX Lifecycle](https://developer.android.com/jetpack/androidx/releases/lifecycle) | ViewModel, LifecycleService, coroutine integration |
-| [Kotlin Coroutines](https://kotlinlang.org/docs/coroutines-overview.html) | Asynchronous programming (StateFlow, SharedFlow) |
-| [CircleImageView](https://github.com/hdodenhof/CircleImageView) | Circular profile images in the UI |
-
----
-
-## Roadmap
-
-> See [`docs/PROJECT_BREAKDOWN.md`](docs/PROJECT_BREAKDOWN.md) for the full roadmap and testing ideas.
-
-1. **Group chat UI + flows** — the group screen is currently a stub
-2. **Attachments** — images and audio support
-3. **Delivery receipts** — read/delivered indicators
-4. **Peer trust management** — better key verification UX
-5. **Backup / export** — local database backup and restore
-
----
-
-## Known Gaps / TODOs
-
-- Group chat screen is a placeholder stub
-- Some Room-style comments remain but the database uses `SQLiteOpenHelper`
-- Full attachment handling is not yet implemented
-
----
-
-## Contributing
-
-1. Read through the [Documentation Guide](#-documentation-guide) above
-2. Check the [Roadmap](#roadmap) and [Known Gaps](#known-gaps--todos) for areas that need work
-3. Reference [`docs/design-patterns-used.md`](docs/design-patterns-used.md) before modifying existing files to understand the patterns in use
-4. Write unit tests for any new logic (see `app/src/test/` for examples)
-5. Keep the offline-first, serverless design philosophy in mind — avoid adding cloud dependencies
-
----
-
-## License
-
-*License information to be added.*
+NEXA is licensed under the Apache License 2.0; see [LICENSE](LICENSE). The libraries and icons it ships with, and their licences, are listed in the app under About, Open-source licences.
