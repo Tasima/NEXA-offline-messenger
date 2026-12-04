@@ -10,6 +10,7 @@ import com.asylo.nexa.core.domain.model.MeshStatus
 import com.asylo.nexa.core.domain.model.PeerEntity
 import com.asylo.nexa.core.domain.model.PeerProfile
 import com.asylo.nexa.core.domain.model.RelayQueueSnapshot
+import com.asylo.nexa.core.domain.model.isRelayPaused
 import com.asylo.nexa.core.ui.UiText
 import com.asylo.nexa.feature.networking.PeerLabels
 import java.util.Locale
@@ -50,6 +51,7 @@ object ControlPanelMapper {
         val phase = when {
             working -> MeshPhaseUi.Running
             mesh.phase == MeshPhase.Starting -> MeshPhaseUi.Starting
+            mesh.phase.isRelayPaused -> MeshPhaseUi.RelayPaused
             mesh.phase is MeshPhase.Failed -> MeshPhaseUi.Failed
             mesh.phase == MeshPhase.Running -> MeshPhaseUi.Running
             else -> MeshPhaseUi.Off

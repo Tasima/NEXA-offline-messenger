@@ -100,11 +100,15 @@ class NexaMessagingService : LifecycleService() {
         return null
     }
 
-    /** Android 15 dataSync time limit reached: stop cleanly instead of being killed. */
+    /**
+     * Android 15 dataSync time limit reached: stop cleanly instead of being killed, and tell the
+     * mesh controller, so the screens say the relay is paused instead of showing it Running.
+     */
     override fun onTimeout(startId: Int, fgsType: Int) {
         poster.stop()
         Log.w(TAG, "Foreground service timeout (type $fgsType); stopping")
         stopSelf()
+        AppModule.nexaMeshController.onRelayServiceTimedOut()
     }
 
     override fun onDestroy() {

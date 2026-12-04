@@ -135,6 +135,7 @@ private fun meshSummaryText(mesh: MeshSummaryUi): String {
         when (mesh.phase) {
             MeshPhaseUi.Starting -> add(stringResource(R.string.control_mesh_starting))
             MeshPhaseUi.Failed -> add(stringResource(R.string.control_mesh_failed))
+            MeshPhaseUi.RelayPaused -> add(stringResource(R.string.mesh_relay_paused))
             MeshPhaseUi.Off -> add(stringResource(R.string.control_mesh_off))
             MeshPhaseUi.Running -> {
                 add(stringResource(if (mesh.advertising) R.string.control_mesh_visible else R.string.control_mesh_hidden))

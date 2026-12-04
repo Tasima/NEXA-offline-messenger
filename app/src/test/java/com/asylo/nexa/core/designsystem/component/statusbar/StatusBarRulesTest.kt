@@ -75,6 +75,13 @@ class StatusBarRulesTest {
     }
 
     @Test
+    fun aPausedRelayIsLabelledAndWarns() {
+        assertEquals(R.string.mesh_relay_paused, overrideLabelRes(ConnectivityOverride.RelayPaused))
+        assertTrue(ConnectivityOverride.RelayPaused.isWarning())
+        assertEquals(NexaIcons.Warning, overrideIcon(ConnectivityOverride.RelayPaused))
+    }
+
+    @Test
     fun connectedCountHiddenAtZero() {
         assertFalse(showConnectedCount(0))
         assertTrue(showConnectedCount(1))

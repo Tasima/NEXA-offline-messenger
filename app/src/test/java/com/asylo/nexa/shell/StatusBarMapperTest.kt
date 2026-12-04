@@ -95,6 +95,21 @@ class StatusBarMapperTest {
     }
 
     @Test
+    fun a_relay_android_paused_says_so_instead_of_mesh_off() {
+        val idle = ConnectivityState()
+        val paused = MeshStatus(MeshPhase.Failed(MeshPhase.REASON_RELAY_PAUSED))
+        val state = StatusBarMapper.map(device(), idle, paused, true, ghost = false)
+        assertEquals(ConnectivityOverride.RelayPaused, state.override)
+        // Any other failure is still "Mesh off"; no access and working radios still win.
+        assertEquals(
+            ConnectivityOverride.MeshOff,
+            StatusBarMapper.overrideOf(idle, MeshStatus(MeshPhase.Failed(MeshPhase.REASON_START_TIMEOUT)), true),
+        )
+        assertEquals(ConnectivityOverride.NoAccess, StatusBarMapper.overrideOf(idle, paused, false))
+        assertNull(StatusBarMapper.overrideOf(running, paused, true))
+    }
+
+    @Test
     fun starting_shows_the_starting_label_not_mesh_off() {
         val idle = ConnectivityState()
         val starting = StatusBarMapper.map(device(), idle, MeshStatus(MeshPhase.Starting), true, ghost = false)

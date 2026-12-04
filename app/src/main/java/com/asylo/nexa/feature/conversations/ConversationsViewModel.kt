@@ -13,6 +13,7 @@ import com.asylo.nexa.core.domain.repository.MessagingRepository
 import com.asylo.nexa.core.domain.repository.NetworkingRepository
 import com.asylo.nexa.core.domain.repository.SessionRepository
 import com.asylo.nexa.di.FeatureDependencies
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /** How far the summaries query got. */
 internal sealed interface SummariesLoad {
@@ -98,6 +100,20 @@ class ConversationsViewModel(
             ConversationsAction.DismissNewChat -> sheetOpen.value = false
             ConversationsAction.Retry -> retry.update { it + 1 }
             is ConversationsAction.NearbyPermissionChanged -> nearbyGranted.value = action.granted
+            ConversationsAction.RestartMesh -> restartMesh()
+        }
+    }
+
+    /** The relay-paused banner's Restart (the same restart as Restart radios). */
+    private fun restartMesh() {
+        viewModelScope.launch {
+            try {
+                mesh.restartAll()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Nothing more to say here: the banner follows the phase the controller settles on.
+            }
         }
     }
 

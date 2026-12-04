@@ -249,6 +249,12 @@ class ChatScreenTest {
     }
 
     @Test
+    fun a_relay_android_paused_says_so_and_where_to_restart_it() {
+        setScreen(ChatUiState(peer = peer, isLoading = false, meshBanner = MeshProblem.RelayPaused))
+        rule.onNodeWithText("Android paused NEXA's relay. Restart it from the Chats tab.", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun ghost_header_shows_the_whole_fingerprint() {
         val ghost = peer.copy(title = "A1B2 C3D4 E5F6 0718", titleIsFingerprint = true, shortFingerprint = null, isGhost = true)
         setScreen(ChatUiState(peer = ghost, isLoading = false))

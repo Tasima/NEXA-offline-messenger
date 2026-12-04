@@ -18,8 +18,11 @@ sealed interface ConversationsEmpty {
     data class NoSearchMatch(val query: String) : ConversationsEmpty
 }
 
-/** The one banner shown above the list when the mesh can't work (most blocking first). */
-enum class MeshBanner { NoAccess, RadiosOff, MeshOff }
+/**
+ * The one banner shown above the list when the mesh can't work (most blocking first).
+ * [RelayPaused]: Android stopped the relay's service; its button restarts the mesh.
+ */
+enum class MeshBanner { NoAccess, RadiosOff, RelayPaused, MeshOff }
 
 /**
  * One conversation row. [title] is the display name, or the Short fingerprint for Ghost and
@@ -87,4 +90,6 @@ sealed interface ConversationsAction {
     data object DismissNewChat : ConversationsAction
     data object Retry : ConversationsAction
     data class NearbyPermissionChanged(val granted: Boolean) : ConversationsAction
+    /** Restart on the relay-paused banner. */
+    data object RestartMesh : ConversationsAction
 }

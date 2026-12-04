@@ -217,6 +217,9 @@ private fun NearbyGateBody(gate: NearbyGate, onAction: (NearbyAction) -> Unit, c
         NearbyGate.Failed -> GateState(NexaIcons.Warning, R.string.nearby_gate_failed_title, R.string.nearby_gate_failed_body, modifier) {
             NexaButton(stringResource(R.string.nearby_gate_retry), { onAction(NearbyAction.RetryMesh) })
         }
+        NearbyGate.RelayPaused -> GateState(NexaIcons.Warning, R.string.mesh_relay_paused, R.string.mesh_relay_paused_reason, modifier) {
+            NexaButton(stringResource(R.string.mesh_restart), { onAction(NearbyAction.RetryMesh) })
+        }
         NearbyGate.NotScanning -> GateState(NexaIcons.Radar, R.string.nearby_gate_not_scanning_title, R.string.nearby_gate_not_scanning_body, modifier) {
             NexaButton(stringResource(R.string.nearby_gate_start_scanning), { onAction(NearbyAction.StartScanning) })
         }

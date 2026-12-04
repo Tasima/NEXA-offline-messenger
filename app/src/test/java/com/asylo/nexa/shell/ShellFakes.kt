@@ -52,7 +52,12 @@ class FakeMeshController : MeshController {
         ensureStartedCalls++
     }
     override suspend fun restartDiscovery() = Unit
-    override suspend fun restartAll() = Unit
+    var restartAllCalls = 0
+        private set
+
+    override suspend fun restartAll() {
+        restartAllCalls++
+    }
     override fun setAdvertisingPaused(paused: Boolean) = Unit
     override fun setDiscoveryPaused(paused: Boolean) = Unit
     override suspend fun disconnect(deviceId: String) = Unit

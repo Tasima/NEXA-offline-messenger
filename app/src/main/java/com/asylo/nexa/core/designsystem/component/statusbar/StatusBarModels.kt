@@ -11,10 +11,10 @@ enum class LinkState { Off, Idle, Active, Unavailable }
 
 /**
  * Replaces the radio glyphs: [NoAccess] and [MeshOff] when the mesh cannot run (Warning),
- * [MeshStarting] while the radios are being started and haven't confirmed yet (muted, not a
- * warning).
+ * [RelayPaused] when Android stopped the relay until a restart (Warning), [MeshStarting] while the
+ * radios are being started and haven't confirmed yet (muted, not a warning).
  */
-enum class ConnectivityOverride { NoAccess, MeshOff, MeshStarting }
+enum class ConnectivityOverride { NoAccess, MeshOff, RelayPaused, MeshStarting }
 
 /** Only a mesh that can't run is a warning; starting is a normal, transient state. */
 fun ConnectivityOverride.isWarning(): Boolean = this != ConnectivityOverride.MeshStarting

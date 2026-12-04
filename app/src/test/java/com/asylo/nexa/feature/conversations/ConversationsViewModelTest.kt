@@ -187,6 +187,20 @@ class ConversationsViewModelTest {
     }
 
     @Test
+    fun a_relay_android_paused_has_its_own_banner_whose_restart_restarts_the_mesh() = runTest(dispatcher) {
+        val vm = viewModel()
+        networking.connectivity.value = ConnectivityState()
+        mesh.status.value = MeshStatus(MeshPhase.Failed(MeshPhase.REASON_RELAY_PAUSED))
+        assertEquals(MeshBanner.RelayPaused, vm.state.value.banner)
+        // Any other failure is still "Mesh off".
+        mesh.status.value = MeshStatus(MeshPhase.Failed(MeshPhase.REASON_START_TIMEOUT))
+        assertEquals(MeshBanner.MeshOff, vm.state.value.banner)
+
+        vm.onAction(ConversationsAction.RestartMesh)
+        assertEquals(1, mesh.restartAllCalls)
+    }
+
+    @Test
     fun new_chat_sheet_offers_known_contacts_without_a_conversation() = runTest(dispatcher) {
         val vm = viewModel()
         assertNull(vm.state.value.newChat)

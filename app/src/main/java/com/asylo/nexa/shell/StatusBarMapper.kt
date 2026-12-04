@@ -10,6 +10,7 @@ import com.asylo.nexa.core.domain.model.ConnectivityState
 import com.asylo.nexa.core.domain.model.DeviceStatus
 import com.asylo.nexa.core.domain.model.MeshPhase
 import com.asylo.nexa.core.domain.model.MeshStatus
+import com.asylo.nexa.core.domain.model.isRelayPaused
 
 /**
  * Rules (JVM-tested):
@@ -19,8 +20,9 @@ import com.asylo.nexa.core.domain.model.MeshStatus
  *   or discovers, otherwise Idle. Tor is always Unavailable (not in this build).
  * - Override: missing Nearby permissions -> NoAccess; otherwise none while the mesh advertises,
  *   discovers or is connected; MeshStarting while the controller waits for the radios to confirm
- *   (so a cold start or Restart radios never flashes "Mesh off"); else MeshOff (failed, stopped,
- *   or running with no radio work). Connectivity is read from the transport, so radios started by
+ *   (so a cold start or Restart radios never flashes "Mesh off"); RelayPaused when Android stopped
+ *   the relay's service (MeshPhase.REASON_RELAY_PAUSED); else MeshOff (failed, stopped, or running
+ *   with no radio work). Connectivity is read from the transport, so radios started by
  *   the legacy screens also count.
  * - Battery impact is an estimate: Low with no radio work, Moderate with one of advertising /
  *   discovery, High with both.
@@ -82,6 +84,7 @@ object StatusBarMapper {
         return when {
             working -> null
             mesh.phase == MeshPhase.Starting -> ConnectivityOverride.MeshStarting
+            mesh.phase.isRelayPaused -> ConnectivityOverride.RelayPaused
             else -> ConnectivityOverride.MeshOff
         }
     }

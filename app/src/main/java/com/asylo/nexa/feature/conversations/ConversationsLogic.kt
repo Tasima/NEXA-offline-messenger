@@ -110,7 +110,8 @@ object ConversationsLogic {
 
     /**
      * Only blocking problems: no Nearby permission, then [MessagingUiMapper.meshProblem] (both
-     * radios off, then a mesh that is neither starting nor doing any radio work).
+     * radios off, then a mesh that is neither starting nor doing any radio work: a relay Android
+     * paused, else "Mesh off").
      */
     fun banner(
         nearbyGranted: Boolean,
@@ -121,6 +122,7 @@ object ConversationsLogic {
         if (!nearbyGranted) return MeshBanner.NoAccess
         return when (MessagingUiMapper.meshProblem(device, mesh, connectivity)) {
             MeshProblem.RadiosOff -> MeshBanner.RadiosOff
+            MeshProblem.RelayPaused -> MeshBanner.RelayPaused
             MeshProblem.MeshOff -> MeshBanner.MeshOff
             null -> null
         }

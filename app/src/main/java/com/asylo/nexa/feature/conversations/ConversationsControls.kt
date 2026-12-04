@@ -153,6 +153,7 @@ internal fun MeshBannerCard(
     onAllow: () -> Unit,
     onTurnOn: () -> Unit,
     onOpenNearby: () -> Unit,
+    onRestart: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = NexaTheme.colors
@@ -167,6 +168,11 @@ internal fun MeshBannerCard(
             R.string.conversations_banner_radios_off_title,
             R.string.conversations_banner_radios_off_body,
         )
+        MeshBanner.RelayPaused -> Triple(
+            NexaIcons.Warning,
+            R.string.mesh_relay_paused,
+            R.string.mesh_relay_paused_chats_body,
+        )
         MeshBanner.MeshOff -> Triple(
             NexaIcons.Hub,
             R.string.conversations_banner_mesh_off_title,
@@ -176,6 +182,7 @@ internal fun MeshBannerCard(
     val (actionLabel, action) = when (banner) {
         MeshBanner.NoAccess -> R.string.conversations_banner_allow to onAllow
         MeshBanner.RadiosOff -> R.string.conversations_banner_turn_on to onTurnOn
+        MeshBanner.RelayPaused -> R.string.mesh_restart to onRestart
         MeshBanner.MeshOff -> R.string.conversations_banner_open_nearby to onOpenNearby
     }
     NexaCard(modifier = modifier.fillMaxWidth()) {

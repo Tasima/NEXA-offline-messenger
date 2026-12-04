@@ -166,6 +166,7 @@ private fun ConversationsList(
                     onAllow = navigation.onFixPermissions,
                     onTurnOn = navigation.onTurnOnRadios,
                     onOpenNearby = navigation.onOpenNearby,
+                    onRestart = { onAction(ConversationsAction.RestartMesh) },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }

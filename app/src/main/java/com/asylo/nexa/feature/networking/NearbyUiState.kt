@@ -35,6 +35,8 @@ sealed interface NearbyGate {
     data object LocationOff : NearbyGate
     data object Starting : NearbyGate
     data object Failed : NearbyGate
+    /** Android stopped the relay's service (Android 15+ time limit); Restart resumes it. */
+    data object RelayPaused : NearbyGate
     data object NotScanning : NearbyGate
     data object ScanningPaused : NearbyGate
     data object Empty : NearbyGate

@@ -27,7 +27,8 @@ import com.asylo.nexa.di.LocalFeatureDependencies
  * - Search (names and fingerprints) and All / Connected / Trusted / Blocked filters ("All"
  *   excludes BLOCKED). The query lives in a saveable `TextFieldState` (survives process death).
  * - Mesh banner only when blocking: No access [Allow] -> [onFixPermissions]; Bluetooth & Wi-Fi off
- *   [Turn on] (system settings); Mesh off [Open Nearby] -> [onOpenNearby].
+ *   [Turn on] (system settings); Relay paused (Android stopped the service) [Restart] -> the
+ *   mesh controller's restart; Mesh off [Open Nearby] -> [onOpenNearby].
  * - Rows: tap -> [onOpenChat]; long-press / "Peer details" action -> [onOpenPeer]. No unread badge.
  * - "New chat" FAB -> sheet: Scan -> [onOpenScanner]; Nearby -> [onOpenNearby]; known contacts ->
  *   [onOpenChat]; New group -> [onOpenGroups].

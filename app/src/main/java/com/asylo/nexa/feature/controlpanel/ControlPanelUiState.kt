@@ -28,8 +28,8 @@ data class ControlPanelUiState(
 /** A radio as NEXA can read it; Unknown when Android does not tell us (no permission). */
 enum class RadioState { On, Off, Unknown }
 
-/** Overall mesh state for the summary line. */
-enum class MeshPhaseUi { Off, Starting, Running, Failed }
+/** Overall mesh state for the summary line; [RelayPaused] when Android stopped the relay's service. */
+enum class MeshPhaseUi { Off, Starting, Running, Failed, RelayPaused }
 
 /**
  * @property advertisingPaused / [discoveryPaused] the session-only toggles (reset on restart).

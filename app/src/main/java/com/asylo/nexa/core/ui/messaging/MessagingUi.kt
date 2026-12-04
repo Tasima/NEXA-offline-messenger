@@ -16,6 +16,7 @@ import com.asylo.nexa.core.domain.model.MeshStatus
 import com.asylo.nexa.core.domain.model.PeerEntity
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.model.SendFailure
+import com.asylo.nexa.core.domain.model.isRelayPaused
 import com.asylo.nexa.core.ui.RelativeTime
 import com.asylo.nexa.core.ui.label
 import kotlin.math.ceil
@@ -33,8 +34,11 @@ sealed interface PeerPresenceUi {
     data object Unknown : PeerPresenceUi
 }
 
-/** A mesh problem that keeps messages from leaving this phone (radio or mesh state, not permissions). */
-enum class MeshProblem { RadiosOff, MeshOff }
+/**
+ * A mesh problem that keeps messages from leaving this phone (radio or mesh state, not
+ * permissions). [RelayPaused]: Android stopped the relay's service until a restart.
+ */
+enum class MeshProblem { RadiosOff, RelayPaused, MeshOff }
 
 /** Pure rules shared by the conversation list and the chat (JVM-tested). */
 object MessagingUiMapper {
@@ -90,14 +94,19 @@ object MessagingUiMapper {
     }
 
     /**
-     * Both radios off, then a mesh that is neither starting nor doing any radio work (the same rule
-     * as the status bar's "Mesh off"). Null when messages can leave this phone.
+     * Both radios off, then a mesh that is neither starting nor doing any radio work: a relay
+     * Android paused, else "Mesh off" (the same rules as the status bar). Null when messages can
+     * leave this phone.
      */
     fun meshProblem(device: DeviceStatus, mesh: MeshStatus, connectivity: ConnectivityState): MeshProblem? {
         if (device.bluetoothEnabled == false && device.wifiEnabled == false) return MeshProblem.RadiosOff
         val working = connectivity.isAdvertising || connectivity.isDiscovering ||
             connectivity.connectedDeviceIds.isNotEmpty() || connectivity.connectedEndpointIds.isNotEmpty()
-        return if (working || mesh.phase == MeshPhase.Starting) null else MeshProblem.MeshOff
+        return when {
+            working || mesh.phase == MeshPhase.Starting -> null
+            mesh.phase.isRelayPaused -> MeshProblem.RelayPaused
+            else -> MeshProblem.MeshOff
+        }
     }
 }
 

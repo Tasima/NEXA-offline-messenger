@@ -9,6 +9,7 @@ import com.asylo.nexa.core.domain.model.MeshStatus
 import com.asylo.nexa.core.domain.model.PeerEntity
 import com.asylo.nexa.core.domain.model.PeerProfile
 import com.asylo.nexa.core.domain.model.PeerVisibility
+import com.asylo.nexa.core.domain.model.isRelayPaused
 import com.asylo.nexa.core.permissions.PermissionStatus
 import com.asylo.nexa.core.ui.UiText
 import java.util.Locale
@@ -125,7 +126,11 @@ object NearbyMapper {
         )
     }
 
-    /** Gate priority: access, radios, location, then (only with an empty list) mesh state. */
+    /**
+     * Gate priority: access, radios, location, a relay Android paused, then (only with an empty
+     * list) mesh state. A paused relay replaces the list too: its radios are off, so nothing listed
+     * can connect until the restart.
+     */
     fun gate(inputs: NearbyInputs, hasPeers: Boolean): NearbyGate? {
         val device = inputs.device
         val mesh = inputs.mesh
@@ -134,6 +139,7 @@ object NearbyMapper {
                 NearbyGate.PermissionsMissing(permanentlyDenied = inputs.permission == PermissionStatus.PermanentlyDenied)
             device.bluetoothEnabled == false -> NearbyGate.RadiosOff(wifiOff = device.wifiEnabled == false)
             inputs.locationRequired && device.locationEnabled == false -> NearbyGate.LocationOff
+            mesh.phase.isRelayPaused -> NearbyGate.RelayPaused
             hasPeers -> null
             mesh.discoveryPaused -> NearbyGate.ScanningPaused
             inputs.link.isDiscovering -> NearbyGate.Empty

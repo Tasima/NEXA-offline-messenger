@@ -108,6 +108,21 @@ class NearbyMapperTest {
     }
 
     @Test
+    fun a_relay_android_paused_replaces_even_a_listed_peer() {
+        val paused = MeshStatus(MeshPhase.Failed(MeshPhase.REASON_RELAY_PAUSED))
+        val idle = ConnectivityState()
+        assertEquals(NearbyGate.RelayPaused, NearbyMapper.gate(inputs(link = idle, mesh = paused), hasPeers = true))
+        assertEquals(NearbyGate.RelayPaused, NearbyMapper.gate(inputs(link = idle, mesh = paused), hasPeers = false))
+        // Access and radios still come first.
+        assertEquals(
+            NearbyGate.PermissionsMissing(permanentlyDenied = false),
+            NearbyMapper.gate(inputs(permission = PermissionStatus.NotRequested, mesh = paused), hasPeers = true),
+        )
+        val btOff = radiosOn.copy(bluetoothEnabled = false)
+        assertEquals(NearbyGate.RadiosOff(wifiOff = false), NearbyMapper.gate(inputs(device = btOff, mesh = paused), hasPeers = true))
+    }
+
+    @Test
     fun mesh_gates_only_apply_to_an_empty_list() {
         val idle = ConnectivityState()
         assertNull(NearbyMapper.gate(inputs(link = idle, mesh = MeshStatus(MeshPhase.Failed("x"))), hasPeers = true))

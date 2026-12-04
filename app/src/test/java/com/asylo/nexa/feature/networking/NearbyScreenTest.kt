@@ -115,6 +115,16 @@ class NearbyScreenTest {
     }
 
     @Test
+    fun a_relay_android_paused_says_why_and_restarts() {
+        show(NearbyUiState(gate = NearbyGate.RelayPaused))
+        scrollTo("Relay paused")
+        rule.onNodeWithText("Android paused NEXA's relay. Restart to resume.").assertIsDisplayed()
+        scrollTo("Restart")
+        rule.onNodeWithText("Restart").performClick()
+        assertEquals(listOf(NearbyAction.RetryMesh), actions)
+    }
+
+    @Test
     fun paused_and_failed_gates_send_their_actions() {
         var state by mutableStateOf(NearbyUiState(gate = NearbyGate.ScanningPaused))
         rule.setContent { NexaTheme(reducedMotion = true) { NearbyScreen(state, { actions += it }, callbacks) } }

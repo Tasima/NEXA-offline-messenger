@@ -176,6 +176,16 @@ class ConversationsScreenTest {
     }
 
     @Test
+    fun relay_paused_banner_says_android_paused_it_and_restarts() {
+        setScreen(ConversationsUiState(isLoading = false, banner = MeshBanner.RelayPaused, empty = ConversationsEmpty.NoConversations))
+        rule.onNodeWithText("Relay paused").assertIsDisplayed()
+        rule.onNodeWithText("Android paused NEXA's relay. Restart to resume.", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Restart").performClick()
+        assertEquals(listOf<ConversationsAction>(ConversationsAction.RestartMesh), actions)
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
     fun mesh_banner_routes_to_the_fix() {
         setScreen(ConversationsUiState(isLoading = false, banner = MeshBanner.NoAccess, empty = ConversationsEmpty.NoConversations))
         rule.onNodeWithText("No access to nearby devices").assertIsDisplayed()

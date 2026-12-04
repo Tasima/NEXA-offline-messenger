@@ -37,6 +37,7 @@ internal fun ChatMeshStrip(problem: MeshProblem, modifier: Modifier = Modifier) 
     val colors = NexaTheme.colors
     val (icon, text) = when (problem) {
         MeshProblem.RadiosOff -> NexaIcons.BluetoothDisabled to R.string.chat_radios_off
+        MeshProblem.RelayPaused -> NexaIcons.Warning to R.string.mesh_relay_paused_chat
         MeshProblem.MeshOff -> NexaIcons.Hub to R.string.chat_mesh_off
     }
     Surface(modifier = modifier.fillMaxWidth().testTag(CHAT_MESH_STRIP_TAG), color = colors.surfaceElevated) {

@@ -331,6 +331,8 @@ class ChatViewModelTest {
         assertEquals(MeshProblem.MeshOff, vm.state.value.meshBanner)
         mesh.status.value = MeshStatus(phase = MeshPhase.Starting)
         assertNull(vm.state.value.meshBanner)
+        mesh.status.value = MeshStatus(phase = MeshPhase.Failed(MeshPhase.REASON_RELAY_PAUSED))
+        assertEquals(MeshProblem.RelayPaused, vm.state.value.meshBanner)
 
         device.status.value = DeviceStatus(bluetoothEnabled = false, wifiEnabled = false)
         assertEquals(MeshProblem.RadiosOff, vm.state.value.meshBanner)

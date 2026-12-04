@@ -171,6 +171,8 @@ class ControlPanelViewModelTest {
         assertEquals(MeshPhaseUi.Off, ControlPanelMapper.meshSummary(MeshStatus(MeshPhase.Idle), idle).phase)
         assertEquals(MeshPhaseUi.Failed, ControlPanelMapper.meshSummary(MeshStatus(MeshPhase.Failed("x")), idle).phase)
         assertEquals(MeshPhaseUi.Starting, ControlPanelMapper.meshSummary(MeshStatus(MeshPhase.Starting), idle).phase)
+        val relayPaused = MeshStatus(MeshPhase.Failed(MeshPhase.REASON_RELAY_PAUSED))
+        assertEquals(MeshPhaseUi.RelayPaused, ControlPanelMapper.meshSummary(relayPaused, idle).phase)
         val working = ConnectivityState(isDiscovering = true, discoveredEndpointCount = 5, connectedEndpointIds = setOf("a", "b"))
         val summary = ControlPanelMapper.meshSummary(MeshStatus(MeshPhase.Failed("x")), working)
         assertEquals(MeshPhaseUi.Running, summary.phase)

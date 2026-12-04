@@ -202,6 +202,29 @@ class NexaMeshController(
     }
 
     /**
+     * The foreground service reached Android's dataSync time limit (Android 15+) and is stopping.
+     * Without it nothing keeps the relay alive, so the radios stop too and the phase says why
+     * ([MeshPhase.REASON_RELAY_PAUSED]) instead of staying Running. Restart radios and Nearby's
+     * "Try again" ([restartAll]) start the radios and the service again. A signed-out mesh keeps
+     * its Stopped phase: sign-out already stopped everything.
+     */
+    fun onRelayServiceTimedOut() {
+        scope.launch {
+            lock.withLock {
+                if (!host.isSignedIn()) return@withLock
+                beginAttempt(MeshPhase.Failed(MeshPhase.REASON_RELAY_PAUSED))
+                onMain {
+                    host.stopAdvertising()
+                    host.stopDiscovery()
+                    host.disconnectAll()
+                    // The service is stopping itself; this also lets the next start send a start command.
+                    host.stopMessagingService()
+                }
+            }
+        }
+    }
+
+    /**
      * Caller holds [lock]. Starts only for a signed-in user with the Nearby permissions; returns
      * whether it asked the radios to start. An idempotent call on a working mesh stays Running.
      */

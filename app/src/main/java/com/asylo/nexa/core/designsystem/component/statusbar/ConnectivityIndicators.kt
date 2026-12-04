@@ -67,11 +67,12 @@ fun linkDescriptionRes(radio: RadioKind, state: LinkState): Int = when (radio) {
     }
 }
 
-/** Visible label for an override ("No access" / "Mesh off" / "Mesh starting"). */
+/** Visible label for an override ("No access" / "Mesh off" / "Relay paused" / "Mesh starting"). */
 @StringRes
 fun overrideLabelRes(override: ConnectivityOverride): Int = when (override) {
     ConnectivityOverride.NoAccess -> R.string.status_override_no_access
     ConnectivityOverride.MeshOff -> R.string.status_override_mesh_off
+    ConnectivityOverride.RelayPaused -> R.string.mesh_relay_paused
     ConnectivityOverride.MeshStarting -> R.string.status_override_mesh_starting
 }
 
@@ -99,6 +100,7 @@ fun connectivityDescription(
         when (override) {
             ConnectivityOverride.NoAccess -> add(stringResource(R.string.status_override_spoken_no_access))
             ConnectivityOverride.MeshOff -> add(stringResource(R.string.status_override_mesh_off))
+            ConnectivityOverride.RelayPaused -> add(stringResource(R.string.mesh_relay_paused_reason))
             ConnectivityOverride.MeshStarting -> add(stringResource(R.string.status_override_mesh_starting))
             null -> {
                 add(stringResource(linkDescriptionRes(RadioKind.Bluetooth, bt)))
@@ -188,6 +190,12 @@ private fun ConnectivityIndicatorsPreview() {
             wifi = LinkState.Idle,
             connectedCount = 0,
             override = ConnectivityOverride.MeshOff,
+        )
+        ConnectivityIndicators(
+            bt = LinkState.Idle,
+            wifi = LinkState.Idle,
+            connectedCount = 0,
+            override = ConnectivityOverride.RelayPaused,
         )
         ConnectivityIndicators(
             bt = LinkState.Idle,
