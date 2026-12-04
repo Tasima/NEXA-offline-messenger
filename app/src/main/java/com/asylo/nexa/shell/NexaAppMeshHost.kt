@@ -3,6 +3,7 @@ package com.asylo.nexa.shell
 
 import com.asylo.nexa.NexaApp
 import com.asylo.nexa.core.domain.model.ConnectivityState
+import com.asylo.nexa.core.domain.model.MeshPhase
 import com.asylo.nexa.core.domain.model.NetworkingEvent
 import com.asylo.nexa.core.permissions.PermissionUtils
 import com.asylo.nexa.di.AppModule
@@ -15,7 +16,14 @@ class NexaAppMeshHost(private val app: NexaApp) : MeshHost {
     override fun hasMeshPermissions(): Boolean =
         PermissionUtils.hasAllPermissions(app, PermissionUtils.getNearbyPermissions())
 
-    override fun ensureCoreInitialized() = app.ensureCoreInitialized()
+    /**
+     * NexaApp logs and swallows a core set-up error, and then won't start the radios; failing here
+     * makes the controller report Failed at once instead of waiting out the start timeout.
+     */
+    override fun ensureCoreInitialized() {
+        app.ensureCoreInitialized()
+        check(app.isSystemReady()) { MeshPhase.REASON_CORE_FAILED }
+    }
 
     override fun startRadios(advertise: Boolean, discover: Boolean) =
         app.startNearbyServices(advertise = advertise, discover = discover)

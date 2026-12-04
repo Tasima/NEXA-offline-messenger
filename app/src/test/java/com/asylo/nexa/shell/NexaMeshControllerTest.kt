@@ -28,6 +28,7 @@ class FakeMeshHost(
     var signedIn: Boolean = true,
     var permissions: Boolean = true,
     var confirmStarts: Boolean = true,
+    var coreFails: Boolean = false,
 ) : MeshHost {
     val calls = mutableListOf<String>()
     override val connectivity = MutableStateFlow(ConnectivityState())
@@ -40,6 +41,7 @@ class FakeMeshHost(
     override fun hasMeshPermissions() = permissions
     override fun ensureCoreInitialized() {
         calls += "core"
+        check(!coreFails) { MeshPhase.REASON_CORE_FAILED }
     }
     override fun startRadios(advertise: Boolean, discover: Boolean) {
         calls += "start(adv=$advertise,disc=$discover)"
@@ -131,6 +133,16 @@ class NexaMeshControllerTest {
 
         assertEquals(listOf("core", "start(adv=false,disc=true)", "service"), host.calls)
         assertEquals(MeshPhase.Running, phase(mesh))
+    }
+
+    @Test
+    fun aCoreThatCannotStartFailsAtOnce() = runTest(UnconfinedTestDispatcher()) {
+        host.coreFails = true
+        val mesh = controller()
+        mesh.ensureStarted()
+        runCurrent()
+        assertEquals(MeshPhase.Failed(MeshPhase.REASON_CORE_FAILED), phase(mesh))
+        assertEquals(listOf("core"), host.calls)
     }
 
     @Test
