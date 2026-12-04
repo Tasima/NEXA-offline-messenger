@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -38,6 +39,13 @@ class MessagingEngineTest {
     /** The phone-wide key store's key, which encryption uses; [hasKey] false means none. */
     private var storeKey: ByteArray = TRUSTED_KEY.copyOf()
     private var hasKey = true
+    /** Runs right after each key-store read (a handshake landing just after the engine read it). */
+    private var afterKeyRead: () -> Unit = {}
+
+    init {
+        // As EnhancedMsgHandler: a signed send goes out only while the store still holds its key.
+        transport.storeKey = { storeKey.takeIf { hasKey } }
+    }
 
     private fun TestScope.engine(): MessagingEngine = engineIn(backgroundScope, UnconfinedTestDispatcher(testScheduler))
 
@@ -46,7 +54,7 @@ class MessagingEngineTest {
         activeOwner = owner,
         store = store,
         transport = transport,
-        peerDeviceKey = { storeKey.takeIf { hasKey } },
+        peerDeviceKey = { storeKey.takeIf { hasKey }.also { afterKeyRead() } },
         peerRecord = { peer, ownerId ->
             visibility?.let { PeerProfile(peer, null, null, 0L, it, null, accountKey, null, null, ownerId, 0L, 0L) }
         },
@@ -132,6 +140,23 @@ class MessagingEngineTest {
         assertEquals(SendResult.Sent("bundle-1"), result)
         assertEquals(1, transport.sentSigned.size)
         assertTrue(transport.sentOpen.isEmpty())
+        // Encrypted to the key that passed the trust check.
+        assertArrayEquals(TRUSTED_KEY, transport.signedKeys.single())
+    }
+
+    @Test
+    fun sendText_requireTrusted_keySwappedAfterTheCheck_isNeverEncryptedToTheNewKey() = runTest(UnconfinedTestDispatcher()) {
+        mode.value = MessagingSecurityMode.REQUIRE_TRUSTED
+        visibility = PeerVisibility.TRUSTED
+        // A handshake stores another key right after the engine read the store for its check.
+        afterKeyRead = { storeKey = OTHER_KEY }
+
+        assertEquals(SendFailure.RECIPIENT_NOT_TRUSTED, failure(engine().sendText(PEER, "secret")))
+        // The transport was handed the checked key, not the one the store holds by then, and
+        // refused it; nothing was sent or stored.
+        assertArrayEquals(TRUSTED_KEY, transport.signedKeys.single())
+        assertTrue(transport.sent.isEmpty())
+        assertTrue(centers.single().saved.isEmpty())
     }
 
     @Test

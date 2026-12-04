@@ -71,9 +71,26 @@ class EnhancedMsgHandler(
         }
     }
 
-    suspend fun sendSignedMessage(recipientId: String, plaintext: ByteArray): String? {
+    /**
+     * Encrypts [plaintext] for [recipientId] and sends it under TRUSTED visibility. With
+     * [peerPublicKey] (MessagingEngine's Trusted-only sends) the shared key is derived from exactly
+     * that key, the one checked against the account's trust, and nothing is sent when the key store
+     * no longer holds it ([signedSendKey]): a handshake that swapped the key after the check can't
+     * make this encrypt to a key nobody compared. Without it (the legacy [sendP2PMessage]) the
+     * stored key is used.
+     */
+    suspend fun sendSignedMessage(recipientId: String, plaintext: ByteArray, peerPublicKey: ByteArray? = null): String? {
         return try {
-            val sharedKey = getSharedKey(recipientId)
+            val sharedKey = if (peerPublicKey != null) {
+                signedSendKey(peerPublicKey, keyManager.getPeerPublicKey(recipientId)) {
+                    encryptionService.deriveSharedKey(it, myPrivateKey)
+                } ?: run {
+                    Log.w(TAG, "The peer's key changed after the trust check; not sending")
+                    return null
+                }
+            } else {
+                getSharedKey(recipientId)
+            }
             // Tasima: shared key gives us sealed boxes without redoing handshakes per message.
             val nonce = ByteArray(nonceSize).also { Sodium.randombytes_buf(it, it.size) }
             val encryptedContent = encryptionService.encryptMessage(plaintext, nonce, sharedKey)
