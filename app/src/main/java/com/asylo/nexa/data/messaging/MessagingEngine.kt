@@ -3,7 +3,6 @@ package com.asylo.nexa.data.messaging
 
 import com.asylo.nexa.core.domain.model.ConversationMessage
 import com.asylo.nexa.core.domain.model.ConversationSummary
-import com.asylo.nexa.core.domain.model.MessageEntity
 import com.asylo.nexa.core.domain.model.MessagingSecurityMode
 import com.asylo.nexa.core.domain.model.PeerProfile
 import com.asylo.nexa.core.domain.model.PeerVisibility
@@ -33,7 +32,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -108,10 +106,6 @@ class MessagingEngine(
     private var center: OwnerMessageCenter? = null
     private var centerOwner: String? = null
     private val currentCenter = MutableStateFlow<OwnerMessageCenter?>(null)
-
-    /** Every persisted message (incoming and outgoing); used by the legacy binder API. */
-    val messageEvents: Flow<MessageEntity> =
-        currentCenter.flatMapLatest { it?.messageEvents ?: emptyFlow() }
 
     init {
         appScope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -280,11 +274,4 @@ class MessagingEngine(
         runCatching { store.getLatestMessagesByPeer(deviceId(), owner) }
             .onFailure { DataLog.e(TAG, "Summary query failed", it) }
             .getOrDefault(emptyList())
-
-    /** History for the legacy binder API (ChatActivity). */
-    suspend fun conversationHistory(peerDeviceId: String, limit: Int? = null): List<StoredMessageEntity> {
-        val owner = activeOwner.value ?: return emptyList()
-        return runCatching { store.getConversationMessages(deviceId(), peerDeviceId, owner, limit) }
-            .getOrDefault(emptyList())
-    }
 }

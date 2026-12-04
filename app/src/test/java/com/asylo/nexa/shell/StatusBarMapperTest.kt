@@ -122,7 +122,7 @@ class StatusBarMapperTest {
     }
 
     @Test
-    fun legacy_started_radios_count_even_if_the_controller_is_idle() {
+    fun radios_the_transport_reports_count_even_if_the_controller_is_idle() {
         val advertising = ConnectivityState(isAdvertising = true)
         assertNull(StatusBarMapper.overrideOf(advertising, MeshStatus(MeshPhase.Idle), true))
         val connectedOnly = ConnectivityState(connectedDeviceIds = setOf("d"))

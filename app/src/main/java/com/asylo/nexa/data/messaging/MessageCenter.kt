@@ -98,13 +98,6 @@ class MessageCenter private constructor(
 
     fun newLocalMessageId(): String = UUID.randomUUID().toString()
 
-    suspend fun getConversationHistory(
-        peerDeviceId: String,
-        limit: Int? = null
-    ): List<StoredMessageEntity> {
-        return repository.getConversationMessages(deviceId, peerDeviceId, ownerUserId, limit)
-    }
-
     fun recordOutgoingMessage(
         messageId: String,
         receiverId: String,

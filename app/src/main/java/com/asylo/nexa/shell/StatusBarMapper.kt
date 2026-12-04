@@ -22,8 +22,8 @@ import com.asylo.nexa.core.domain.model.isRelayPaused
  *   discovers or is connected; MeshStarting while the controller waits for the radios to confirm
  *   (so a cold start or Restart radios never flashes "Mesh off"); RelayPaused when Android stopped
  *   the relay's service (MeshPhase.REASON_RELAY_PAUSED); else MeshOff (failed, stopped, or running
- *   with no radio work). Connectivity is read from the transport, so radios started by
- *   the legacy screens also count.
+ *   with no radio work). Connectivity is read from the transport, so radios it reports working
+ *   count even while the controller is idle or stopped.
  * - Battery impact is an estimate: Low with no radio work, Moderate with one of advertising /
  *   discovery, High with both.
  */
