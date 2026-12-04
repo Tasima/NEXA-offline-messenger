@@ -177,7 +177,7 @@ class SettingsScreenUiTest {
         assertTrue("note below History", noteTop > historyTop)
         assertTrue("note above the About section", noteTop < aboutTop)
         assertEquals(
-            "Android backup and phone transfers leave out messages, accounts and keys. Only app settings may be copied.",
+            "Android backup and phone transfers don't copy NEXA. Your messages, accounts, keys and settings stay on this phone.",
             str(R.string.settings_storage_note),
         )
         rule.onNodeWithText("Android backup may copy", substring = true).assertDoesNotExist()

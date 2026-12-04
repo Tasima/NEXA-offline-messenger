@@ -39,7 +39,7 @@ import com.asylo.nexa.di.LocalFeatureDependencies
  * - NOTIFICATIONS: "Message alerts: Not available yet"; system notification settings.
  * - ACCESSIBILITY: Reduce motion (System / On / Off) -> `uiPreferences.setReduceMotion`.
  * - MESH & STORAGE: "Relay window: 1 hour (fixed)"; "History: last 500 messages kept per account",
- *   then the storage note (what Android backup leaves out; res/xml/data_extraction_rules.xml).
+ *   then the storage note (Android backup copies no NEXA file; res/xml/data_extraction_rules.xml).
  * - ABOUT: version from PackageManager; About -> [onOpenAbout].
  */
 @Composable

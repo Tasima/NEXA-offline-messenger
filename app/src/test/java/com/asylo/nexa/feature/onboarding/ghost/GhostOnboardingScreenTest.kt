@@ -66,7 +66,7 @@ class GhostOnboardingScreenTest {
 
     @Test
     fun intro_does_not_claim_android_backup_copies_ghost_data() {
-        // The backup rules leave out the Ghost vault, the message database, the keys and the device ID.
+        // The backup rules copy no NEXA file, the Ghost vault included.
         setScreen(GhostSetupUiState.Intro())
         rule.onNodeWithText("What Ghost can't hide").assertExists()
         rule.onNodeWithText("backup", substring = true, ignoreCase = true).assertDoesNotExist()

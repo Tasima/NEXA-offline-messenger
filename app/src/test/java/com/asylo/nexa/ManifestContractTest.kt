@@ -102,13 +102,15 @@ class ManifestContractTest {
         "sharedpref/nexa_secure_keys.xml",
         "sharedpref/nexa_ghost_identity.xml",
         "sharedpref/NexaPrefs.xml",
+        "sharedpref/nexa_session.xml",
+        "sharedpref/nexa_ui_prefs.xml",
     )
 
     private fun Element.exclusions() =
         children("exclude").map { "${it.getAttribute("domain")}/${it.getAttribute("path")}" }.toSet()
 
     @Test
-    fun backup_up_to_api_30_leaves_out_messages_keys_ghost_vault_and_device_id() {
+    fun backup_up_to_api_30_leaves_out_every_nexa_file() {
         val rules = parse("src/main/res/xml/backup_rules.xml")
         assertEquals("full-backup-content", rules.tagName)
         assertTrue(rules.children("include").isEmpty())

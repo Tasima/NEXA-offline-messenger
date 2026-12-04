@@ -33,8 +33,9 @@
         android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
 
-    <!-- Backup: allowed, but the rules leave out the message database, the device keys, the Ghost
-         vault and the device ID (data_extraction_rules for API 31+, backup_rules up to API 30).
+    <!-- Backup: allowed, but the rules leave out every NEXA file: the message database, the device
+         keys, the Ghost vault, the device ID and the session and UI prefs (data_extraction_rules
+         for API 31+, backup_rules up to API 30).
          tools:replace: libsodium-jni-aar declares allowBackup="false". -->
     <application
         android:name=".NexaApp"
