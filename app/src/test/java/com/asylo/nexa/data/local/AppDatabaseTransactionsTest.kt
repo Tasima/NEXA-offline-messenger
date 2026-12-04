@@ -86,6 +86,11 @@ class AppDatabaseTransactionsTest {
         // Version 7: a legacy trusted flag becomes TRUSTED. Version 8: dtn_pending exists again.
         assertEquals(PeerVisibility.TRUSTED, upgraded.getPeer(PEER, USER_A)?.visibility)
         assertEquals(listOf("kept"), upgraded.getConversationMessages(USER_A, PEER, USER_A, null).map { it.messageId })
+        val storedIds = upgraded.readableDatabase.rawQuery("SELECT message_id FROM messages", null).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+        }
+        assertEquals(listOf("kept"), storedIds)
+        assertEquals(8, upgraded.readableDatabase.version)
         upgraded.upsertPendingBundle(
             PendingBundleEntity("bundle-1", byteArrayOf(1), PEER, "DTN_P2P", 99L, 0, 0L, "", 1L)
         )
