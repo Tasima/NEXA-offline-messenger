@@ -15,8 +15,8 @@ android {
         applicationId = "com.example.nexausingnearby"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -33,7 +33,6 @@ android {
 
     buildFeatures {
         compose = true
-        viewBinding = true // unused since P6; removed in P7
     }
 
     compileOptions {
@@ -95,13 +94,6 @@ dependencies {
     implementation(libs.jna)
     implementation(libs.libsodium.jni.aar)
 
-    // Legacy View stack (removed in P7)
-    implementation(libs.legacy.appcompat)
-    implementation(libs.legacy.material)
-    implementation(libs.legacy.constraintlayout)
-    implementation(libs.legacy.circleimageview)
-    implementation(libs.legacy.recyclerview)
-
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
     testImplementation(libs.kotlinx.coroutines.test)
@@ -110,7 +102,6 @@ dependencies {
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
-    androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
 }
 

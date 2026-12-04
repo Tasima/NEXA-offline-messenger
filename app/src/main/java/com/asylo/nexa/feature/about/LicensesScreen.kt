@@ -30,13 +30,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.asylo.nexa.R
+import com.asylo.nexa.core.designsystem.component.NexaButton
+import com.asylo.nexa.core.designsystem.component.NexaButtonVariant
 import com.asylo.nexa.core.designsystem.component.NexaTopBar
 import com.asylo.nexa.core.designsystem.icon.NexaIcon
 import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.preview.NexaPreviews
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 
-/** Licences (blueprint 5.20): one expandable row per entry of [entries]. */
+/**
+ * Licences (blueprint 5.20): one expandable row per entry of [entries]. A row's buttons open
+ * the full licence text in a [LicenceTextSheet] over this screen.
+ */
 @Composable
 fun LicensesScreen(
     onBack: () -> Unit,
@@ -46,6 +51,7 @@ fun LicensesScreen(
     val colors = NexaTheme.colors
     // Indices of expanded rows; survives rotation and process death.
     var expanded by rememberSaveable { mutableStateOf(emptyList<Int>()) }
+    var openText by rememberSaveable { mutableStateOf<LicenceText?>(null) }
     Scaffold(
         modifier = modifier,
         topBar = { NexaTopBar(title = stringResource(R.string.licenses_title), onNavigate = onBack) },
@@ -66,15 +72,22 @@ fun LicensesScreen(
                     entry = entry,
                     expanded = index in expanded,
                     onToggle = { expanded = if (index in expanded) expanded - index else expanded + index },
+                    onReadText = { openText = it },
                 )
                 HorizontalDivider(color = colors.outlineVariant)
             }
         }
     }
+    openText?.let { text -> LicenceTextSheet(text = text, onDismiss = { openText = null }) }
 }
 
 @Composable
-private fun LicenseRow(entry: LicenseEntry, expanded: Boolean, onToggle: () -> Unit) {
+private fun LicenseRow(
+    entry: LicenseEntry,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onReadText: (LicenceText) -> Unit,
+) {
     val colors = NexaTheme.colors
     val licence = stringResource(entry.licence)
     val clickLabel = stringResource(if (expanded) R.string.licenses_collapse else R.string.licenses_expand)
@@ -111,6 +124,14 @@ private fun LicenseRow(entry: LicenseEntry, expanded: Boolean, onToggle: () -> U
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurface,
                 )
+                entry.copyright?.let { LicenseLink(stringResource(it)) }
+                entry.texts.forEach { text ->
+                    NexaButton(
+                        text = stringResource(R.string.licenses_read_text, stringResource(text.title)),
+                        onClick = { onReadText(text) },
+                        variant = NexaButtonVariant.Text,
+                    )
+                }
                 entry.licenseUrls.forEach { url -> LicenseLink(stringResource(R.string.licenses_text_label, url)) }
                 entry.sourceUrls.forEach { url -> LicenseLink(stringResource(R.string.licenses_source_label, url)) }
             }
@@ -118,7 +139,7 @@ private fun LicenseRow(entry: LicenseEntry, expanded: Boolean, onToggle: () -> U
     }
 }
 
-/** A licence or source address, shown as text: NEXA works offline and opens no browser here. */
+/** A notice or address, shown as text: NEXA works offline and opens no browser here. */
 @Composable
 private fun LicenseLink(text: String) {
     Text(text = text, style = MaterialTheme.typography.bodySmall, color = NexaTheme.colors.onSurfaceMuted)
