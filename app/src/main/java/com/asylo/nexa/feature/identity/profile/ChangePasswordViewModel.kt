@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Change password (blueprint 5.18). Errors map to fields: a wrong current password to the current
+ * Change password. Errors map to fields: a wrong current password to the current
  * field, a short new password to the new field, a mismatch to the confirm field. The text is
  * passed to `changeCurrentUserPassword` exactly as typed and cleared after success.
  */

@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Edit profile (blueprint 5.17). Ghost accounts get no form ([ProfileEditUiState.isGhost]).
+ * Edit profile. Ghost accounts get no form ([ProfileEditUiState.isGhost]).
  *
  * - The username is checked [usernameDebounceMs] after typing stops, excluding the account's own
  *   row; a typed name equal to the current one is [UsernameStatus.Unchanged].

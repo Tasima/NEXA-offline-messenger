@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Connectivity & power (blueprint 5.13). The Visible / Scanning toggles set the mesh pause flags,
+ * Connectivity & power. The Visible / Scanning toggles set the mesh pause flags,
  * which live for this app session only. Restart radios asks first, then runs
  * `MeshController.restartAll()` (stop advertising and discovery, short pause, start again).
  *

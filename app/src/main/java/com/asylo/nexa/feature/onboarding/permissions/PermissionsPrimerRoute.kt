@@ -20,7 +20,7 @@ import com.asylo.nexa.core.permissions.rememberPermissionState
 import com.asylo.nexa.di.LocalFeatureDependencies
 
 /**
- * Permissions primer (blueprint 5.4). The shell opens it automatically after sign-in when Nearby
+ * Permissions primer. The shell opens it automatically after sign-in when Nearby
  * permissions are missing and the primer was never completed (first run), and on demand ("fix").
  *
  * - Nearby [Needed] and, on API 33+, notifications [Optional] are requested from their cards via

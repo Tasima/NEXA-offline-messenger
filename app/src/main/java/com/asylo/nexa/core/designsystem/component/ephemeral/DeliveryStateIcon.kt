@@ -34,8 +34,9 @@ import com.asylo.nexa.core.designsystem.preview.NexaPreviews
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 
 /**
- * The caption for [state] (blueprint 3.5): "Sending", "Queued · retrying, 42m left",
- * "Forwarded · ...", "Sent directly", "Expired · ...", "Not sent · reason", "Status unavailable".
+ * The caption for [state] (docs/DESIGN_SYSTEM.md, "Time and delivery"): "Sending",
+ * "Queued · retrying, 42m left", "Forwarded · ...", "Sent directly", "Expired · ...",
+ * "Not sent · reason", "Status unavailable".
  */
 @Composable
 fun deliveryCaption(
@@ -53,7 +54,7 @@ fun deliveryCaption(
 }
 
 /**
- * Delivery glyph for an outgoing message (blueprint 3.5 table).
+ * Delivery glyph for an outgoing message (table in docs/DESIGN_SYSTEM.md, "Time and delivery").
  *
  * - Sending: 12dp indeterminate spinner (reduced motion: muted `schedule`).
  * - Queued: Warning `schedule`, alpha pulse 0.5 <-> 1.0 over 1000ms, reversing; drawn inside a

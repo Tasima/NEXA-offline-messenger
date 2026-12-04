@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Settings (blueprint 5.15). Add screen copy here, not in strings.xml. -->
+    <!-- Settings. Add screen copy here, not in strings.xml. -->
     <string name="settings_title">Settings</string>
 
     <string name="settings_section_account">Account</string>

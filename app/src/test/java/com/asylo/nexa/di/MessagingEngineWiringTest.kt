@@ -11,7 +11,7 @@ import java.io.File
  * guards the one wiring line instead. MessagingEngine reads the peer row on every send, possibly
  * during sign-out, so the read goes through findPeerProfile (requireOwner), which never caches the
  * owner it is given as the active owner and so can't make a signed-out account active again.
- * (getPeerProfile cached it too, blueprint 6.4, until normalizeOwnerId stopped caching.)
+ * (getPeerProfile cached it too, until normalizeOwnerId stopped caching.)
  */
 class MessagingEngineWiringTest {
 

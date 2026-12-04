@@ -59,7 +59,7 @@ import com.asylo.nexa.feature.networking.PeerLabelUi
 const val RELAY_QUEUE_SCREEN_TAG = "relay_queue_screen"
 
 /**
- * Relay queue (blueprint 5.14). [now] ticks every minute; the ring and the decaying caption read
+ * Relay queue. [now] ticks every minute; the ring and the decaying caption read
  * it in the draw phase. Ring progress = (now - createdAt) / relay window, never the store's
  * sliding expiry. EphemeralText is only used while the window is open (the ring repeats it).
  */

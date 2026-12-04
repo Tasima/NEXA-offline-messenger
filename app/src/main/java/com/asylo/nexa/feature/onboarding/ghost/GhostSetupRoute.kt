@@ -21,7 +21,7 @@ import com.asylo.nexa.di.LocalFeatureDependencies
 import kotlinx.coroutines.launch
 
 /**
- * Ghost setup (blueprint 5.3; [GhostOnboardingScreen], always in `NexaTheme(Ghost)`). The shell
+ * Ghost setup ([GhostOnboardingScreen], always in `NexaTheme(Ghost)`). The shell
  * switches to the signed-in graph when the session becomes SignedIn, unless this screen holds it.
  *
  * - [onCreateStarted] runs before every `continueAsGhost(...)` (create, start new, resume, try

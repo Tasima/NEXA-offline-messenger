@@ -51,7 +51,7 @@ import com.asylo.nexa.core.designsystem.theme.NexaIdentityMode
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 
 /**
- * Ghost setup (blueprint 5.3). Callers wrap it in `NexaTheme(NexaIdentityMode.Ghost)`, so the
+ * Ghost setup. Callers wrap it in `NexaTheme(NexaIdentityMode.Ghost)`, so the
  * accent is violet. The top bar's Back is hidden while Creating and on Ready. System Back is
  * ignored while Creating; on Ready the user is already signed in, so it calls [onEnter].
  */
@@ -203,7 +203,7 @@ private fun ReadyContent(state: GhostSetupUiState.Ready, onEnter: () -> Unit, mo
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.onSurface,
                 )
-                // Sign-in only logs a failed key set-up (blueprint 5.2 "key init failure"); here the
+                // Sign-in only logs a failed key set-up (the shell's one-time notice); here the
                 // missing key is visible, so say what it means.
                 Text(
                     text = stringResource(R.string.ghost_setup_ready_keys_failed),

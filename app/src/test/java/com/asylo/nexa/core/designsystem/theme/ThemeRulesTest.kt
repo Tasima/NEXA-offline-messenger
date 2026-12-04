@@ -11,7 +11,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Spec values (blueprint 3.3) and the pure theme / helper rules. */
+/** Spec values (docs/DESIGN_SYSTEM.md, "Shapes" and "Dimensions") and the pure theme / helper rules. */
 class ThemeRulesTest {
 
     @Test

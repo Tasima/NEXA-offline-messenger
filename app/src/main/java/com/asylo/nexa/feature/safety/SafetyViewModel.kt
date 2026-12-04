@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Blueprint 5.16. The mode is written with [SettingsRepository.setMessagingSecurityMode]; the app
+ * The mode is written with [SettingsRepository.setMessagingSecurityMode]; the app
  * follows `messagingSecurityModeFlow` and applies it to DTN. Ghost always blocks screenshots.
  * Panic sign-out runs to completion even if this screen goes away.
  */

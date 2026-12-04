@@ -1,4 +1,4 @@
-// Type - NEXA typography (blueprint 3.2) and the monospace fingerprint styles.
+// Type - NEXA typography (docs/DESIGN_SYSTEM.md, "Typography") and the monospace fingerprint styles.
 package com.asylo.nexa.core.designsystem.theme
 
 import androidx.compose.material3.Typography

@@ -1,4 +1,5 @@
-// NexaRoute - Every Navigation 3 destination of the Compose app (blueprint section 4).
+// NexaRoute - Every Navigation 3 destination of the Compose app
+// (docs/ARCHITECTURE.md, "Navigation 3").
 package com.asylo.nexa.core.navigation
 
 import androidx.navigation3.runtime.NavKey

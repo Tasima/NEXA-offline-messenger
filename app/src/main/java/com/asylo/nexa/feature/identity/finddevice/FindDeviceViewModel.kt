@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Finds [deviceId] after a Connect scan (blueprint 5.12):
+ * Finds [deviceId] after a Connect scan:
  * 1. a stored BLOCKED profile -> [FindPhase.Blocked] ([FindDeviceAction.Unblock] then continues);
  * 2. already connected -> [FindDeviceEvent.OpenChat];
  * 3. otherwise `ensureActiveConnection(deviceId, timeoutMs)`, which only reaches endpoints NEXA has
@@ -201,7 +201,7 @@ class FindDeviceViewModel(
     }
 
     companion object {
-        /** Per-endpoint wait for the connection (blueprint 5.12: 10s). */
+        /** Per-endpoint wait for the connection (10 s). */
         const val CONNECT_TIMEOUT_MS = 10_000L
         private const val STOP_TIMEOUT_MS = 5_000L
     }

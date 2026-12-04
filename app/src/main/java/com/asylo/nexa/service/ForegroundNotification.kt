@@ -14,7 +14,8 @@ import com.asylo.nexa.core.navigation.NotificationRoute
 import com.asylo.nexa.core.navigation.NotificationTarget
 
 /**
- * Copy and lock-screen visibility of the foreground notification (blueprint 7). Pure, JVM-tested.
+ * Copy and lock-screen visibility of the foreground notification (docs/ARCHITECTURE.md,
+ * "Foreground service"). Pure, JVM-tested.
  *
  * @property textRes null shows the title alone.
  * @property visibility a `NotificationCompat.VISIBILITY_*` constant.

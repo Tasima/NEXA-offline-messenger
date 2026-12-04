@@ -50,7 +50,8 @@ class DTNMessageManager(
 
     //Group Management
     private val groupMemberships = mutableMapOf<String, DTNBundle.GroupMembership>()
-    // Groups are off (blueprint 5.19): nothing joins one, so group bundles are only relayed.
+    // Groups are not built (docs/ARCHITECTURE.md, "Known limitations"): nothing joins one,
+    // so group bundles are only relayed.
     private val myGroups = mutableSetOf<String>()
 
     //State flows for UI

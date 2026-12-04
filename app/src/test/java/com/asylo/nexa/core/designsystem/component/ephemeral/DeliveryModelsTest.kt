@@ -8,7 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The blueprint 3.5 DeliveryStateIcon table as pure mapping rules. */
+/** The DeliveryStateIcon table (docs/DESIGN_SYSTEM.md, "Time and delivery") as pure mapping rules. */
 class DeliveryModelsTest {
 
     private val colors = StandardNexaColors

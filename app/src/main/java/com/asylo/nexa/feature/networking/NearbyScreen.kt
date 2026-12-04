@@ -61,7 +61,7 @@ class NearbyCallbacks(
 )
 
 /**
- * Nearby tab (blueprint 5.9). Pull-to-refresh and the refresh action only restart discovery.
+ * Nearby tab. Pull-to-refresh and the refresh action only restart discovery.
  * The mesh card always shows; a [NearbyGate] replaces the peer sections.
  */
 @OptIn(ExperimentalMaterial3Api::class)

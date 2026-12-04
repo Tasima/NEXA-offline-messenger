@@ -14,13 +14,19 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** A notice the signed-in shell shows once as a short snackbar. */
 enum class ShellNotice(@param:StringRes val message: Int) {
-    /** This sign-in could not set up the device's encryption keys (blueprint 5.2). */
+    /** This sign-in could not set up the device's encryption keys (docs/ARCHITECTURE.md, "Session"). */
     KeysUnavailable(R.string.shell_notice_keys_unavailable),
 
-    /** This account's last sign-out reset Trusted-only message security to Open (blueprint 5.15). */
+    /**
+     * This account's last sign-out reset Trusted-only message security to Open
+     * (docs/ARCHITECTURE.md, "Session").
+     */
     SecurityReset(R.string.shell_notice_security_reset),
 
-    /** The one-time legacy trust reset turned unverified trusted contacts back to Open (R26). */
+    /**
+     * The one-time legacy trust reset turned unverified trusted contacts back to Open
+     * (docs/ARCHITECTURE.md, "Session").
+     */
     LegacyTrustReset(R.string.shell_notice_legacy_trust_reset),
 }
 

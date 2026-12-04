@@ -18,7 +18,7 @@ import com.asylo.nexa.di.LocalFeatureDependencies
 import kotlinx.coroutines.launch
 
 /**
- * Find [deviceId] after a Connect scan (blueprint 5.12; [FindDeviceScreen]).
+ * Find [deviceId] after a Connect scan ([FindDeviceScreen]).
  *
  * - "Find device · Device 3F2A 91C0" (device-ID prefix, not a fingerprint); wavy progress
  *   "Looking for this phone nearby..." [Cancel].

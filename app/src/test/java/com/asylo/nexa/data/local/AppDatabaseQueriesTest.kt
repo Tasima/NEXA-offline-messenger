@@ -217,7 +217,7 @@ class AppDatabaseQueriesTest {
         assertNull(repo.findPeerProfile(PEER_A, "someone-else"))
         assertNull(repo.findPeerProfile(PEER_B, OWNER))
 
-        // getPeerProfile would have made OWNER the active owner again (blueprint 6.4).
+        // getPeerProfile would have made OWNER the active owner again.
         assertNull(repo.getActiveOwnerUserId())
     }
 

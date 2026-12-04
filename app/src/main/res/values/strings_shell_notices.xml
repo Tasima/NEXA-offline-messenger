@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- One-time snackbars after sign-in (ShellNoticeHost); copy from blueprint 5.2, 5.15 and R26 -->
+    <!-- One-time snackbars after sign-in (ShellNoticeHost);
+         see docs/ARCHITECTURE.md, "Navigation 3" and "Session" -->
     <string name="shell_notice_keys_unavailable">Encryption keys couldn\'t be set up; encrypted chats are unavailable</string>
     <string name="shell_notice_security_reset">Message security is Open (not encrypted)</string>
     <string name="shell_notice_legacy_trust_reset">Trust is now set by comparing codes; verify your contacts again</string>

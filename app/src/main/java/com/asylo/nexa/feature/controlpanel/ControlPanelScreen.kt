@@ -59,7 +59,7 @@ class ControlPanelCallbacks(
     val onOpenPanel: (SystemPanel) -> Unit = {},
 )
 
-/** Connectivity & power (blueprint 5.13). */
+/** Connectivity & power. */
 @Composable
 fun ControlPanelScreen(
     state: ControlPanelUiState,

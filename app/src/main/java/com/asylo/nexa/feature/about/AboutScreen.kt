@@ -42,7 +42,7 @@ import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.preview.NexaPreviews
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 
-/** The "How NEXA protects you" points, in reading order (blueprint 5.20). */
+/** The "How NEXA protects you" points, in reading order. */
 internal val ProtectionPoints: List<Int> = listOf(
     R.string.about_protects_no_servers,
     R.string.about_protects_open_mode,
@@ -55,7 +55,7 @@ internal val ProtectionPoints: List<Int> = listOf(
 )
 
 /**
- * About (blueprint 5.20).
+ * About.
  *
  * @param versionLabel "NEXA 1.0 (1)", read from PackageManager by the route.
  */

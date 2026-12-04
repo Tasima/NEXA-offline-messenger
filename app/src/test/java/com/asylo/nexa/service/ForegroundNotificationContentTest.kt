@@ -10,7 +10,10 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** JVM: what the foreground notification says for each session (blueprint 7). */
+/**
+ * JVM: what the foreground notification says for each session (docs/ARCHITECTURE.md,
+ * "Foreground service").
+ */
 class ForegroundNotificationContentTest {
 
     private fun signedIn(type: AccountType) = SessionState.SignedIn(

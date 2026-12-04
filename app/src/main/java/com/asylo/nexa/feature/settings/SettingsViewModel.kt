@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Blueprint 5.15. Logging out calls [SessionRepository.signOut] (NORMAL); the shell swaps to the
+ * Logging out calls [SessionRepository.signOut] (NORMAL); the shell swaps to the
  * signed-out graph when the session changes. Permissions and the app version are read by the
  * route (they need an Activity / PackageManager), not here.
  */
@@ -111,7 +111,7 @@ class SettingsViewModel(
     }
 
     // Logout resets Trusted-only to Open; SessionController.signOut flags it for this account and the
-    // shell shows "Message security is Open (not encrypted)" once after its next sign-in (blueprint 5.15).
+    // shell shows "Message security is Open (not encrypted)" once after its next sign-in.
     private fun logout() {
         if (local.value.isLoggingOut) return
         local.update { it.copy(showLogoutConfirm = false, isLoggingOut = true) }

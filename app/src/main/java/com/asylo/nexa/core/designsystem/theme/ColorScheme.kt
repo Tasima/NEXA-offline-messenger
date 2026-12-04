@@ -5,7 +5,8 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 
 /**
- * Fixed M3 mapping of the NEXA tokens (blueprint 3.1). Dynamic colour is never used.
+ * Fixed M3 mapping of the NEXA tokens (docs/DESIGN_SYSTEM.md, "Colour scheme").
+ * Dynamic colour is never used.
  *
  * - M3 `surface` / `background` = [NexaPalette.Black]; the spec "Surface" is `surfaceContainer`.
  * - `surfaceTint` = Black, so elevated M3 surfaces get no tonal tint.

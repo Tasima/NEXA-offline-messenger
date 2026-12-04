@@ -39,7 +39,7 @@ import com.asylo.nexa.core.designsystem.preview.NexaPreviews
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 
 /**
- * Licences (blueprint 5.20): one expandable row per entry of [entries]. A row's buttons open
+ * Licences: one expandable row per entry of [entries]. A row's buttons open
  * the full licence text in a [LicenceTextSheet] over this screen.
  */
 @Composable

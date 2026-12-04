@@ -1,4 +1,4 @@
-// PeerLabels - Title / subtitle of a peer row from its name and key (blueprint 5 "Identity display").
+// PeerLabels - Title / subtitle of a peer row from its name and key.
 package com.asylo.nexa.feature.networking
 
 import androidx.compose.runtime.Immutable

@@ -30,9 +30,10 @@ import kotlin.math.min
 import kotlin.math.pow
 
 /**
- * WCAG 2.x contrast ratios for every foreground/background token pair documented in blueprint
- * 3.1. Body text must reach 4.5:1, UI components and icons 3:1. Documented values are checked to
- * two decimals so a token change cannot silently drift from the spec.
+ * WCAG 2.x contrast ratios for every foreground/background token pair documented in
+ * docs/DESIGN_SYSTEM.md ("Palette"). Body text must reach 4.5:1, UI components and icons 3:1.
+ * Documented values are checked to two decimals so a token change cannot silently drift from
+ * the spec.
  */
 class ContrastTest {
 

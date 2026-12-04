@@ -28,7 +28,7 @@ import com.asylo.nexa.core.permissions.rememberPermissionState
 import com.asylo.nexa.di.LocalFeatureDependencies
 
 /**
- * Settings (blueprint 5.15; [SettingsScreen]). Logging out changes the session; the shell
+ * Settings ([SettingsScreen]). Logging out changes the session; the shell
  * switches to the signed-out graph by itself.
  *
  * - ACCOUNT: account row -> [onOpenProfileEdit] (Ghost: "Ghost identity" + fingerprint, no

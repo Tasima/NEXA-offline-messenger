@@ -1,4 +1,4 @@
-// ControlPanelUiState - UI state, actions and events of "Connectivity & power" (blueprint 5.13).
+// ControlPanelUiState - UI state, actions and events of "Connectivity & power".
 package com.asylo.nexa.feature.controlpanel
 
 import androidx.compose.runtime.Immutable

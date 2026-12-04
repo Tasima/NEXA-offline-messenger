@@ -1,4 +1,4 @@
-// NearbyUiState - UI state, actions and one-shot events of the Nearby tab (blueprint 5.9).
+// NearbyUiState - UI state, actions and one-shot events of the Nearby tab.
 package com.asylo.nexa.feature.networking
 
 import androidx.compose.runtime.Immutable
@@ -25,7 +25,7 @@ data class NearbyUiState(
         get() = connected.isNotEmpty() || inRange.isNotEmpty() || unidentified.isNotEmpty() || blocked.isNotEmpty()
 }
 
-/** What stops the list from being useful, in priority order (blueprint 5.9 "Gates"). */
+/** What stops the list from being useful, in priority order . */
 @Immutable
 sealed interface NearbyGate {
     /** [PermissionStatus.PermanentlyDenied] can only be fixed in app settings. */
@@ -73,7 +73,7 @@ data class NearbyPeerUi(
     val lastSeenAt: Long? = null,
 )
 
-/** Per-row connect state machine (blueprint 5.9). */
+/** Per-row connect state machine. */
 enum class ConnectUi {
     Idle,
     Requesting,

@@ -21,7 +21,7 @@ import com.asylo.nexa.di.LocalFeatureDependencies
 import kotlinx.coroutines.launch
 
 /**
- * Connectivity & power (blueprint 5.13; [ControlPanelScreen]). Opened by a GlobalStatusBar tap
+ * Connectivity & power ([ControlPanelScreen]). Opened by a GlobalStatusBar tap
  * (single-top), the You row, or the Nearby radios-off gate.
  *
  * - Mesh card with the session-only Visible / Scanning toggles; missing access -> [onFixPermissions].

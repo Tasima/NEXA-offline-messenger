@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
 internal class AccountPeerKeys(
     /** The key messages to [deviceId] are encrypted to (KeyManager, phone-wide). */
     private val deviceStoreKey: (deviceId: String) -> ByteArray?,
-    /** This account's row; must not cache the owner as the active one (blueprint 6.4). */
+    /** This account's row; must not cache the owner as the active one. */
     private val loadPeer: suspend (deviceId: String, ownerUserId: String) -> PeerProfile?,
     /** Visibility-only write (other fields kept); null when the row is gone. */
     private val writeVisibility: suspend (deviceId: String, ownerUserId: String, visibility: PeerVisibility) -> PeerProfile?,

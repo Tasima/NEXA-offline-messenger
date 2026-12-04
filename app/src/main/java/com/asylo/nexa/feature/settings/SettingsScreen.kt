@@ -1,4 +1,4 @@
-// SettingsScreen - Stateless Settings screen (blueprint 5.15).
+// SettingsScreen - Stateless Settings screen.
 package com.asylo.nexa.feature.settings
 
 import androidx.compose.foundation.background

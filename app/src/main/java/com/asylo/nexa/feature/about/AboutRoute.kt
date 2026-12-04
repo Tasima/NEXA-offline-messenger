@@ -17,7 +17,7 @@ import com.asylo.nexa.R
 import com.asylo.nexa.di.LocalFeatureDependencies
 
 /**
- * About (blueprint 5.20). Used in the signed-out graph (from Welcome) and the signed-in graph
+ * About. Used in the signed-out graph (from Welcome) and the signed-in graph
  * (from You and Settings): the ViewModel reads the session and shows this phone's fingerprint
  * only when someone is signed in. The version comes from PackageManager.
  */

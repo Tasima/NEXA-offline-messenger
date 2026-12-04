@@ -25,7 +25,7 @@ import com.asylo.nexa.core.designsystem.preview.NexaPreviews
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 
 /**
- * Groups placeholder (blueprint 5.19). "Create group" is disabled; the reason is shown under it
+ * Groups placeholder. "Create group" is disabled; the reason is shown under it
  * and is its state description, so TalkBack reads it with the button.
  */
 @Composable

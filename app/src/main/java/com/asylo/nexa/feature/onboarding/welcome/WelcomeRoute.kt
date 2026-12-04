@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 /**
- * Welcome: choose Standard or Ghost (blueprint 5.1). Back exits the app (no Up affordance).
+ * Welcome: choose Standard or Ghost. Back exits the app (no Up affordance).
  *
  * The screen holds no state, so it has no ViewModel. The "previous Ghost identity is no longer
  * available" notice is shown by GhostSetup, which is where an orphaned vault is detected (resume).

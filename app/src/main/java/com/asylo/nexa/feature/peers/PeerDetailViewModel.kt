@@ -31,8 +31,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Blueprint 5.7. Trust changes go through [NetworkingRepository.setPeerVisibility] only (never
- * `markPeerTrusted`): Verify is the only path to TRUSTED.
+ * Trust changes go through [NetworkingRepository.setPeerVisibility], which refuses TRUSTED:
+ * Verify ([NetworkingRepository.trustPeerKey]) is the only path to TRUSTED.
  *
  * "<name> is trusted" is announced only for a change to TRUSTED seen after
  * [PeerDetailAction.VerifyOpened] and before this screen is back ([PeerDetailAction.ScreenResumed]),
@@ -161,7 +161,7 @@ class PeerDetailViewModel(
     companion object {
         private const val STOP_TIMEOUT_MS = 5_000L
 
-        /** Pure: what sending to this peer means right now (blueprint 5.7 security card). */
+        /** Pure: what sending to this peer means right now (the security card). */
         fun securityOf(mode: MessagingSecurityMode, visibility: PeerVisibility, hasKey: Boolean): PeerSecurityUi =
             when {
                 visibility == PeerVisibility.BLOCKED -> PeerSecurityUi.Blocked

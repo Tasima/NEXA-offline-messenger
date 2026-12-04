@@ -24,7 +24,7 @@ import com.asylo.nexa.feature.controlpanel.rememberSystemPanelOpener
 import kotlinx.coroutines.launch
 
 /**
- * Nearby tab root (blueprint 5.9; [NearbyScreen]). Back returns to Chats (shell rule).
+ * Nearby tab root ([NearbyScreen]). Back returns to Chats (shell rule).
  *
  * - Top bar "Nearby" with [qr_code_scanner] -> [onOpenScanner] and [refresh] (restarts discovery
  *   only: `MeshController.restartDiscovery()`); PullToRefreshBox.

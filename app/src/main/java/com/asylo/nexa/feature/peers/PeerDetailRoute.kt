@@ -23,10 +23,10 @@ import com.asylo.nexa.di.LocalFeatureDependencies
 import kotlinx.coroutines.launch
 
 /**
- * Contact details for [peerId] (blueprint 5.7; [PeerDetailScreen]): identicon, name and Short
+ * Contact details for [peerId] ([PeerDetailScreen]): identicon, name and Short
  * fingerprint, presence + trust, the key-changed banner, Message / Verify, the security card,
  * details, and Remove trust / Block / Unblock through `NetworkingRepository.setPeerVisibility`
- * only (never `markPeerTrusted`). [Verify] dispatches [PeerDetailAction.VerifyOpened] before
+ * (which refuses TRUSTED: only Verify trusts a key). [Verify] dispatches [PeerDetailAction.VerifyOpened] before
  * [onVerify], and every resume dispatches [PeerDetailAction.ScreenResumed], so "<name> is trusted"
  * shows here only for a Verify opened from here.
  */

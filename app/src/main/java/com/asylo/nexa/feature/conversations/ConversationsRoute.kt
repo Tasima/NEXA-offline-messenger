@@ -20,7 +20,7 @@ import com.asylo.nexa.core.permissions.rememberPermissionGranted
 import com.asylo.nexa.di.LocalFeatureDependencies
 
 /**
- * Chats tab root (blueprint 5.5). The shell draws the GlobalStatusBar above and the navigation
+ * Chats tab root. The shell draws the GlobalStatusBar above and the navigation
  * bar below; Back from here exits the app (handled by the shell) unless a search query is set,
  * which Back clears first.
  *

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Groups (placeholder screen, blueprint 5.19). Add screen copy here, not in strings.xml. -->
+    <!-- Groups (placeholder screen). Add screen copy here, not in strings.xml. -->
     <string name="groups_title">Groups</string>
     <string name="groups_banner_title">Group messaging isn\'t available yet</string>
     <string name="groups_banner_body">Groups need a safe way to share a key with every member. Until NEXA can do that, groups stay off rather than send messages people can\'t read.</string>

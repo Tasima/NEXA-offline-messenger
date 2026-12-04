@@ -1,4 +1,4 @@
-// PeerDetailScreen - Stateless contact detail screen (blueprint 5.7).
+// PeerDetailScreen - Stateless contact detail screen.
 package com.asylo.nexa.feature.peers
 
 import androidx.compose.foundation.background

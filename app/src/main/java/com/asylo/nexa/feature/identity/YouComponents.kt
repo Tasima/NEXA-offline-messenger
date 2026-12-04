@@ -34,7 +34,7 @@ import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.theme.NexaPalette
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 
-/** Visual size of the own QR code (blueprint 5.10). */
+/** Visual size of the own QR code. */
 private val QR_SIZE = 240.dp
 
 /** The QR quiet zone colour (OnSurface), matching the rendered light modules. */

@@ -19,7 +19,7 @@ import com.asylo.nexa.di.LocalFeatureDependencies
 import kotlinx.coroutines.launch
 
 /**
- * Verify [peerId] by comparing codes (blueprint 5.8; [VerifyPeerScreen]).
+ * Verify [peerId] by comparing codes ([VerifyPeerScreen]).
  *
  * - Their code (Verify form, 20sp mono, "Show full" for all 64 hex) next to your own code;
  *   each group is read on its own ("group 1 of 8").

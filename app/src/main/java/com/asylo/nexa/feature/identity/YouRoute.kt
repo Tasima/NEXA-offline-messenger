@@ -22,7 +22,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
- * You tab root (blueprint 5.10; [YouScreen]). Back returns to Chats (shell rule).
+ * You tab root ([YouScreen]). Back returns to Chats (shell rule).
  *
  * - Identity card: photo (Standard) or identicon, name, @username, Standard / Ghost chip;
  *   "Device fingerprint" FingerprintText(Full, Grid) with copy; "Shared by every account on this

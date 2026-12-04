@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Nearby tab (blueprint 5.9). Reads only flows (no polling, no `runBlocking`, no periodic radio
+ * Nearby tab. Reads only flows (no polling, no `runBlocking`, no periodic radio
  * restarts). Pull-to-refresh restarts discovery only.
  *
  * Connect state machine per endpoint: Idle -> Requesting (`requestConnection` on [mainDispatcher])

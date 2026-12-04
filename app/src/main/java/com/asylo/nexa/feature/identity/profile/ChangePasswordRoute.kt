@@ -25,7 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Change password (blueprint 5.18; [ChangePasswordScreen]).
+ * Change password ([ChangePasswordScreen]).
  *
  * - Three NexaSecureTextFields (current, new, confirm), never trimmed, never saved.
  * - Errors: IncorrectPassword -> current field; TooShort -> new field; mismatch -> confirm.

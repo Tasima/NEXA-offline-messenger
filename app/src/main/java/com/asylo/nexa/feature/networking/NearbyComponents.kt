@@ -54,7 +54,7 @@ import com.asylo.nexa.core.ui.rememberNow
 /** Which section a row sits in: it decides the trailing action. */
 enum class NearbyRowKind { Connected, InRange, Unidentified, Blocked }
 
-/** Older than this, a row shows "Last seen 2m" (blueprint 5.9). */
+/** Older than this, a row shows "Last seen 2m". */
 private const val LAST_SEEN_AFTER_MS = 60_000L
 
 /**

@@ -23,7 +23,7 @@ import com.asylo.nexa.di.LocalFeatureDependencies
 import kotlinx.coroutines.launch
 
 /**
- * Chat with [peerId] (blueprint 5.6). The shell collapses the GlobalStatusBar while the IME is
+ * Chat with [peerId]. The shell collapses the GlobalStatusBar while the IME is
  * visible; the composer handles `imePadding` + `navigationBarsPadding`.
  *
  * - Header: identicon, name or Short fingerprint, fingerprint · security chip (Open / Encrypted)

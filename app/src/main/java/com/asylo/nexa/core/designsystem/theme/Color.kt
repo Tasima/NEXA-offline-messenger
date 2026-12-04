@@ -1,10 +1,11 @@
-// Color - Raw NEXA colour tokens (blueprint 3.1). Use NexaColors / NexaTheme.colors in UI code.
+// Color - Raw NEXA colour tokens (docs/DESIGN_SYSTEM.md, "Colour").
+// Use NexaColors / NexaTheme.colors in UI code.
 package com.asylo.nexa.core.designsystem.theme
 
 import androidx.compose.ui.graphics.Color
 
 /**
- * Every colour token of the NEXA palette, exactly as specified in the design blueprint (3.1).
+ * Every colour token of the NEXA palette, exactly as listed in docs/DESIGN_SYSTEM.md ("Palette").
  *
  * Naming trap: the spec token **Surface** (`#121215`) is Material 3 `surfaceContainer`;
  * Material 3 `surface` is [Black]. See [NexaDarkColorScheme] for the role mapping.

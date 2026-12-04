@@ -330,7 +330,7 @@ class SessionControllerTest {
     // --- sign-out ---
 
     @Test
-    fun signOut_runsInTheBlueprintOrder() = runTest(UnconfinedTestDispatcher()) {
+    fun signOut_runsInTheDocumentedOrder() = runTest(UnconfinedTestDispatcher()) {
         seed("alice")
         val controller = controller()
         controller.signIn("alice", "pw123456", rememberMe = true)

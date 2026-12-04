@@ -72,7 +72,7 @@ fun deliveryCaptionColor(state: DeliveryIndicator, colors: NexaColors): Color = 
 }
 
 /**
- * Caption / TalkBack string for [state] (blueprint 3.5 table):
+ * Caption / TalkBack string for [state] (table in docs/DESIGN_SYSTEM.md, "Time and delivery"):
  * Queued uses the "time left" form when [hasTimeLeft]; Forwarded depends on [retrying];
  * Failed uses the "reason" form when [hasReason].
  */

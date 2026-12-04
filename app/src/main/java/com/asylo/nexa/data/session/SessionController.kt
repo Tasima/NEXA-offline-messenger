@@ -175,7 +175,7 @@ class SessionController(
                 }.onFailure { DataLog.w(TAG, "Cache cleanup failed", it) }
             }
             // 3-4. Account row and session prefs. Clearing the session resets Trusted-only to Open,
-            // so this account is told after its next sign-in (blueprint 5.15).
+            // so this account is told after its next sign-in (docs/ARCHITECTURE.md, "Session").
             runCatching { accounts.logoutCurrentUser() }.onFailure { DataLog.w(TAG, "Logout failed", it) }
             val wasTrustedOnly = runCatching { settings.getMessagingSecurityMode() }
                 .getOrNull() == MessagingSecurityMode.REQUIRE_TRUSTED

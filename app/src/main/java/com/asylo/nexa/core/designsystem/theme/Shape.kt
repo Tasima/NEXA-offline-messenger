@@ -1,4 +1,4 @@
-// Shape - NEXA corner radii and RTL-aware message bubble shapes (blueprint 3.3).
+// Shape - NEXA corner radii and RTL-aware message bubble shapes (docs/DESIGN_SYSTEM.md, "Shapes").
 package com.asylo.nexa.core.designsystem.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape

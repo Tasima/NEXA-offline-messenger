@@ -16,10 +16,10 @@ import com.asylo.nexa.core.domain.repository.UiPreferencesRepository
 import kotlinx.coroutines.CoroutineScope
 
 /**
- * The domain-typed getters feature screens may use (blueprint section 1: features depend on the
- * core packages and these getters only). [AppModule] implements it in production; Robolectric
- * tests provide fakes through [LocalFeatureDependencies], so no transport, key store or libsodium
- * loads.
+ * The domain-typed getters feature screens may use (docs/ARCHITECTURE.md, "Layers and
+ * dependency rules": features depend on the core packages and these getters only). [AppModule]
+ * implements it in production; Robolectric tests provide fakes through
+ * [LocalFeatureDependencies], so no transport, key store or libsodium loads.
  *
  * When the getters are read (each [AppModule] getter builds its object on first use):
  * - Most routes read [LocalFeatureDependencies] during composition and touch the getters only

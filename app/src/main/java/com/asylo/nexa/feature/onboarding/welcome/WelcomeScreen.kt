@@ -47,7 +47,7 @@ import com.asylo.nexa.core.designsystem.theme.StandardNexaColors
 const val WELCOME_SCREEN_TAG = "welcome_screen"
 
 /**
- * Welcome (blueprint 5.1). Each mode card is one merged role=Button node; the mode is carried by
+ * Welcome. Each mode card is one merged role=Button node; the mode is carried by
  * its icon and text as well as its accent border (NeonBlue for Standard, violet for Ghost).
  */
 @Composable

@@ -1,4 +1,4 @@
-// Dimens - NEXA spacing, sizes and touch targets (blueprint 3.3).
+// Dimens - NEXA spacing, sizes and touch targets (docs/DESIGN_SYSTEM.md, "Dimensions").
 package com.asylo.nexa.core.designsystem.theme
 
 import androidx.compose.runtime.Immutable

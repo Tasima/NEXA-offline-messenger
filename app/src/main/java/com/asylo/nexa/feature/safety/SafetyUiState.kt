@@ -22,7 +22,7 @@ data class SafetyUiState(
     val panic: PanicState = PanicState.Idle,
 )
 
-/** Guard dialogs before the security mode changes (blueprint 5.16). */
+/** Guard dialogs before the security mode changes. */
 @Immutable
 sealed interface SafetyDialog {
     data object NoTrustedContacts : SafetyDialog

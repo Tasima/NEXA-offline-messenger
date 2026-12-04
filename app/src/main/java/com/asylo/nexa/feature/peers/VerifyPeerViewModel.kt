@@ -31,8 +31,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Blueprint 5.8.
- *
  * The code the person compares is pinned ([Local.comparedHex]): the first code shown, or the code
  * shown when they acknowledged a change. When the live code moves away from it, or the peer enters
  * `keyChangedPeers`, the screen raises a key-changed banner and "Codes match" stays off until it

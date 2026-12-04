@@ -1,4 +1,4 @@
-// VerifyPeerScreen - Stateless side-by-side code comparison (blueprint 5.8).
+// VerifyPeerScreen - Stateless side-by-side code comparison.
 package com.asylo.nexa.feature.peers
 
 import androidx.compose.foundation.background

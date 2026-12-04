@@ -22,7 +22,7 @@ import com.asylo.nexa.core.ui.ObserveAsEvents
 import com.asylo.nexa.di.LocalFeatureDependencies
 
 /**
- * QR scanner (blueprint 5.11; [ScannerScreen]). Full-bleed: the shell hides the status bar.
+ * QR scanner ([ScannerScreen]). Full-bleed: the shell hides the status bar.
  *
  * - [X] "Scan a NEXA code" [torch] on a top scrim; Primary viewfinder brackets; outside Black
  *   60%; "Point at the QR code on their phone" (polite live region).

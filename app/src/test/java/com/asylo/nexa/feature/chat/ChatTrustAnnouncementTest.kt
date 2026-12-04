@@ -21,7 +21,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * "<name> is trusted" in the chat (blueprint 5.8) only for a Verify opened from this chat
+ * "<name> is trusted" in the chat only for a Verify opened from this chat
  * ([ChatAction.VerifyOpened]): once, whether or not the chat's screen is showing when the change
  * happens, and never for trust changed elsewhere (PeerDetail announces its own; a chat left in
  * another tab's back stack must not announce it much later).

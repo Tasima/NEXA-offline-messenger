@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 /**
- * Groups placeholder (blueprint 5.19; [GroupsScreen]). Group messaging stays off until NEXA can
+ * Groups placeholder ([GroupsScreen]). Group messaging stays off until NEXA can
  * share a group key safely, so the screen holds no state and has no ViewModel.
  */
 @Composable

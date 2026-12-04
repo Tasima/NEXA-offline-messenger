@@ -1,4 +1,5 @@
-// NexaIcons - Material Symbols Rounded drawable IDs and the NexaIcon composable (blueprint 3.6).
+// NexaIcons - Material Symbols Rounded drawable IDs and the NexaIcon composable
+// (docs/DESIGN_SYSTEM.md, "Icons").
 package com.asylo.nexa.core.designsystem.icon
 
 import androidx.annotation.DrawableRes

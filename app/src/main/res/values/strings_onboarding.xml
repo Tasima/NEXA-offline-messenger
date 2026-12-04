@@ -2,7 +2,7 @@
 <resources>
     <!-- Onboarding (Welcome, StandardAuth, GhostSetup, PermissionsPrimer). Add screen copy here, not in strings.xml. -->
 
-    <!-- Welcome (blueprint 5.1) -->
+    <!-- Welcome -->
     <string name="onboarding_welcome_title" translatable="false">NEXA</string>
     <string name="onboarding_welcome_tagline">Messages that travel without the internet.</string>
     <string name="onboarding_welcome_choose">Choose how you appear</string>
@@ -13,7 +13,7 @@
     <string name="onboarding_welcome_sign_in">I already have an account</string>
     <string name="onboarding_welcome_about">About NEXA</string>
 
-    <!-- StandardAuth (blueprint 5.2) -->
+    <!-- StandardAuth -->
     <string name="onboarding_auth_title">Welcome to NEXA</string>
     <string name="onboarding_auth_subtitle">Accounts are stored only in NEXA on this phone. No server.</string>
     <string name="onboarding_auth_mode_sign_in">Sign in</string>
@@ -57,7 +57,7 @@
     <string name="onboarding_forgot_create">Create a new account</string>
     <string name="onboarding_forgot_ghost">Go Ghost</string>
 
-    <!-- GhostSetup (blueprint 5.3) -->
+    <!-- GhostSetup -->
     <string name="ghost_setup_title">Ghost mode</string>
     <string name="ghost_setup_subtitle">A random identity stored in NEXA on this phone.</string>
     <string name="ghost_setup_does_title">What Ghost does</string>
@@ -97,7 +97,7 @@
     <string name="ghost_setup_try_again">Try again</string>
     <string name="ghost_setup_orphaned">Your previous Ghost identity is no longer available</string>
 
-    <!-- PermissionsPrimer (blueprint 5.4) -->
+    <!-- PermissionsPrimer -->
     <string name="onboarding_primer_title">Set up nearby messaging</string>
     <string name="onboarding_primer_subtitle">NEXA talks to phones around you directly.</string>
     <string name="onboarding_primer_needed">Needed</string>

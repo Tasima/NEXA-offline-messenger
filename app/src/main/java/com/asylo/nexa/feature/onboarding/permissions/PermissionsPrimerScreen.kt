@@ -36,7 +36,7 @@ import com.asylo.nexa.core.designsystem.theme.NexaTheme
 import com.asylo.nexa.core.permissions.PermissionStatus
 
 /**
- * Permissions primer (blueprint 5.4). Each permission is asked in context from its own card;
+ * Permissions primer. Each permission is asked in context from its own card;
  * camera is only mentioned (asked when scanning); storage, media and microphone are never asked.
  *
  * @param onRequestNearby / [onRequestNotifications] show the system dialog.

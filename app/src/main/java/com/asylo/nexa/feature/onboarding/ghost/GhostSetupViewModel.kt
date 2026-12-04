@@ -32,7 +32,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
 /**
- * Drives GhostSetup (blueprint 5.3).
+ * Drives GhostSetup.
  *
  * - Create, Start new and Resume run one at a time (a [Mutex] guards the flight) and show
  *   Creating for at least [minCreatingMillis] so the step never flashes.

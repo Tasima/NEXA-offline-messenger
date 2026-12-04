@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- About and Licences (blueprint 5.20). Add screen copy here, not in strings.xml. -->
+    <!-- About and Licences. Add screen copy here, not in strings.xml. -->
     <string name="about_title">About NEXA</string>
     <string name="about_tagline">Messages that travel without the internet.</string>
     <string name="about_version">NEXA %1$s (%2$d)</string>

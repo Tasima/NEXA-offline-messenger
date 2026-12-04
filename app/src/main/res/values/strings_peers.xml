@@ -2,7 +2,7 @@
 <resources>
     <!-- Peers (PeerDetail, VerifyPeer). Add screen copy here, not in strings.xml. -->
 
-    <!-- PeerDetail (blueprint 5.7) -->
+    <!-- PeerDetail -->
     <string name="peer_detail_title">Contact</string>
     <string name="peer_detail_device_label">Device %1$s</string>
     <string name="peer_detail_ghost">Ghost</string>
@@ -52,7 +52,7 @@
     <string name="peer_detail_not_found_title">Contact not found</string>
     <string name="peer_detail_not_found_body">NEXA has no record of this device for your account. Meet them nearby or scan their code first.</string>
 
-    <!-- VerifyPeer (blueprint 5.8) -->
+    <!-- VerifyPeer -->
     <string name="verify_title">Verify %1$s</string>
     <string name="verify_title_generic">Verify contact</string>
     <string name="verify_intro">Compare in person or on a call you trust. Every group must match.</string>

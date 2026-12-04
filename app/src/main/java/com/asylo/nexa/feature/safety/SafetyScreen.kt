@@ -45,7 +45,7 @@ import com.asylo.nexa.core.domain.model.MessagingSecurityMode
 private const val BULLET = "•"
 
 /**
- * Safety (blueprint 5.16). [onVerifySomeone] closes the "no trusted contacts" guard and leaves
+ * Safety. [onVerifySomeone] closes the "no trusted contacts" guard and leaves
  * to find someone to verify.
  */
 @Composable

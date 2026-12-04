@@ -1,4 +1,4 @@
-// RelayQueueUiState - UI state of the relay queue and the pure relay-window maths (blueprint 5.14).
+// RelayQueueUiState - UI state of the relay queue and the pure relay-window maths.
 package com.asylo.nexa.feature.controlpanel
 
 import androidx.compose.runtime.Immutable

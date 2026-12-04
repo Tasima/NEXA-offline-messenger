@@ -14,7 +14,7 @@ import com.asylo.nexa.core.domain.util.KeyFingerprint
 import com.asylo.nexa.core.ui.UiText
 
 /**
- * How a peer is titled (blueprint 5, identity display): the display name, else the Short
+ * How a peer is titled: the display name, else the Short
  * fingerprint (Ghost or unnamed peers), else a device-ID prefix that is explicitly not a key.
  */
 @Immutable

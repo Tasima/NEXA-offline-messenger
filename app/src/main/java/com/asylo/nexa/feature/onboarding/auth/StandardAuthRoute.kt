@@ -17,8 +17,8 @@ import com.asylo.nexa.di.LocalFeatureDependencies
 import kotlinx.coroutines.launch
 
 /**
- * Standard sign in / create account, NeonBlue accent (blueprint 5.2;
- * [StandardOnboardingScreen]). A successful sign-in or registration changes the session, and the
+ * Standard sign in / create account, NeonBlue accent
+ * ([StandardOnboardingScreen]). A successful sign-in or registration changes the session, and the
  * shell swaps to the signed-in graph by itself: there is no "signed in" callback.
  *
  * The mode is ViewModel state seeded from [startInCreateMode], not a route. The ViewModel lives in

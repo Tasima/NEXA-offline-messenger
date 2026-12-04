@@ -41,7 +41,7 @@ import com.asylo.nexa.core.designsystem.preview.NexaPreviews
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 
 /**
- * StandardAuth (blueprint 5.2). The screen always renders in the Standard theme, whose accent is
+ * StandardAuth. The screen always renders in the Standard theme, whose accent is
  * NeonBlue: the selected mode, the primary CTA and "Stay signed in" use it; "Go Ghost" is violet.
  */
 @Composable

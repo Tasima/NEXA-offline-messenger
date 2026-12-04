@@ -11,7 +11,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.asylo.nexa.di.LocalFeatureDependencies
 
 /**
- * Safety (blueprint 5.16; [SafetyScreen]).
+ * Safety ([SafetyScreen]).
  *
  * - MESSAGE SECURITY: Open / Trusted only radios in a selectableGroup with the three guard
  *   dialogs; "Verify someone" -> [onVerifySomeone]. Written with

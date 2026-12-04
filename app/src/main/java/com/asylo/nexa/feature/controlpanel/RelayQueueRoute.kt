@@ -12,7 +12,7 @@ import com.asylo.nexa.di.FeatureDependencies
 import com.asylo.nexa.di.LocalFeatureDependencies
 
 /**
- * Relay queue (blueprint 5.14; [RelayQueueScreen]).
+ * Relay queue ([RelayQueueScreen]).
  *
  * - "Messages wait up to 1 hour for a route, then NEXA stops trying."
  * - YOUR MESSAGES rows: 32dp TtlIndicator, "To <name>", EphemeralText("Queued · 42 minutes left"),

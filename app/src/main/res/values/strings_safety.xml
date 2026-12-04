@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Safety (blueprint 5.16). Add screen copy here, not in strings.xml. -->
+    <!-- Safety. Add screen copy here, not in strings.xml. -->
     <string name="safety_title">Safety</string>
 
     <string name="safety_section_message_security">Message security</string>
