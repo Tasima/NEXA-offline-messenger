@@ -6,6 +6,20 @@ NEXA is one Gradle module, `:app`. All Kotlin lives under the package `com.asylo
 
 Paths below are relative to `app/src/main/java/com/asylo/nexa/` unless they start with `app/`.
 
+## Goals and non-goals
+
+Goals:
+
+- Text messaging between nearby phones with no internet and no server.
+- Store and forward: other NEXA phones carry a message when the recipient is out of range.
+- Encryption for contacts the user verified in person, as an explicit choice.
+- A UI that never claims more than the app does (delivery, encryption, anonymity).
+
+Non-goals:
+
+- Servers, cloud sync, cloud backup or server-side delivery guarantees.
+- Accounts that roam between devices, or contact discovery over the internet.
+
 ## Package tree
 
 ```
