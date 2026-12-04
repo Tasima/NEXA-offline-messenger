@@ -7,6 +7,7 @@ import com.asylo.nexa.core.domain.repository.IdentityRepository
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import androidx.core.content.edit
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import org.libsodium.jni.Sodium
@@ -275,14 +276,11 @@ class KeyManager(private val context: Context) : IdentityRepository {
         return encryptionService.deriveSharedKey(peerPublicKey, myPrivateKey)
     }
 
-    /**
-     * Clear all cached keys (call on logout or security event)
-     */
     // markHandshakeComplete: records timestamp indicating handshake success for peer.
     override fun markHandshakeComplete(peerDeviceId: String, timestamp: Long) {
         try {
             val keyName = HANDSHAKE_STATE_PREFIX + peerDeviceId
-            securePrefs.edit().putLong(keyName, timestamp).apply()
+            securePrefs.edit { putLong(keyName, timestamp) }
             Log.d(TAG, "Marked a handshake complete at $timestamp")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to persist a handshake state", e)
@@ -315,7 +313,7 @@ class KeyManager(private val context: Context) : IdentityRepository {
 
     private fun storeKey(keyName: String, key: ByteArray) {
         val encoded = android.util.Base64.encodeToString(key, android.util.Base64.DEFAULT)
-        securePrefs.edit().putString(keyName, encoded).apply()
+        securePrefs.edit { putString(keyName, encoded) }
     }
 
     private fun getStoredKey(keyName: String): ByteArray? {
@@ -331,7 +329,7 @@ class KeyManager(private val context: Context) : IdentityRepository {
     }
 
     private fun removeKey(keyName: String) {
-        securePrefs.edit().remove(keyName).apply()
+        securePrefs.edit { remove(keyName) }
     }
 }
 

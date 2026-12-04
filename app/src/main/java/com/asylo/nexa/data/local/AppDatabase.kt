@@ -14,6 +14,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.database.sqlite.SQLiteException
+import androidx.core.database.sqlite.transaction
 import java.util.Locale
 
 /**
@@ -181,8 +182,7 @@ class AppDatabase private constructor(context: Context) : SQLiteOpenHelper(
 
     // migrateToVersion6: adds DTN pending table introduced in version 6 while preserving data.
     private fun migrateToVersion6(db: SQLiteDatabase) {
-        db.beginTransaction()
-        try {
+        db.transaction {
             addColumnIfMissing(db, TABLE_MESSAGES, COLUMN_MESSAGE_OWNER_USER_ID, "TEXT NOT NULL DEFAULT ''")
             addColumnIfMissing(db, TABLE_PEERS, COLUMN_PEER_OWNER_USER_ID, "TEXT NOT NULL DEFAULT ''")
             addColumnIfMissing(db, TABLE_PEERS, COLUMN_PEER_LAST_INTERACTION, "INTEGER NOT NULL DEFAULT 0")
@@ -223,17 +223,12 @@ class AppDatabase private constructor(context: Context) : SQLiteOpenHelper(
 
             db.execSQL("DELETE FROM $TABLE_MESSAGES WHERE $COLUMN_MESSAGE_OWNER_USER_ID IS NULL OR $COLUMN_MESSAGE_OWNER_USER_ID = ''")
             db.execSQL("DELETE FROM $TABLE_PEERS WHERE $COLUMN_PEER_OWNER_USER_ID IS NULL OR $COLUMN_PEER_OWNER_USER_ID = ''")
-
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
         }
     }
 
     // migrateToVersion8: ensures peer catalog carries relay metadata and message table tracks owner id.
     private fun migrateToVersion8(db: SQLiteDatabase) {
-        db.beginTransaction()
-        try {
+        db.transaction {
             db.execSQL(
                 """
                 CREATE TABLE IF NOT EXISTS $TABLE_DTN_PENDING (
@@ -250,16 +245,12 @@ class AppDatabase private constructor(context: Context) : SQLiteOpenHelper(
                 """.trimIndent()
             )
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_dtn_pending_expiry ON $TABLE_DTN_PENDING($COLUMN_PENDING_EXPIRY)")
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
         }
     }
 
     // migrateToVersion7: backfills visibility defaults and adds missing peer columns for trust features.
     private fun migrateToVersion7(db: SQLiteDatabase) {
-        db.beginTransaction()
-        try {
+        db.transaction {
             addColumnIfMissing(db, TABLE_PEERS, COLUMN_PEER_VISIBILITY, "TEXT NOT NULL DEFAULT 'OPEN'")
             addColumnIfMissing(db, TABLE_PEERS, COLUMN_PEER_LAST_RELAY_ATTEMPT, "INTEGER NOT NULL DEFAULT 0")
 
@@ -281,10 +272,6 @@ class AppDatabase private constructor(context: Context) : SQLiteOpenHelper(
                 WHERE $COLUMN_PEER_LAST_RELAY_ATTEMPT IS NULL
                 """.trimIndent()
             )
-
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
         }
     }
 
@@ -393,8 +380,7 @@ class AppDatabase private constructor(context: Context) : SQLiteOpenHelper(
     // markCurrentUser: flags the given user as active for quick lookups on launch.
     fun markCurrentUser(userId: String) {
         val db = writableDatabase
-        db.beginTransaction()
-        try {
+        db.transaction {
             db.update(TABLE_USERS, ContentValues().apply { put(COLUMN_IS_CURRENT, 0) }, null, null)
             db.update(
                 TABLE_USERS,
@@ -402,9 +388,6 @@ class AppDatabase private constructor(context: Context) : SQLiteOpenHelper(
                 "$COLUMN_ID = ?",
                 arrayOf(userId)
             )
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
         }
     }
 

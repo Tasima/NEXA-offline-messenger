@@ -47,8 +47,12 @@ android {
     }
 
     lint {
-        // Pre-redesign issues are frozen here; removed once the legacy UI is gone (P7).
-        baseline = file("lint-baseline.xml")
+        // The toolchain and library versions in gradle/libs.versions.toml, and targetSdk 36,
+        // are pinned on purpose to the set the app is built and verified with (targetSdk 37
+        // changes platform behaviour and needs its own test pass on an API 37 device).
+        // Upgrading them is a separate, tested change, so "a newer version exists" is not a
+        // finding here. Every other check runs with no baseline: fix new issues in code.
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "OldTargetApi")
     }
 
     testOptions {
