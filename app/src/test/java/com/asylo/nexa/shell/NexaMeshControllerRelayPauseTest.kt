@@ -57,6 +57,7 @@ class NexaMeshControllerRelayPauseTest {
         val mesh = running()
         mesh.onRelayServiceTimedOut()
         advanceUntilIdle()
+        assertEquals(paused, mesh.status.value.phase)
         host.calls.clear()
 
         mesh.restartAll()
@@ -102,16 +103,23 @@ class NexaMeshControllerRelayPauseTest {
     }
 
     @Test
-    fun aTimeoutAfterSignOutLeavesTheMeshStopped() = runTest(UnconfinedTestDispatcher()) {
+    fun onlyTheRelayOfSomeoneSignedInIsReportedPaused() = runTest(UnconfinedTestDispatcher()) {
         val mesh = running()
         mesh.stopForSignOut()
         host.signedIn = false
         host.calls.clear()
 
+        // Sign-out already stopped everything: a late timeout leaves it Stopped.
         mesh.onRelayServiceTimedOut()
         advanceUntilIdle()
-
         assertTrue(host.calls.isEmpty())
         assertEquals(MeshPhase.Stopped, mesh.status.value.phase)
+
+        host.signedIn = true
+        mesh.ensureStarted()
+        advanceUntilIdle()
+        mesh.onRelayServiceTimedOut()
+        advanceUntilIdle()
+        assertEquals(paused, mesh.status.value.phase)
     }
 }
