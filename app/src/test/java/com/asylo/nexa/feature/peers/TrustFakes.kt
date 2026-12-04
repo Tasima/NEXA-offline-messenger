@@ -158,7 +158,6 @@ class FakeKeys : IdentityRepository {
     override fun initializeDeviceKeys(): Pair<ByteArray, ByteArray>? = null
     override fun getDeviceKeys(): Pair<ByteArray, ByteArray>? = null
     override fun getDevicePrivateKey(): ByteArray? = null
-    override fun rotateDeviceKeys(): Pair<ByteArray, ByteArray>? = null
     override fun storePeerKey(peerDeviceId: String, sharedKey: ByteArray) = Unit
     override fun storePeerPublicKey(peerDeviceId: String, publicKey: ByteArray) {
         peerKeys[peerDeviceId] = publicKey
@@ -173,14 +172,8 @@ class FakeKeys : IdentityRepository {
     override fun performKeyExchange(peerPublicKey: ByteArray, myPrivateKey: ByteArray): ByteArray = ByteArray(0)
     override fun storeGroupKey(groupId: String, groupKey: ByteArray) = Unit
     override fun getGroupKey(groupId: String): ByteArray = ByteArray(0)
-    override fun removeGroupKey(groupId: String) = Unit
     override fun markHandshakeComplete(peerDeviceId: String, timestamp: Long) = Unit
-    override fun isHandshakeComplete(peerDeviceId: String, freshnessMs: Long) = false
-    override fun clearHandshakeState(peerDeviceId: String) = Unit
-    override fun getHandshakeStates(): Map<String, Long> = emptyMap()
     override fun clearKeyCache() = Unit
-    override fun getAllPeerIds(): Set<String> = peerKeys.keys
-    override fun getAllGroupIds(): Set<String> = emptySet()
 }
 
 class FakeSettingsRepository : SettingsRepository {

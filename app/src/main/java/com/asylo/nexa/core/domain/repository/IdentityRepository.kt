@@ -1,4 +1,4 @@
-// IdentityRepository - Cryptographic identity: device key pair, peer/group keys and handshake state.
+// IdentityRepository - Cryptographic identity: device key pair, peer/group keys and handshake times.
 package com.asylo.nexa.core.domain.repository
 
 interface IdentityRepository {
@@ -6,7 +6,6 @@ interface IdentityRepository {
     fun getDeviceKeys(): Pair<ByteArray, ByteArray>?
     fun getDevicePublicKey(): ByteArray?
     fun getDevicePrivateKey(): ByteArray?
-    fun rotateDeviceKeys(): Pair<ByteArray, ByteArray>?
 
     fun storePeerKey(peerDeviceId: String, sharedKey: ByteArray)
     fun storePeerPublicKey(peerDeviceId: String, publicKey: ByteArray)
@@ -20,15 +19,9 @@ interface IdentityRepository {
 
     fun storeGroupKey(groupId: String, groupKey: ByteArray)
     fun getGroupKey(groupId: String): ByteArray
-    fun removeGroupKey(groupId: String)
 
     fun markHandshakeComplete(peerDeviceId: String, timestamp: Long = System.currentTimeMillis())
     fun getHandshakeTimestamp(peerDeviceId: String): Long?
-    fun isHandshakeComplete(peerDeviceId: String, freshnessMs: Long = 0L): Boolean
-    fun clearHandshakeState(peerDeviceId: String)
-    fun getHandshakeStates(): Map<String, Long>
 
     fun clearKeyCache()
-    fun getAllPeerIds(): Set<String>
-    fun getAllGroupIds(): Set<String>
 }
