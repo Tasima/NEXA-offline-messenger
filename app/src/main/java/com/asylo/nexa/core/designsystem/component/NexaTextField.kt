@@ -150,6 +150,11 @@ internal fun obfuscationMask(text: CharSequence): String = OBFUSCATION_CHAR.toSt
  * same length), and the SetText/InsertTextAtCursor/SetSelection actions stay as the field set them,
  * so TalkBack can still type, delete and hear the length. Autofill keeps the real value through
  * its separate FillableData property.
+ *
+ * Known limit, accepted: an edit that keeps the length (select one character, type another) leaves
+ * the mask unchanged, and the bridge only sends TYPE_VIEW_TEXT_CHANGED for a changed property, so
+ * TalkBack gives no typing echo for it where a View would. Any fix would have to leak something
+ * about the text or fake a change, so it is left as is.
  */
 private fun Modifier.obfuscatedForAccessibility(state: TextFieldState, obfuscated: Boolean): Modifier =
     semantics {
