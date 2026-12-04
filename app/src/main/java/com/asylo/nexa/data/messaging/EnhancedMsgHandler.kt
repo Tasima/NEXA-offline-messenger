@@ -56,40 +56,21 @@ class EnhancedMsgHandler(
         }
     }
 
-    fun sendP2PMessage(recipientId: String, payload: Payload) {
-        coroutineScope.launch {
-            val plaintextContent = payload.asBytes() ?: ByteArray(0)
-            val requiredVisibility = dtnManager.getDefaultVisibilityRequirement()
-            val result = if (requiredVisibility == PeerVisibility.TRUSTED) {
-                sendSignedMessage(recipientId, plaintextContent)
-            } else {
-                sendOpenMessage(recipientId, plaintextContent)
-            }
-            if (result == null) {
-                Log.w(TAG, "Failed to dispatch message using $requiredVisibility mode")
-            }
-        }
-    }
-
     /**
-     * Encrypts [plaintext] for [recipientId] and sends it under TRUSTED visibility. With
-     * [peerPublicKey] (MessagingEngine's Trusted-only sends) the shared key is derived from exactly
-     * that key, the one checked against the account's trust, and nothing is sent when the key store
-     * no longer holds it ([signedSendKey]): a handshake that swapped the key after the check can't
-     * make this encrypt to a key nobody compared. Without it the stored key is used; only the
-     * legacy [sendP2PMessage] sends that way, and nothing calls it (it leaves in P7).
+     * Encrypts [plaintext] for [recipientId] and sends it under TRUSTED visibility. The shared key
+     * is derived from exactly [peerPublicKey], the key MessagingEngine checked against the
+     * account's trust, and nothing is sent when the key store no longer holds it ([signedSendKey]):
+     * a handshake that swapped the key after the check can't make this encrypt to a key nobody
+     * compared. No signed send uses the stored or cached shared key ([getSharedKey] is only for
+     * decrypting received messages).
      */
-    suspend fun sendSignedMessage(recipientId: String, plaintext: ByteArray, peerPublicKey: ByteArray? = null): String? {
+    suspend fun sendSignedMessage(recipientId: String, plaintext: ByteArray, peerPublicKey: ByteArray): String? {
         return try {
-            val sharedKey = if (peerPublicKey != null) {
-                signedSendKey(peerPublicKey, keyManager.getPeerPublicKey(recipientId)) {
-                    encryptionService.deriveSharedKey(it, myPrivateKey)
-                } ?: run {
-                    Log.w(TAG, "The peer's key changed after the trust check; not sending")
-                    return null
-                }
-            } else {
-                getSharedKey(recipientId)
+            val sharedKey = signedSendKey(peerPublicKey, keyManager.getPeerPublicKey(recipientId)) {
+                encryptionService.deriveSharedKey(it, myPrivateKey)
+            } ?: run {
+                Log.w(TAG, "The peer's key changed after the trust check; not sending")
+                return null
             }
             // Tasima: shared key gives us sealed boxes without redoing handshakes per message.
             val nonce = ByteArray(nonceSize).also { Sodium.randombytes_buf(it, it.size) }
@@ -224,21 +205,7 @@ class EnhancedMsgHandler(
 
     fun getMyPublicKey(): ByteArray = myPublicKey.copyOf()
 
-    fun addPublicKey(peerDeviceId: String, publicKey: ByteArray) {
-        keyManager.storePeerPublicKey(peerDeviceId, publicKey)
-        Log.d(TAG, "Stored a peer public key")
-    }
-
-    var onGroupMessageReceivedCallback: ((String, ByteArray, String) -> Unit)? = null
     var onMessageReceiveCallback: ((MessageEntity) -> Unit)? = null
-
-    fun joinGroup(groupID: String) {
-        dtnManager.joinGroup(groupID)
-    }
-
-    fun leaveGroup(groupID: String) {
-        dtnManager.leaveGroup(groupID)
-    }
 }
 
 
