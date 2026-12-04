@@ -317,7 +317,7 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
             database.trustPeerKey(deviceId, owner, publicKey)?.also { peerWriteFeed.publish(deviceId, owner) }
         }
 
-    /** What [recordHandshake] decided and the row it stored. */
+    /** What [recordHandshake] decided, and the row as read back once its write committed. */
     class HandshakeRecord(val decision: HandshakeVisibilityRule.Decision, val peer: PeerProfile?)
 
     /**
