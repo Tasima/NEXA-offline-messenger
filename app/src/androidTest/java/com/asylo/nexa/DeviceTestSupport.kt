@@ -32,8 +32,11 @@ import org.junit.Assert.assertTrue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** Generous: the first sign-in of a run sets up the device keys and the database. */
-const val UI_TIMEOUT_MS = 30_000L
+/**
+ * Generous on purpose: on a loaded emulator the first frame of a run took 12 s. Waits end as soon
+ * as their condition holds, so passing runs never pay for it.
+ */
+const val UI_TIMEOUT_MS = 60_000L
 
 /** The exact launcher component of the manifest (an alias kept from the pre-redesign app). */
 const val LAUNCHER_ALIAS = "ui.LoginScreen"
