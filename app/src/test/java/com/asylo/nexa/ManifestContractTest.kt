@@ -9,7 +9,7 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * Source guard for the P6 cutover contracts: the launcher component name, the single Activity,
+ * Source guard for the manifest contracts: the launcher component name, the single Activity,
  * the removed permissions and library components, the themed launcher icon and the backup
  * exclusions. Reads the source files, like
  * NearbyServiceLoggingTest, because a JVM test has no merged manifest.

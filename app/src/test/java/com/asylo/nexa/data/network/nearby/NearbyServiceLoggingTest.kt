@@ -9,7 +9,7 @@ import java.io.File
 /**
  * NearbyService needs Play services, so it can't run on the JVM; this guards its source instead.
  * Peer identities (device IDs, endpoint names, display names, keys) and payload content must never
- * reach logcat, and no Toast comes back: screens report failures from NetworkingEvent (P6).
+ * reach logcat, and no Toast comes back: screens report failures from NetworkingEvent.
  */
 class NearbyServiceLoggingTest {
 

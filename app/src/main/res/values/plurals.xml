@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Design system (P3): spoken counts and times -->
+    <!-- Design system: spoken counts and times -->
     <plurals name="status_peers_connected">
         <item quantity="one">%1$d peer connected</item>
         <item quantity="other">%1$d peers connected</item>

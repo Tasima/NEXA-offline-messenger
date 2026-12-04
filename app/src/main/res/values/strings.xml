@@ -6,7 +6,7 @@
     <string name="notification_foreground_text">Relaying messages nearby</string>
     <string name="notification_channel_messaging_name">Messaging service</string>
     <string name="notification_channel_messaging_description">Keeps Nearby messaging active in the background</string>
-    <!-- Design system (P3): shared component labels and content descriptions -->
+    <!-- Design system: shared component labels and content descriptions -->
     <string name="common_back">Back</string>
     <string name="common_close">Close</string>
     <string name="common_cancel">Cancel</string>
