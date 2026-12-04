@@ -148,17 +148,34 @@ class NexaRootTest {
 
     @Test
     fun pending_deep_link_applies_only_after_sign_in() {
+        // Cold start from the notification: the link arrives while the session is still restoring.
+        session.session.value = SessionState.Loading
+        features.networking.setPeers(peerProfile(peer, "Amara"))
+        val gate = setRoot()
+        val intent = NotificationRoute.intentFor(ApplicationProvider.getApplicationContext(), NotificationTarget.Chat(peer))
+        DeepLinkHandler.handle(intent, gate)
+        rule.waitForIdle()
+        chats().assertDoesNotExist()
+        assertEquals(NotificationTarget.Chat(peer), gate.pendingDeepLink.value)
+
+        signIn()
+        rule.onNodeWithTag(CHAT_SCREEN_TAG).assertIsDisplayed()
+        assertNull(gate.pendingDeepLink.value)
+    }
+
+    @Test
+    fun deep_link_while_signed_out_is_dropped_and_never_reaches_the_next_sign_in() {
         features.networking.setPeers(peerProfile(peer, "Amara"))
         val gate = setRoot()
         val intent = NotificationRoute.intentFor(ApplicationProvider.getApplicationContext(), NotificationTarget.Chat(peer))
         DeepLinkHandler.handle(intent, gate)
         rule.waitForIdle()
         rule.onNodeWithText("Messages that travel without the internet.").assertIsDisplayed()
-        assertEquals(NotificationTarget.Chat(peer), gate.pendingDeepLink.value)
+        assertNull(gate.pendingDeepLink.value)
 
         signIn()
-        rule.onNodeWithTag(CHAT_SCREEN_TAG).assertIsDisplayed()
-        assertNull(gate.pendingDeepLink.value)
+        chats().assertIsDisplayed()
+        rule.onNodeWithTag(CHAT_SCREEN_TAG).assertDoesNotExist()
     }
 
     @Test

@@ -76,6 +76,47 @@ class AuthGateViewModelTest {
     }
 
     @Test
+    fun a_link_that_arrives_while_signed_out_is_dropped() {
+        session.session.value = SessionState.SignedOut
+        val gate = AuthGateViewModel(session, SavedStateHandle())
+        gate.onDeepLink(NotificationTarget.Chat("3f2a91c0-1b2c-4d5e-8f90-a1b2c3d4e5f6"))
+        assertNull(gate.pendingDeepLink.value)
+
+        session.session.value = SessionState.SignedIn(account("u1"))
+        assertNull(gate.pendingDeepLink.value)
+    }
+
+    @Test
+    fun a_link_parked_while_loading_survives_sign_in_but_not_a_signed_out_restore() {
+        val handle = SavedStateHandle()
+        val gate = AuthGateViewModel(session, handle)
+        val target = NotificationTarget.Conversations
+        gate.onDeepLink(target)
+        session.session.value = SessionState.SignedIn(account("u1"))
+        assertEquals(target, gate.pendingDeepLink.value)
+
+        val coldStart = FakeSessionRepository(SessionState.Loading)
+        val other = AuthGateViewModel(coldStart, SavedStateHandle())
+        other.onDeepLink(target)
+        coldStart.session.value = SessionState.SignedOut
+        assertNull(other.pendingDeepLink.value)
+    }
+
+    @Test
+    fun signing_out_drops_a_link_not_yet_applied() {
+        val handle = SavedStateHandle()
+        session.session.value = SessionState.SignedIn(account("u1"))
+        val gate = AuthGateViewModel(session, handle)
+        gate.onDeepLink(NotificationTarget.Chat("3f2a91c0-1b2c-4d5e-8f90-a1b2c3d4e5f6"))
+
+        session.session.value = SessionState.SignedOut
+        assertNull(gate.pendingDeepLink.value)
+        session.session.value = SessionState.SignedIn(account("u2"))
+        assertNull(gate.pendingDeepLink.value)
+        assertNull(AuthGateViewModel(session, handle).pendingDeepLink.value)
+    }
+
+    @Test
     fun sign_out_clears_every_session_store() {
         session.session.value = SessionState.SignedIn(account("u1"))
         val gate = AuthGateViewModel(session, SavedStateHandle())

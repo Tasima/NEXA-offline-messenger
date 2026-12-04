@@ -26,7 +26,10 @@ import kotlinx.coroutines.launch
  *   [SessionState.Loading].
  * - Holds a pending deep link in [SavedStateHandle] (survives process death). The signed-in graph
  *   reads it through [pendingDeepLink] and clears it with [consumeDeepLink], so a link is never
- *   applied before sign-in.
+ *   applied before sign-in. Only a link that arrives while Loading (a cold start from the
+ *   notification) or SignedIn is kept; one that arrives while SignedOut is dropped, and becoming
+ *   SignedOut drops a parked one, so a link can never reach whoever signs in next. The
+ *   notification exists only while someone is signed in, so a link while SignedOut is forged.
  * - Owns one [ViewModelStore] per signed-in user. Every store is cleared on sign-out, stores of
  *   other users are cleared when a different user signs in, and all are cleared in [onCleared].
  */
@@ -64,6 +67,7 @@ class AuthGateViewModel(
                     SessionState.Loading -> Unit
                     SessionState.SignedOut -> {
                         savedState[KEY_HOLD_ONBOARDING] = false
+                        savedState[KEY_DEEP_LINK] = null
                         clearStores(keep = null)
                     }
                     is SessionState.SignedIn -> {
@@ -89,9 +93,10 @@ class AuthGateViewModel(
     /** Whether the splash screen should stay on screen. */
     fun isLoading(): Boolean = session.value is SessionState.Loading
 
-    /** Stores a validated deep link; it is applied once the user is signed in. */
+    /** Stores a validated deep link, applied once the user is signed in; dropped while SignedOut. */
     fun onDeepLink(target: NotificationTarget?) {
-        if (target != null) savedState[KEY_DEEP_LINK] = NotificationRoute.encode(target)
+        if (target == null || session.value is SessionState.SignedOut) return
+        savedState[KEY_DEEP_LINK] = NotificationRoute.encode(target)
     }
 
     fun consumeDeepLink() {
