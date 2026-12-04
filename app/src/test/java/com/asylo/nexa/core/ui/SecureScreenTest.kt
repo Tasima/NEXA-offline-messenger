@@ -17,6 +17,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 
 /** Reference-counted FLAG_SECURE: the window stays secure until the last request is released. */
 @RunWith(AndroidJUnit4::class)
@@ -30,6 +31,10 @@ class SecureScreenTest {
         window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
 
     private fun newActivity(): Activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+
+    /** What ActivityThread sets before it destroys an Activity for a configuration change. */
+    private fun Activity.markChangingConfigurations() =
+        ReflectionHelpers.setField(this, "mChangingConfigurations", true)
 
     @Test
     fun counter_turns_on_at_the_first_request_and_off_at_the_last_release() {
@@ -63,9 +68,9 @@ class SecureScreenTest {
 
     @Test
     fun a_recreated_activity_is_counted_separately_from_the_one_it_replaces() {
-        // Rotation: Android destroys the old Activity first (its composition disposes and releases),
-        // then creates the new one, whose composition acquires again. NexaRootRecreateTest runs
-        // this end to end with a real recreate.
+        // Android destroys the old Activity first (its composition disposes and releases), then
+        // creates the new one, whose composition acquires again. NexaRootRecreateTest runs a real
+        // recreate; here the old one is not changing configuration, so its release clears.
         val old = newActivity()
         SecureScreen.acquire(old)
         SecureScreen.release(old)
@@ -91,6 +96,46 @@ class SecureScreenTest {
         assertTrue(recreated.isSecure())
         assertEquals(1, SecureScreen.requestCount(recreated))
         assertFalse(old.isSecure())
+    }
+
+    @Test
+    fun a_release_during_a_configuration_change_keeps_the_flag_on_the_window() {
+        // The platform may hand this window to the Activity replacing it: clearing it now would
+        // leave it unprotected until the new composition acquires again.
+        val old = newActivity()
+        SecureScreen.acquire(old)
+        old.markChangingConfigurations()
+        SecureScreen.release(old)
+
+        assertTrue(old.isSecure())
+        assertEquals(0, SecureScreen.requestCount(old))
+    }
+
+    @Test
+    fun settling_clears_a_flag_nothing_asks_for_and_keeps_a_requested_one() {
+        // A window that kept FLAG_SECURE through a configuration change, now with no request
+        // (the Ghost session ended during the change).
+        val signedOut = newActivity()
+        signedOut.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        SecureScreen.settle(signedOut)
+        assertFalse(signedOut.isSecure())
+
+        val ghost = newActivity()
+        ghost.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        SecureScreen.acquire(ghost)
+        SecureScreen.settle(ghost)
+        assertTrue(ghost.isSecure())
+        assertEquals(1, SecureScreen.requestCount(ghost))
+    }
+
+    @Test
+    fun only_the_first_settle_of_an_activity_acts() {
+        val activity = newActivity()
+        SecureScreen.settle(activity)
+        // From then on the requests own the state: a later settle never clears.
+        activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        SecureScreen.settle(activity)
+        assertTrue(activity.isSecure())
     }
 
     @Test

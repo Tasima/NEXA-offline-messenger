@@ -117,8 +117,52 @@ class NexaRootRecreateTest {
             rule.onNodeWithTag(CONVERSATIONS_SCREEN_TAG).assertIsDisplayed()
             assertTrue(recreated.isSecure())
             assertEquals(1, SecureScreen.requestCount(recreated))
-            // The destroyed Activity's composition released its own request.
+            // The destroyed Activity's composition released its own request, but never cleared the
+            // window: the platform may hand that window to the recreated Activity.
             assertEquals(0, SecureScreen.requestCount(old))
+            assertTrue(old.isSecure())
+        }
+    }
+
+    @Test
+    fun a_recreated_activity_clears_a_flag_it_no_longer_needs() {
+        val session = FakeSessionRepository(SessionState.SignedIn(account(type = AccountType.GHOST)))
+        hostNexaRoot(session, FakeFeatureDependencies(sessionRepository = session))
+
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            rule.waitForIdle()
+            val old = scenario.current()
+            assertTrue(old.isSecure())
+            // During the change the Ghost session ends, and the new Activity is handed a window
+            // that still carries FLAG_SECURE (as when the platform preserves the old window).
+            val handOver = object : Application.ActivityLifecycleCallbacks {
+                override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
+                    if (activity === old) return
+                    session.session.value = SessionState.SignedOut
+                    activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+
+                override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+                override fun onActivityStarted(activity: Activity) = Unit
+                override fun onActivityResumed(activity: Activity) = Unit
+                override fun onActivityPaused(activity: Activity) = Unit
+                override fun onActivityStopped(activity: Activity) = Unit
+                override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+                override fun onActivityDestroyed(activity: Activity) = Unit
+            }
+            app.registerActivityLifecycleCallbacks(handOver)
+            try {
+                scenario.recreate()
+                rule.waitForIdle()
+            } finally {
+                app.unregisterActivityLifecycleCallbacks(handOver)
+            }
+
+            val recreated = scenario.current()
+            assertNotSame(old, recreated)
+            rule.onNodeWithText("Ghost").assertExists() // signed out: onboarding
+            assertEquals(0, SecureScreen.requestCount(recreated))
+            assertFalse(recreated.isSecure())
         }
     }
 
