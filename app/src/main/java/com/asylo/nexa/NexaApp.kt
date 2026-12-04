@@ -67,7 +67,8 @@ class NexaApp : Application() {
         } catch (t: Throwable) {
             Log.e(TAG, "libsodium failed to load", t)
         }
-        // Reads the persisted owner early (prefs only, no DB): restore() verifies the account later.
+        // Builds SessionController early, as before; it reads the persisted owner. Verifying the
+        // account against the DB stays restore()'s job.
         runCatching { AppModule.sessionController }
             .onFailure { Log.e(TAG, "Unable to read the persisted owner", it) }
         // Reading deviceID still creates and persists it at start-up; only its value stays out of logcat.
