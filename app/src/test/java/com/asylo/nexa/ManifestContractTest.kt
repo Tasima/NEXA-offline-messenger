@@ -10,7 +10,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Source guard for the P6 cutover contracts: the launcher component name, the single Activity,
- * the removed permissions and the backup exclusions. Reads the source files, like
+ * the removed permissions and library components, the themed launcher icon and the backup
+ * exclusions. Reads the source files, like
  * NearbyServiceLoggingTest, because a JVM test has no merged manifest.
  */
 class ManifestContractTest {
@@ -66,6 +67,16 @@ class ManifestContractTest {
     }
 
     @Test
+    fun nearby_exposure_notification_service_is_removed() {
+        val services = application.children("service")
+        val wakeUp = services
+            .single { it.getAttributeNS(android, "name") == "com.google.android.gms.nearby.exposurenotification.WakeUpService" }
+        assertEquals("remove", wakeUp.getAttributeNS(tools, "node"))
+        val kept = services.filter { it.getAttributeNS(tools, "node") != "remove" }
+        assertEquals(listOf(".service.NexaMessagingService"), kept.map { it.getAttributeNS(android, "name") })
+    }
+
+    @Test
     fun application_is_dark_with_predictive_back_and_backup_rules() {
         assertEquals("@style/Theme.Nexa", application.getAttributeNS(android, "theme"))
         assertEquals("true", application.getAttributeNS(android, "enableOnBackInvokedCallback"))
@@ -84,6 +95,22 @@ class ManifestContractTest {
         assertTrue("android.permission.CAMERA" in permissions)
         val camera = manifest.children("uses-feature").single { it.getAttributeNS(android, "name") == "android.hardware.camera" }
         assertEquals("false", camera.getAttributeNS(android, "required"))
+    }
+
+    @Test
+    fun launcher_icons_have_a_single_colour_monochrome_layer_for_themed_icons() {
+        assertEquals("@mipmap/ic_launcher", application.getAttributeNS(android, "icon"))
+        assertEquals("@mipmap/ic_launcher_round", application.getAttributeNS(android, "roundIcon"))
+        listOf("ic_launcher", "ic_launcher_round").forEach { icon ->
+            val adaptive = parse("src/main/res/mipmap-anydpi-v26/$icon.xml")
+            val monochrome = adaptive.children("monochrome").single()
+            assertEquals(icon, "@drawable/ic_launcher_monochrome", monochrome.getAttributeNS(android, "drawable"))
+        }
+        val vector = parse("src/main/res/drawable/ic_launcher_monochrome.xml")
+        val colours = vector.children("path").flatMap { path ->
+            listOf("fillColor", "strokeColor").map { path.getAttributeNS(android, it) }
+        }.filter { it.isNotEmpty() && it != "#00000000" }.toSet()
+        assertEquals(setOf("#FFFFFFFF"), colours)
     }
 
     @Test
