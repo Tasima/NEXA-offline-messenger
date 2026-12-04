@@ -36,9 +36,19 @@ class NearbyServiceTrustWiringTest {
         // The decision is made inside recordHandshake's transaction, from the row it read.
         assertTrue(handshake.indexOf("HandshakeVisibilityRule.decide(") > record)
         assertFalse(handshake.contains("upsertPeerProfile("))
-        // The flag and the catalog follow the stored row.
+        // The flag follows the stored row.
         assertTrue(handshake.indexOf("state.markKeyChanged(remoteDeviceId)") > record)
-        assertTrue(handshake.indexOf("upsertPeerCatalog(it)") > record)
+    }
+
+    @Test
+    fun theHandshakeLeavesTheCatalogToThePeerWriteSync() {
+        // A direct apply of the row read back could land after a Block saved meanwhile and show
+        // the peer as OPEN again; recordHandshake announces the write instead (HandshakeRecordTest)
+        // and PeerCatalogSync re-reads the row after each write, in order (PeerCatalogSyncTest).
+        assertFalse(body("private fun handleHandshake(").contains("upsertPeerCatalog("))
+        val sync = source.substringAfter("PeerCatalogSync(").substringBefore(".start(scope)")
+        assertTrue(sync.contains("writes = databaseRepository.peerWrites"))
+        assertTrue(sync.contains("apply = ::upsertPeerCatalog"))
     }
 
     @Test

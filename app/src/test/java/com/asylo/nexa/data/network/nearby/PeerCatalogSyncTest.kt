@@ -77,6 +77,18 @@ class PeerCatalogSyncTest {
     }
 
     @Test
+    fun theCatalogEndsWithTheRowAsLastWritten() = runTest(UnconfinedTestDispatcher()) {
+        startSync()
+        // A handshake stores the peer OPEN, then the person blocks it.
+        store("dev-1")
+        writes.emit(PeerWrite("dev-1", OWNER))
+        stored["dev-1" to OWNER] = profile("dev-1", OWNER).copy(visibility = PeerVisibility.BLOCKED)
+        writes.emit(PeerWrite("dev-1", OWNER))
+
+        assertEquals(listOf(PeerVisibility.OPEN, PeerVisibility.BLOCKED), applied.map { it.visibility })
+    }
+
+    @Test
     fun aRowReadAfterTheOwnerChangedIsDropped() = runTest(UnconfinedTestDispatcher()) {
         PeerCatalogSync(
             writes = writes,

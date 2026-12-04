@@ -893,7 +893,9 @@ class NearbyService(
                     if (record.decision.keyChanged) {
                         state.markKeyChanged(remoteDeviceId)
                     }
-                    record.peer?.let { upsertPeerCatalog(it) }
+                    // The catalog follows the stored row through peerWrites: PeerCatalogSync
+                    // re-reads it after each write, in order. Applying record.peer here could land
+                    // after a Block saved meanwhile and show the peer as OPEN again in memory.
                     databaseRepository.cleanupOldPeers(ownerUserId = ownerId)
                     databaseRepository.cleanupConversationCache(ownerUserId = ownerId, localDeviceId = deviceId)
                 } catch (persistError: Exception) {
