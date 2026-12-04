@@ -233,7 +233,6 @@ class AppDatabaseQueriesTest {
         repo.upsertPeerProfile(deviceId = PEER_A, displayName = null, lastEndpointId = null, ownerUserId = OWNER)
         assertEquals(PEER_A, repo.getPeerProfile(PEER_A, OWNER)!!.deviceId)
         assertEquals(1, repo.getPeerProfiles(OWNER).size)
-        assertTrue(repo.getTrustedPeers(OWNER).isEmpty())
         repo.cleanupOldPeers(OWNER)
         repo.cleanupConversationCache(OWNER, LOCAL)
 
@@ -250,7 +249,7 @@ class AppDatabaseQueriesTest {
 
         // Find device's "Save & message anyway" path.
         repo.upsertPeerProfile(deviceId = PEER_A, displayName = null, lastEndpointId = null, ownerUserId = " $OWNER ")
-        repo.markPeerTrusted(PEER_B, "B", null, null, null, OWNER)
+        repo.upsertPeerProfile(deviceId = PEER_B, displayName = "B", lastEndpointId = null, ownerUserId = OWNER)
         assertNull(repo.updatePeerVisibility("unknown", OWNER, PeerVisibility.BLOCKED))
         repo.updatePeerVisibility(PEER_A, OWNER, PeerVisibility.BLOCKED)
 

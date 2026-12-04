@@ -52,14 +52,21 @@ class SignedSendKeyTest {
 
     @Test
     fun the_handler_encrypts_through_the_rule_with_the_store_key_read_at_send_time() {
+        // The checked key is required: there is no signed send that picks its own key.
+        assertTrue(
+            source("EnhancedMsgHandler.kt").contains(
+                "suspend fun sendSignedMessage(recipientId: String, plaintext: ByteArray, peerPublicKey: ByteArray): String? {"
+            )
+        )
         val send = body("EnhancedMsgHandler.kt", "suspend fun sendSignedMessage(")
-        val pinned = send.substringAfter("if (peerPublicKey != null) {").substringBefore("} else {")
-        assertTrue(pinned.contains("signedSendKey(peerPublicKey, keyManager.getPeerPublicKey(recipientId))"))
-        assertTrue(pinned.contains("encryptionService.deriveSharedKey(it, myPrivateKey)"))
-        assertTrue(pinned.contains("return null"))
-        // Nothing else picks the key on this path: no cached or legacy shared key.
-        assertEquals(1, Regex("getPeerPublicKey\\(").findAll(pinned).count())
-        assertTrue(!pinned.contains("getSharedKey(") && !pinned.contains("getOrDeriveSharedKey"))
+        val keyChoice = send.substringBefore("encryptionService.encryptMessage(")
+        assertTrue(keyChoice.contains("val sharedKey = signedSendKey(peerPublicKey, keyManager.getPeerPublicKey(recipientId))"))
+        assertTrue(keyChoice.contains("encryptionService.deriveSharedKey(it, myPrivateKey)"))
+        assertTrue(keyChoice.contains("return null"))
+        // Nothing else picks the key on any signed send: no branch, no cached or legacy shared key.
+        assertEquals(1, Regex("getPeerPublicKey\\(").findAll(send).count())
+        assertTrue(!send.contains("getSharedKey(") && !send.contains("getOrDeriveSharedKey"))
+        assertTrue(!send.contains("} else {"))
     }
 
     private companion object {

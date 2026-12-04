@@ -165,13 +165,11 @@ class FakeSecuritySettings(mode: MessagingSecurityMode = MessagingSecurityMode.O
     override fun clearRememberedUser() = Unit
     override fun setActiveUserId(userId: String?) = Unit
     override fun getActiveUserId(): String? = null
-    override fun shouldAutoLogin() = false
     override fun clearSession() = Unit
     override fun getMessagingSecurityMode() = messagingSecurityModeFlow.value
     override fun setMessagingSecurityMode(mode: MessagingSecurityMode) {
         messagingSecurityModeFlow.value = mode
     }
-    override fun isTrustedMessagingRequired() = messagingSecurityModeFlow.value == MessagingSecurityMode.REQUIRE_TRUSTED
 }
 
 /** Key store fake: only peer public keys matter to the chat. */
@@ -188,7 +186,6 @@ class FakePeerKeys : IdentityRepository {
     override fun getDeviceKeys(): Pair<ByteArray, ByteArray>? = null
     override fun getDevicePublicKey(): ByteArray? = null
     override fun getDevicePrivateKey(): ByteArray? = null
-    override fun rotateDeviceKeys(): Pair<ByteArray, ByteArray>? = null
     override fun storePeerKey(peerDeviceId: String, sharedKey: ByteArray) = Unit
     override fun storePeerPublicKey(peerDeviceId: String, publicKey: ByteArray) {
         keys[peerDeviceId] = publicKey
@@ -203,15 +200,9 @@ class FakePeerKeys : IdentityRepository {
     override fun performKeyExchange(peerPublicKey: ByteArray, myPrivateKey: ByteArray): ByteArray = ByteArray(0)
     override fun storeGroupKey(groupId: String, groupKey: ByteArray) = Unit
     override fun getGroupKey(groupId: String): ByteArray = ByteArray(0)
-    override fun removeGroupKey(groupId: String) = Unit
     override fun markHandshakeComplete(peerDeviceId: String, timestamp: Long) = Unit
     override fun getHandshakeTimestamp(peerDeviceId: String): Long? = null
-    override fun isHandshakeComplete(peerDeviceId: String, freshnessMs: Long) = false
-    override fun clearHandshakeState(peerDeviceId: String) = Unit
-    override fun getHandshakeStates(): Map<String, Long> = emptyMap()
     override fun clearKeyCache() = Unit
-    override fun getAllPeerIds(): Set<String> = keys.keys
-    override fun getAllGroupIds(): Set<String> = emptySet()
 }
 
 class FakeDeviceStatus(

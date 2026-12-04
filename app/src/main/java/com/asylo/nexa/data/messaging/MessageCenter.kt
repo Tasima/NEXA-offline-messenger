@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 class MessageCenter private constructor(
     private val deviceId: String,
@@ -95,49 +94,6 @@ class MessageCenter private constructor(
         }
         return saved
     }
-
-    fun newLocalMessageId(): String = UUID.randomUUID().toString()
-
-    fun recordOutgoingMessage(
-        messageId: String,
-        receiverId: String,
-        payloadType: Int,
-        content: ByteArray,
-        timestamp: Long
-    ) {
-        val storedMessage = StoredMessageEntity(
-            // Thanyani: persist identical metadata so UI history matches what DTN hands us.
-            messageId = messageId,
-            senderId = deviceId,
-            receiverId = receiverId,
-            payloadType = payloadType,
-            content = content,
-            timestamp = timestamp,
-            isSentByLocalDevice = true,
-            ownerUserId = ownerUserId
-        )
-
-        val messageEntity = MessageEntity(
-            // Tasima: mirror entity for real-time stream so live UI updates reuse same structure.
-            messageID = messageId,
-            senderID = deviceId,
-            receiverID = receiverId,
-            payloadType = payloadType,
-            content = content,
-            timestamp = timestamp
-        )
-
-        scope.launch {
-            try {
-                // Thanyani: writes + emits inside one scope so we never notify UI without persisted state.
-                repository.saveMessage(storedMessage, ownerUserId)
-                _messageEvents.emit(messageEntity)
-            } catch (t: Throwable) {
-                Log.e(TAG, "Failed to persist outgoing message", t)
-            }
-        }
-    }
-
 
     private fun handleIncomingMessage(messageEntity: MessageEntity) {
         val payloadContent = messageEntity.content ?: ByteArray(0)

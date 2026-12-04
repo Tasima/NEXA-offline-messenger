@@ -46,9 +46,21 @@ class NearbyServiceTrustWiringTest {
         // the peer as OPEN again; recordHandshake announces the write instead (HandshakeRecordTest)
         // and PeerCatalogSync re-reads the row after each write, in order (PeerCatalogSyncTest).
         assertFalse(body("private fun handleHandshake(").contains("upsertPeerCatalog("))
-        val sync = source.substringAfter("PeerCatalogSync(").substringBefore(".start(scope)")
+        val sync = source.substringAfter("private val catalogSync = PeerCatalogSync(").substringBefore("\n    )")
         assertTrue(sync.contains("writes = databaseRepository.peerWrites"))
         assertTrue(sync.contains("apply = ::upsertPeerCatalog"))
+        assertTrue(source.substringAfter("\n    init {").substringBefore("\n    }").contains("catalogSync.start(scope)"))
+    }
+
+    @Test
+    fun visibilityAndTrustShowTheirWriteThroughTheSyncLock() {
+        // Both show their write before returning, but as the row stored now and under the sync's
+        // lock (PeerCatalogSyncTest): their own result could land after a later handshake's sync.
+        assertTrue(body("override suspend fun setPeerVisibility(").contains("catalogSync.applyWritten(updated)"))
+        assertTrue(body("override suspend fun trustPeerKey(").contains("catalogSync.applyWritten(trusted)"))
+        // The sync is the only way into the catalog: nothing calls upsertPeerCatalog directly.
+        assertEquals(0, Regex("""(?<!fun )upsertPeerCatalog\(""").findAll(source).count())
+        assertEquals(1, Regex("""::upsertPeerCatalog\b""").findAll(source).count())
     }
 
     @Test

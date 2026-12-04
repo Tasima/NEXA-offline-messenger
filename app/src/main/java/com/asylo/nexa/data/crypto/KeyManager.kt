@@ -267,21 +267,6 @@ class KeyManager(private val context: Context) : IdentityRepository {
     }
 
     /**
-     * Remove a group key
-     */
-    // removeGroupKey: deletes persisted key material for the given group.
-    override fun removeGroupKey(groupId: String) {
-        try {
-            val keyName = GROUP_KEY_PREFIX + groupId
-            removeKey(keyName)
-            keyCache.remove(keyName)
-            Log.d(TAG, "Removed a group key")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to remove a group key", e)
-        }
-    }
-
-    /**
      * Generate a shared key using Diffie-Hellman (placeholder for actual implementation)
      * In a real implementation, you'd use proper key exchange protocols
      */
@@ -316,66 +301,10 @@ class KeyManager(private val context: Context) : IdentityRepository {
         }
     }
 
-    // isHandshakeComplete: checks whether peer handshake is recorded and fresh enough.
-    override fun isHandshakeComplete(peerDeviceId: String, freshnessMs: Long): Boolean {
-        val timestamp = getHandshakeTimestamp(peerDeviceId) ?: return false
-        return if (freshnessMs > 0) {
-            System.currentTimeMillis() - timestamp <= freshnessMs
-        } else {
-            true
-        }
-    }
-
-    // clearHandshakeState: removes stored handshake metadata for the peer.
-    override fun clearHandshakeState(peerDeviceId: String) {
-        try {
-            val keyName = HANDSHAKE_STATE_PREFIX + peerDeviceId
-            removeKey(keyName)
-            Log.d(TAG, "Cleared a handshake state")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to clear a handshake state", e)
-        }
-    }
-
-    // getHandshakeStates: exposes snapshot of handshake timestamps for diagnostics.
-    override fun getHandshakeStates(): Map<String, Long> {
-        return try {
-            securePrefs.all.mapNotNull { entry ->
-                val key = entry.key
-                val value = entry.value
-                if (key.startsWith(HANDSHAKE_STATE_PREFIX) && value is Long) {
-                    key.removePrefix(HANDSHAKE_STATE_PREFIX) to value
-                } else {
-                    null
-                }
-            }.toMap()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to enumerate handshake states", e)
-            emptyMap()
-        }
-    }
     // clearKeyCache: wipes in-memory cache of keys to force reload from secure storage.
     override fun clearKeyCache() {
         keyCache.clear()
         Log.d(TAG, "Key cache cleared")
-    }
-
-    /**
-     * Rotate device keys (generate new keypair)
-     */
-    // rotateDeviceKeys: generates a new device key pair and overwrites stored values.
-    override fun rotateDeviceKeys(): Pair<ByteArray, ByteArray>? {
-        return try {
-            // Clear old keys first
-            removeKey(DEVICE_PUBLIC_KEY)
-            removeKey(DEVICE_PRIVATE_KEY)
-
-            // Generate new keys
-            initializeDeviceKeys()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to rotate device keys", e)
-            null
-        }
     }
 
     // Private helper methods
@@ -403,39 +332,6 @@ class KeyManager(private val context: Context) : IdentityRepository {
 
     private fun removeKey(keyName: String) {
         securePrefs.edit().remove(keyName).apply()
-    }
-
-    /**
-     * Get all peer device IDs that have stored keys
-     */
-    // getAllPeerIds: returns set of peer identifiers that have stored keys.
-    override fun getAllPeerIds(): Set<String> {
-        return try {
-            val prefixes = listOf(PEER_KEY_PREFIX, PEER_PUBLIC_KEY_PREFIX, PEER_SHARED_KEY_PREFIX)
-            securePrefs.all.keys.mapNotNull { key ->
-                val prefix = prefixes.firstOrNull { key.startsWith(it) }
-                prefix?.let { key.substring(it.length) }
-            }.toSet()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to get peer IDs", e)
-            emptySet()
-        }
-    }
-
-    /**
-     * Get all group IDs that have stored keys
-     */
-    // getAllGroupIds: returns set of group identifiers with stored group keys.
-    override fun getAllGroupIds(): Set<String> {
-        return try {
-            securePrefs.all.keys
-                .filter { it.startsWith(GROUP_KEY_PREFIX) }
-                .map { it.substring(GROUP_KEY_PREFIX.length) }
-                .toSet()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to get group IDs", e)
-            emptySet()
-        }
     }
 }
 

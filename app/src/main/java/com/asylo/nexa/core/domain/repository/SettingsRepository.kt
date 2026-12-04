@@ -15,9 +15,7 @@ interface SettingsRepository {
     fun clearRememberedUser()
     fun setActiveUserId(userId: String?)
     fun getActiveUserId(): String?
-    fun shouldAutoLogin(): Boolean
     fun clearSession()
     fun getMessagingSecurityMode(): MessagingSecurityMode
     fun setMessagingSecurityMode(mode: MessagingSecurityMode)
-    fun isTrustedMessagingRequired(): Boolean
 }

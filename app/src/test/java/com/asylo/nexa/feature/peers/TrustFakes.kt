@@ -120,10 +120,9 @@ class FakeNetworking : NetworkingRepository {
     override fun shutdown() = Unit
 }
 
-/** Database peers; `markPeerTrusted` must never be used by the trust screens. */
+/** Database peers. Trust goes through NetworkingRepository.trustPeerKey (it pins the compared key), never here. */
 class FakePeerRepository : PeerRepository {
     val stored = mutableMapOf<String, PeerProfile>()
-    var markTrustedCalls = 0
 
     override suspend fun upsertPeerProfile(
         deviceId: String,
@@ -139,24 +138,10 @@ class FakePeerRepository : PeerRepository {
         lastRelayAttempt: Long?,
     ) = Unit
 
-    override suspend fun markPeerTrusted(
-        deviceId: String,
-        displayName: String?,
-        lastEndpointId: String?,
-        publicKey: ByteArray?,
-        serviceId: String?,
-        ownerUserId: String,
-    ): PeerProfile {
-        markTrustedCalls++
-        throw AssertionError("Trust must go through NetworkingRepository.trustPeerKey")
-    }
-
     override suspend fun getPeerProfile(deviceId: String, ownerUserId: String) =
         stored[deviceId]?.takeIf { it.ownerUserId == ownerUserId }
 
     override suspend fun getPeerProfiles(ownerUserId: String) = stored.values.toList()
-    override suspend fun getTrustedPeers(ownerUserId: String) =
-        stored.values.filter { it.visibility == PeerVisibility.TRUSTED }
 
     override suspend fun cleanupOldPeers(ownerUserId: String, maxCount: Int) = Unit
 }
@@ -173,7 +158,6 @@ class FakeKeys : IdentityRepository {
     override fun initializeDeviceKeys(): Pair<ByteArray, ByteArray>? = null
     override fun getDeviceKeys(): Pair<ByteArray, ByteArray>? = null
     override fun getDevicePrivateKey(): ByteArray? = null
-    override fun rotateDeviceKeys(): Pair<ByteArray, ByteArray>? = null
     override fun storePeerKey(peerDeviceId: String, sharedKey: ByteArray) = Unit
     override fun storePeerPublicKey(peerDeviceId: String, publicKey: ByteArray) {
         peerKeys[peerDeviceId] = publicKey
@@ -188,14 +172,8 @@ class FakeKeys : IdentityRepository {
     override fun performKeyExchange(peerPublicKey: ByteArray, myPrivateKey: ByteArray): ByteArray = ByteArray(0)
     override fun storeGroupKey(groupId: String, groupKey: ByteArray) = Unit
     override fun getGroupKey(groupId: String): ByteArray = ByteArray(0)
-    override fun removeGroupKey(groupId: String) = Unit
     override fun markHandshakeComplete(peerDeviceId: String, timestamp: Long) = Unit
-    override fun isHandshakeComplete(peerDeviceId: String, freshnessMs: Long) = false
-    override fun clearHandshakeState(peerDeviceId: String) = Unit
-    override fun getHandshakeStates(): Map<String, Long> = emptyMap()
     override fun clearKeyCache() = Unit
-    override fun getAllPeerIds(): Set<String> = peerKeys.keys
-    override fun getAllGroupIds(): Set<String> = emptySet()
 }
 
 class FakeSettingsRepository : SettingsRepository {
@@ -216,13 +194,11 @@ class FakeSettingsRepository : SettingsRepository {
     }
     override fun setActiveUserId(userId: String?) = Unit
     override fun getActiveUserId(): String? = OWNER
-    override fun shouldAutoLogin() = rememberMe && rememberedId != null
     override fun clearSession() = Unit
     override fun getMessagingSecurityMode() = messagingSecurityModeFlow.value
     override fun setMessagingSecurityMode(mode: MessagingSecurityMode) {
         messagingSecurityModeFlow.value = mode
     }
-    override fun isTrustedMessagingRequired() = messagingSecurityModeFlow.value == MessagingSecurityMode.REQUIRE_TRUSTED
 }
 
 /** Session that records sign-out modes and then reports SignedOut. */

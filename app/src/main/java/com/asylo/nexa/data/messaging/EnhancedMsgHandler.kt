@@ -12,9 +12,6 @@ import com.asylo.nexa.data.network.dtn.DTNMessageManager
 import com.asylo.nexa.data.network.dtn.MessageMode
 import android.util.Log
 import com.google.android.gms.nearby.connection.Payload
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import org.libsodium.jni.Sodium
 
 class EnhancedMsgHandler(
@@ -27,10 +24,8 @@ class EnhancedMsgHandler(
         private const val TAG = "EnhancedMsgHandler"
     }
 
-    private val coroutineScope = CoroutineScope(Dispatchers.IO)
     private val nonceSize = Sodium.crypto_secretbox_noncebytes()
 
-    private val myPublicKey: ByteArray
     private val myPrivateKey: ByteArray
 
     init {
@@ -41,7 +36,6 @@ class EnhancedMsgHandler(
                 Log.w(TAG, "Generated ephemeral key pair because persistent keys were unavailable")
             }
 
-        myPublicKey = keys.first
         myPrivateKey = keys.second
 
         setupDTNCallbacks()
@@ -56,40 +50,21 @@ class EnhancedMsgHandler(
         }
     }
 
-    fun sendP2PMessage(recipientId: String, payload: Payload) {
-        coroutineScope.launch {
-            val plaintextContent = payload.asBytes() ?: ByteArray(0)
-            val requiredVisibility = dtnManager.getDefaultVisibilityRequirement()
-            val result = if (requiredVisibility == PeerVisibility.TRUSTED) {
-                sendSignedMessage(recipientId, plaintextContent)
-            } else {
-                sendOpenMessage(recipientId, plaintextContent)
-            }
-            if (result == null) {
-                Log.w(TAG, "Failed to dispatch message using $requiredVisibility mode")
-            }
-        }
-    }
-
     /**
-     * Encrypts [plaintext] for [recipientId] and sends it under TRUSTED visibility. With
-     * [peerPublicKey] (MessagingEngine's Trusted-only sends) the shared key is derived from exactly
-     * that key, the one checked against the account's trust, and nothing is sent when the key store
-     * no longer holds it ([signedSendKey]): a handshake that swapped the key after the check can't
-     * make this encrypt to a key nobody compared. Without it the stored key is used; only the
-     * legacy [sendP2PMessage] sends that way, and nothing calls it (it leaves in P7).
+     * Encrypts [plaintext] for [recipientId] and sends it under TRUSTED visibility. The shared key
+     * is derived from exactly [peerPublicKey], the key MessagingEngine checked against the
+     * account's trust, and nothing is sent when the key store no longer holds it ([signedSendKey]):
+     * a handshake that swapped the key after the check can't make this encrypt to a key nobody
+     * compared. No signed send uses the stored or cached shared key ([getSharedKey] is only for
+     * decrypting received messages).
      */
-    suspend fun sendSignedMessage(recipientId: String, plaintext: ByteArray, peerPublicKey: ByteArray? = null): String? {
+    suspend fun sendSignedMessage(recipientId: String, plaintext: ByteArray, peerPublicKey: ByteArray): String? {
         return try {
-            val sharedKey = if (peerPublicKey != null) {
-                signedSendKey(peerPublicKey, keyManager.getPeerPublicKey(recipientId)) {
-                    encryptionService.deriveSharedKey(it, myPrivateKey)
-                } ?: run {
-                    Log.w(TAG, "The peer's key changed after the trust check; not sending")
-                    return null
-                }
-            } else {
-                getSharedKey(recipientId)
+            val sharedKey = signedSendKey(peerPublicKey, keyManager.getPeerPublicKey(recipientId)) {
+                encryptionService.deriveSharedKey(it, myPrivateKey)
+            } ?: run {
+                Log.w(TAG, "The peer's key changed after the trust check; not sending")
+                return null
             }
             // Tasima: shared key gives us sealed boxes without redoing handshakes per message.
             val nonce = ByteArray(nonceSize).also { Sodium.randombytes_buf(it, it.size) }
@@ -123,30 +98,6 @@ class EnhancedMsgHandler(
         } catch (e: Exception) {
             Log.e(TAG, "Failed to send open P2P message", e)
             null
-        }
-    }
-
-    fun sendGroupMessage(groupId: String, payload: Payload) {
-        coroutineScope.launch {
-            try {
-                val plaintextContent = payload.asBytes() ?: ByteArray(0)
-                val groupKey = keyManager.getGroupKey(groupId)
-                val nonce = ByteArray(nonceSize).also {
-                    Sodium.randombytes_buf(it, it.size)
-                }
-                val encryptedContent = encryptionService.encryptMessage(plaintextContent, nonce, groupKey)
-                val encryptedPayload = Payload.fromBytes(nonce + encryptedContent)
-                val bundleId = dtnManager.sendGroupMessage(groupId, encryptedPayload)
-                Log.d(TAG, "Encrypted group message sent with bundle ID: $bundleId")
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to send encrypted group message", e)
-            }
-        }
-    }
-
-    fun processIncomingPayload(endpointId: String, payload: Payload) {
-        coroutineScope.launch {
-            dtnManager.handleIncomingPayload(endpointId, payload)
         }
     }
 
@@ -222,23 +173,7 @@ class EnhancedMsgHandler(
         // Tasima: legacy path keeps compatibility with peers that have not rotated keys yet.
     }
 
-    fun getMyPublicKey(): ByteArray = myPublicKey.copyOf()
-
-    fun addPublicKey(peerDeviceId: String, publicKey: ByteArray) {
-        keyManager.storePeerPublicKey(peerDeviceId, publicKey)
-        Log.d(TAG, "Stored a peer public key")
-    }
-
-    var onGroupMessageReceivedCallback: ((String, ByteArray, String) -> Unit)? = null
     var onMessageReceiveCallback: ((MessageEntity) -> Unit)? = null
-
-    fun joinGroup(groupID: String) {
-        dtnManager.joinGroup(groupID)
-    }
-
-    fun leaveGroup(groupID: String) {
-        dtnManager.leaveGroup(groupID)
-    }
 }
 
 

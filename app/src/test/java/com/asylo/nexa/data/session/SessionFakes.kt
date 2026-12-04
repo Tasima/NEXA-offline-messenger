@@ -114,7 +114,6 @@ class FakeSettings(private val log: CallLog) : SettingsRepository {
         activeId = userId
     }
     override fun getActiveUserId() = activeId
-    override fun shouldAutoLogin() = rememberMe && rememberedId != null
     override fun clearSession() {
         log += "clearSession"
         rememberMe = false
@@ -126,7 +125,6 @@ class FakeSettings(private val log: CallLog) : SettingsRepository {
     override fun setMessagingSecurityMode(mode: MessagingSecurityMode) {
         messagingSecurityModeFlow.value = mode
     }
-    override fun isTrustedMessagingRequired() = messagingSecurityModeFlow.value == MessagingSecurityMode.REQUIRE_TRUSTED
 }
 
 class FakeMessages(private val log: CallLog) : MessageRepository {
@@ -160,17 +158,8 @@ class FakePeers(private val log: CallLog) : PeerRepository {
         ownerUserId: String,
         lastRelayAttempt: Long?,
     ) = Unit
-    override suspend fun markPeerTrusted(
-        deviceId: String,
-        displayName: String?,
-        lastEndpointId: String?,
-        publicKey: ByteArray?,
-        serviceId: String?,
-        ownerUserId: String,
-    ): PeerProfile = throw UnsupportedOperationException()
     override suspend fun getPeerProfile(deviceId: String, ownerUserId: String): PeerProfile? = null
     override suspend fun getPeerProfiles(ownerUserId: String) = emptyList<PeerProfile>()
-    override suspend fun getTrustedPeers(ownerUserId: String) = emptyList<PeerProfile>()
     override suspend fun cleanupOldPeers(ownerUserId: String, maxCount: Int) {
         log += "cleanupPeers:$ownerUserId"
     }

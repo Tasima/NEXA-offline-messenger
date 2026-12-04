@@ -99,8 +99,6 @@ class NearbyService(
     @Volatile private var cachedOwnerUserId: String? = null
     private val _peerContacts = MutableStateFlow<Map<String, PeerProfile>>(emptyMap())
     override val peerContacts: StateFlow<Map<String, PeerProfile>> = _peerContacts
-    @Deprecated("Use peerContacts instead")
-    val trustedContacts: StateFlow<Map<String, PeerProfile>> = peerContacts
 
     private val _discoveredPeers = MutableStateFlow<Map<String, PeerEntity>>(emptyMap())
     override val discoveredPeers: StateFlow<Map<String, PeerEntity>> = _discoveredPeers
@@ -116,14 +114,22 @@ class NearbyService(
         writeTrust = databaseRepository::trustPeerKey,
     )
 
+    /**
+     * Every peer row written through DatabaseRepository reaches peerContacts this way, re-read after
+     * each write in order: handshakes (recordHandshake), Find device's save, trust and visibility
+     * changes, and reconciliation's trust removals. setPeerVisibility and trustPeerKey also apply
+     * through it before returning (applyWritten), under the same lock, so the catalog ends on the
+     * last stored row.
+     */
+    private val catalogSync = PeerCatalogSync(
+        writes = databaseRepository.peerWrites,
+        activeOwner = { cachedOwnerUserId },
+        load = databaseRepository::getPeerProfile,
+        apply = ::upsertPeerCatalog,
+    )
+
     init {
-        // Peers saved without a handshake (Find device) reach peerContacts too.
-        PeerCatalogSync(
-            writes = databaseRepository.peerWrites,
-            activeOwner = { cachedOwnerUserId },
-            load = databaseRepository::getPeerProfile,
-            apply = ::upsertPeerCatalog,
-        ).start(scope)
+        catalogSync.start(scope)
         scope.launch {
             cachedLocalDisplayName = resolveLocalDisplayName()
             preloadPersistedPeers()
@@ -474,14 +480,17 @@ class NearbyService(
         if (visibility == PeerVisibility.TRUSTED) return null
         val ownerId = resolveOwnerUserId() ?: return null
         val updated = databaseRepository.updatePeerVisibility(deviceId, ownerId, visibility) ?: return null
-        upsertPeerCatalog(updated)
+        // Shown before returning (PeerDetail and Verify read the catalog next), as the row stored now.
+        catalogSync.applyWritten(updated)
         return updated
     }
 
     override suspend fun trustPeerKey(deviceId: String, comparedKey: KeyFingerprint): PeerProfile? {
         val ownerId = resolveOwnerUserId() ?: return null
         val trusted = accountKeys.trust(deviceId, ownerId, comparedKey) ?: return null
-        upsertPeerCatalog(trusted)
+        // TRUSTED is in the catalog before Verify pops (the trust announcement needs it), unless a
+        // handshake changed the row meanwhile: then the catalog shows that row, never the older one.
+        catalogSync.applyWritten(trusted)
         state.clearKeyChanged(deviceId)
         return trusted
     }
@@ -557,10 +566,6 @@ class NearbyService(
             DataLog.w(TAG, "No active endpoint for the device")
             return false
         }
-        return sendPayloadInternal(endpointId, payload)
-    }
-
-    suspend fun sendPayloadToEndpoint(endpointId: String, payload: Payload): Boolean {
         return sendPayloadInternal(endpointId, payload)
     }
 
@@ -673,7 +678,8 @@ class NearbyService(
         syncPeerCatalogWithDtn()
         reconciled.keyChanged.forEach(state::markKeyChanged)
     }
-    // upsertPeerCatalog: persists profile changes to the DB so state survives restarts.
+    // upsertPeerCatalog: shows a stored row in the in-memory catalog and tells DTN its visibility.
+    // Only catalogSync calls it, with a row it read under its lock (see PeerCatalogSync).
     private fun upsertPeerCatalog(profile: PeerProfile) {
         val ownerId = cachedOwnerUserId
         if (ownerId != null && profile.ownerUserId == ownerId) {

@@ -147,7 +147,7 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
         lastRelayAttempt: Long?
     ) = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
+        // Thanyani: queries use the trimmed owner id (Room expects trimmed values).
         val resolvedInteraction = handshakeTimestamp?.let { maxOf(lastSeen, it) } ?: lastSeen
         val resolvedRelay = lastRelayAttempt ?: 0L
         val fingerprint = identityHash ?: when {
@@ -173,56 +173,10 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
         peerWriteFeed.publish(deviceId, resolvedOwnerId)
     }
 
-    // markPeerTrusted: flips visibility and relay metadata so peer becomes trusted.
-    override suspend fun markPeerTrusted(
-        deviceId: String,
-        displayName: String?,
-        lastEndpointId: String?,
-        publicKey: ByteArray?,
-        serviceId: String?,
-        ownerUserId: String
-    ): PeerProfile = withContext(Dispatchers.IO) {
-        val timestamp = System.currentTimeMillis()
-        val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
-        val fingerprint = PeerProfile.computeIdentityFingerprint(displayName, serviceId, publicKey)
-
-        database.upsertPeer(
-            deviceId = deviceId,
-            displayName = displayName,
-            lastEndpoint = lastEndpointId,
-            lastSeen = timestamp,
-            visibility = PeerVisibility.TRUSTED,
-            handshakeTimestamp = timestamp,
-            publicKey = publicKey,
-            serviceId = serviceId,
-            identityHash = fingerprint,
-            ownerUserId = resolvedOwnerId,
-            lastInteraction = timestamp,
-            lastRelayAttempt = 0L
-        )
-        peerWriteFeed.publish(deviceId, resolvedOwnerId)
-
-        database.getPeer(deviceId, resolvedOwnerId) ?: PeerProfile(
-            deviceId = deviceId,
-            displayName = displayName,
-            lastEndpointId = lastEndpointId,
-            lastSeen = timestamp,
-            visibility = PeerVisibility.TRUSTED,
-            handshakeTimestamp = timestamp,
-            publicKey = publicKey,
-            serviceId = serviceId,
-            identityHash = fingerprint,
-            ownerUserId = resolvedOwnerId,
-            lastInteraction = timestamp,
-            lastRelayAttempt = 0L
-        )
-    }
-
     // saveMessage: writes message to store, pruning oldest when thresholds exceed.
     override suspend fun saveMessage(message: StoredMessageEntity, ownerUserId: String): Boolean = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
+        // Thanyani: queries use the trimmed owner id (Room expects trimmed values).
         val scopedMessage = if (resolvedOwnerId == message.ownerUserId.trim()) {
             message
         } else {
@@ -239,29 +193,22 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
         limit: Int?
     ): List<StoredMessageEntity> = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
+        // Thanyani: queries use the trimmed owner id (Room expects trimmed values).
         database.getConversationMessages(localDeviceId, peerDeviceId, resolvedOwnerId, limit)
     }
 
     // getPeerProfile: fetches single peer profile for UI or routing decisions.
     override suspend fun getPeerProfile(deviceId: String, ownerUserId: String): PeerProfile? = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
+        // Thanyani: queries use the trimmed owner id (Room expects trimmed values).
         database.getPeer(deviceId, resolvedOwnerId)
     }
 
     // getPeerProfiles: loads all peer records tied to owner for overview screens.
     override suspend fun getPeerProfiles(ownerUserId: String): List<PeerProfile> = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
+        // Thanyani: queries use the trimmed owner id (Room expects trimmed values).
         database.getPeers(resolvedOwnerId)
-    }
-
-    // getTrustedPeers: filters peer list to only trusted entries for secure messaging flows.
-    override suspend fun getTrustedPeers(ownerUserId: String): List<PeerProfile> = withContext(Dispatchers.IO) {
-        val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
-        database.getPeers(resolvedOwnerId).filter { it.visibility == PeerVisibility.TRUSTED }
     }
 
     // cleanupOldPeers: trims peer table using database helper when exceeding cap.
@@ -270,18 +217,18 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
             return@withContext
         }
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
+        // Thanyani: queries use the trimmed owner id (Room expects trimmed values).
         database.prunePeersForOwner(resolvedOwnerId, maxCount)
     }
 
     // cleanupConversationCache: prunes stored messages for owner/local device pair.
     override suspend fun cleanupConversationCache(ownerUserId: String, localDeviceId: String) = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: stash normalized owner for downstream queries (Room expects trimmed values).
+        // Thanyani: queries use the trimmed owner id (Room expects trimmed values).
         database.pruneMessagesForOwner(resolvedOwnerId, localDeviceId)
     }
 
-    // --- Redesign additions: these never write the owner cache (see requireOwner). ---
+    // --- Redesign additions: these call requireOwner directly (no owner cache write either). ---
 
     override suspend fun isUsernameAvailable(username: String, excludeUserId: String?): Boolean =
         withContext(Dispatchers.IO) {
@@ -367,7 +314,8 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
     /** One-time data fix: legacy TRUSTED rows were never verified, so they become OPEN. */
     suspend fun resetLegacyTrust(): Int = withContext(Dispatchers.IO) { database.resetLegacyTrust() }
 
-    // requireOwner: like normalizeOwnerId, but without caching the id as the active owner.
+    // requireOwner: trims the owner id and checks it is non-blank. Never caches it as the active
+    // owner: only the sign-in, restore and sign-out paths write that cache.
     private fun requireOwner(ownerUserId: String): String =
         ownerUserId.trim().also { require(it.isNotEmpty()) { "ownerUserId must not be blank" } }
 

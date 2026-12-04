@@ -154,7 +154,6 @@ class FakeIdentity(var publicKey: ByteArray? = ByteArray(32) { it.toByte() }) : 
     override fun getDeviceKeys(): Pair<ByteArray, ByteArray>? = publicKey?.let { it to ByteArray(32) }
     override fun getDevicePublicKey(): ByteArray? = publicKey
     override fun getDevicePrivateKey(): ByteArray? = null
-    override fun rotateDeviceKeys(): Pair<ByteArray, ByteArray>? = null
     override fun storePeerKey(peerDeviceId: String, sharedKey: ByteArray) = Unit
     override fun storePeerPublicKey(peerDeviceId: String, publicKey: ByteArray) = Unit
     override fun getPeerPublicKey(peerDeviceId: String): ByteArray? = null
@@ -166,15 +165,9 @@ class FakeIdentity(var publicKey: ByteArray? = ByteArray(32) { it.toByte() }) : 
     override fun performKeyExchange(peerPublicKey: ByteArray, myPrivateKey: ByteArray): ByteArray = ByteArray(0)
     override fun storeGroupKey(groupId: String, groupKey: ByteArray) = Unit
     override fun getGroupKey(groupId: String): ByteArray = ByteArray(0)
-    override fun removeGroupKey(groupId: String) = Unit
     override fun markHandshakeComplete(peerDeviceId: String, timestamp: Long) = Unit
     override fun getHandshakeTimestamp(peerDeviceId: String): Long? = null
-    override fun isHandshakeComplete(peerDeviceId: String, freshnessMs: Long) = false
-    override fun clearHandshakeState(peerDeviceId: String) = Unit
-    override fun getHandshakeStates(): Map<String, Long> = emptyMap()
     override fun clearKeyCache() = Unit
-    override fun getAllPeerIds(): Set<String> = emptySet()
-    override fun getAllGroupIds(): Set<String> = emptySet()
 }
 
 fun peerProfile(deviceId: String, visibility: PeerVisibility = PeerVisibility.OPEN, owner: String = "user-1") =
@@ -259,18 +252,8 @@ class FakePeers : PeerRepository {
         upserts += profile
         profiles[deviceId] = profile
     }
-    override suspend fun markPeerTrusted(
-        deviceId: String,
-        displayName: String?,
-        lastEndpointId: String?,
-        publicKey: ByteArray?,
-        serviceId: String?,
-        ownerUserId: String,
-    ): PeerProfile = throw UnsupportedOperationException()
     override suspend fun getPeerProfile(deviceId: String, ownerUserId: String): PeerProfile? = profiles[deviceId]
     override suspend fun getPeerProfiles(ownerUserId: String) = profiles.values.toList()
-    override suspend fun getTrustedPeers(ownerUserId: String) =
-        profiles.values.filter { it.visibility == PeerVisibility.TRUSTED }
     override suspend fun cleanupOldPeers(ownerUserId: String, maxCount: Int) = Unit
 }
 
@@ -283,11 +266,9 @@ class FakeSecuritySettings(mode: MessagingSecurityMode = MessagingSecurityMode.O
     override fun clearRememberedUser() = Unit
     override fun setActiveUserId(userId: String?) = Unit
     override fun getActiveUserId(): String? = null
-    override fun shouldAutoLogin() = false
     override fun clearSession() = Unit
     override fun getMessagingSecurityMode() = messagingSecurityModeFlow.value
     override fun setMessagingSecurityMode(mode: MessagingSecurityMode) {
         messagingSecurityModeFlow.value = mode
     }
-    override fun isTrustedMessagingRequired() = messagingSecurityModeFlow.value == MessagingSecurityMode.REQUIRE_TRUSTED
 }
