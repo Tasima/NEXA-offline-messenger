@@ -200,6 +200,19 @@ class PeerDetailViewModelTest {
     }
 
     @Test
+    fun one_verify_is_announced_once_even_before_the_screen_resumes() = runTest(dispatcher) {
+        networking.put(profile())
+        val (vm, events) = viewModel()
+        vm.onAction(PeerDetailAction.VerifyOpened)
+        networking.trustPeerKey(PEER, KeyFingerprint.of(key(1)))
+        // Still on top of PeerDetail (no ScreenResumed yet): removed and given again.
+        networking.setPeerVisibility(PEER, PeerVisibility.OPEN)
+        networking.trustPeerKey(PEER, KeyFingerprint.of(key(1)))
+
+        assertEquals(listOf(R.string.peer_detail_now_trusted), messageIds(events))
+    }
+
+    @Test
     fun trust_given_elsewhere_is_not_announced() = runTest(dispatcher) {
         networking.put(profile())
         val (vm, events) = viewModel()
