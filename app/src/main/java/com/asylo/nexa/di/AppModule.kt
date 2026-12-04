@@ -115,7 +115,7 @@ object AppModule : FeatureDependencies {
             store = RepositoryConversationStore(databaseRepository),
             transport = DtnOutboundTransport(handler, dtnMessageManager),
             peerDeviceKey = { peer -> keyManager.getPeerPublicKey(peer) },
-            peerRecord = { peer, owner -> databaseRepository.getPeerProfile(peer, owner) },
+            peerRecord = databaseRepository::findPeerProfile,
             securityMode = sessionManager.messagingSecurityModeFlow,
             centerFactory = { owner ->
                 MessageCenter.create(

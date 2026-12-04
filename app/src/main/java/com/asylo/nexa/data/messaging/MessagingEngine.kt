@@ -55,7 +55,10 @@ import kotlinx.coroutines.launch
  * - Sends run in [appScope], so leaving a screen never cancels a half-finished send.
  * - Trusted-only sends need the key the account trusted ([peerRecord]'s public key) to be the key
  *   the handler encrypts to ([peerDeviceKey], phone-wide): the store may hold a key this account
- *   never compared (learnt while signed out), and trust never carries over to it.
+ *   never compared (learnt while signed out), and trust never carries over to it. The key checked
+ *   here is handed to [OutboundTransport.sendSigned], which encrypts to exactly that key and sends
+ *   nothing when the store no longer holds it, so a handshake landing between the check and the
+ *   encryption can't swap the key a message is encrypted to (reported as not trusted).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MessagingEngine(
@@ -214,7 +217,7 @@ class MessagingEngine(
         if (visibility == PeerVisibility.BLOCKED) return SendResult.Failed(SendFailure.PEER_BLOCKED)
 
         val trustedOnly = securityMode.value == MessagingSecurityMode.REQUIRE_TRUSTED
-        if (trustedOnly) {
+        val verifiedKey = if (trustedOnly) {
             if (visibility != PeerVisibility.TRUSTED) return SendResult.Failed(SendFailure.RECIPIENT_NOT_TRUSTED)
             // Without the peer's public key the handler would fall back to a random key (F5/S2).
             val deviceKey = peerDeviceKey(peerDeviceId) ?: return SendResult.Failed(SendFailure.NO_PEER_KEY)
@@ -222,15 +225,31 @@ class MessagingEngine(
             if (!PeerKeyRules.isTrustedKeyCurrent(record?.publicKey, deviceKey)) {
                 return SendResult.Failed(SendFailure.RECIPIENT_NOT_TRUSTED)
             }
+            deviceKey
+        } else {
+            null
         }
 
         val center = syncCenter(owner) ?: return SendResult.Failed(SendFailure.NO_SESSION)
         val startedAt = clock()
         val bytes = text.toByteArray(Charsets.UTF_8)
         val bundleId = runCatching {
-            if (trustedOnly) transport.sendSigned(peerDeviceId, bytes) else transport.sendOpen(peerDeviceId, bytes)
+            if (verifiedKey != null) {
+                // Encrypted to the key checked above, never to whatever the store holds by then.
+                transport.sendSigned(peerDeviceId, bytes, verifiedKey)
+            } else {
+                transport.sendOpen(peerDeviceId, bytes)
+            }
         }.onFailure { DataLog.e(TAG, "Transport failed", it) }.getOrNull()
-            ?: return SendResult.Failed(if (trustedOnly) SendFailure.ENCRYPTION_UNAVAILABLE else SendFailure.UNKNOWN)
+            ?: return SendResult.Failed(
+                when {
+                    verifiedKey == null -> SendFailure.UNKNOWN
+                    // The transport refuses when the store no longer holds the checked key.
+                    !PeerKeyRules.isTrustedKeyCurrent(verifiedKey, peerDeviceKey(peerDeviceId)) ->
+                        SendFailure.RECIPIENT_NOT_TRUSTED
+                    else -> SendFailure.ENCRYPTION_UNAVAILABLE
+                }
+            )
 
         // Backstop: DTN's own visibility policy refused the bundle. Not persisted.
         if (transport.deliveryStatus.value[bundleId] == DTNMessageState.FAILED) {

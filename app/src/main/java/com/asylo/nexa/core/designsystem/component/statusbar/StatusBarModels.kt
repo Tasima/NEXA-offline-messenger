@@ -9,8 +9,15 @@ import androidx.compose.runtime.Immutable
  */
 enum class LinkState { Off, Idle, Active, Unavailable }
 
-/** Replaces the radio glyphs when the mesh cannot run at all. */
-enum class ConnectivityOverride { NoAccess, MeshOff }
+/**
+ * Replaces the radio glyphs: [NoAccess] and [MeshOff] when the mesh cannot run (Warning),
+ * [MeshStarting] while the radios are being started and haven't confirmed yet (muted, not a
+ * warning).
+ */
+enum class ConnectivityOverride { NoAccess, MeshOff, MeshStarting }
+
+/** Only a mesh that can't run is a warning; starting is a normal, transient state. */
+fun ConnectivityOverride.isWarning(): Boolean = this != ConnectivityOverride.MeshStarting
 
 /** Estimated battery impact of the mesh, shape-coded (hollow / half / filled). */
 enum class BatteryImpact { Low, Moderate, High }

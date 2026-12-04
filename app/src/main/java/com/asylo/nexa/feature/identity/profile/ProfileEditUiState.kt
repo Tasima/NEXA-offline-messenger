@@ -33,6 +33,8 @@ fun UsernameCheck.toStatus(): UsernameStatus = when (this) {
  * @property loadFailed the account couldn't be read, so nothing may be edited (saving would wipe
  *   the stored names).
  * @property photo the current or newly picked photo (256² preview), never sent to peers.
+ * @property avatarKeyHex identicon seed shown when there is no [photo]: the fingerprint hex of this
+ *   phone's own key, the same seed as the You tab's avatar. Null when the key can't be read.
  * @property nameReserved first + last name would read as a Ghost handle ("ghost-…").
  * @property saved the save succeeded; the screen shows a snackbar, then closes.
  */
@@ -42,6 +44,7 @@ data class ProfileEditUiState(
     val loadFailed: Boolean = false,
     val isGhost: Boolean = false,
     val photo: ImageBitmap? = null,
+    val avatarKeyHex: String? = null,
     val photoChanged: Boolean = false,
     val photoProcessing: Boolean = false,
     val usernameStatus: UsernameStatus = UsernameStatus.Unchanged,

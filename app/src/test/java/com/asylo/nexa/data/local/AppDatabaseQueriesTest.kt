@@ -222,6 +222,28 @@ class AppDatabaseQueriesTest {
     }
 
     @Test
+    fun ownerScopedReadsAndWrites_neverMakeASignedOutOwnerActiveAgain() = runBlocking {
+        val repo = DatabaseRepository(ApplicationProvider.getApplicationContext())
+        repo.setActiveOwnerUserId(null) // signed out while these are still in flight
+
+        // A send in the app scope: save, then the history read.
+        assertTrue(repo.saveMessage(message("m1", LOCAL, PEER_A, 100), " $OWNER "))
+        assertEquals(listOf("m1"), repo.getConversationMessages(LOCAL, PEER_A, " $OWNER ").map { it.messageId })
+        // A handshake, a catalog reload and the cache trims.
+        repo.upsertPeerProfile(deviceId = PEER_A, displayName = null, lastEndpointId = null, ownerUserId = OWNER)
+        assertEquals(PEER_A, repo.getPeerProfile(PEER_A, OWNER)!!.deviceId)
+        assertEquals(1, repo.getPeerProfiles(OWNER).size)
+        assertTrue(repo.getTrustedPeers(OWNER).isEmpty())
+        repo.cleanupOldPeers(OWNER)
+        repo.cleanupConversationCache(OWNER, LOCAL)
+
+        assertNull(repo.getActiveOwnerUserId())
+        // Signing in still sets it.
+        repo.setActiveOwnerUserId(OWNER)
+        assertEquals(OWNER, repo.getActiveOwnerUserId())
+    }
+
+    @Test
     fun peerWrites_announceEveryPeerRowWrittenWithItsTrimmedOwner() = runBlocking {
         val repo = DatabaseRepository(ApplicationProvider.getApplicationContext())
         val seen = async(start = CoroutineStart.UNDISPATCHED) { repo.peerWrites.take(3).toList() }

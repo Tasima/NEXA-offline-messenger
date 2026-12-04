@@ -13,6 +13,7 @@ import com.asylo.nexa.core.domain.repository.PeerRepository
 import com.asylo.nexa.core.domain.repository.SessionRepository
 import com.asylo.nexa.core.domain.repository.SettingsRepository
 import com.asylo.nexa.core.domain.util.GhostHandle
+import com.asylo.nexa.core.domain.util.TrustTransition
 import com.asylo.nexa.core.ui.UiText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +25,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -32,8 +32,19 @@ import kotlinx.coroutines.launch
 
 /**
  * Blueprint 5.7. Trust changes go through [NetworkingRepository.setPeerVisibility] only (never
- * `markPeerTrusted`): Verify is the only path to TRUSTED. When the peer becomes trusted while this
- * screen's state is observed (Verify was opened from here), a "<name> is trusted" message is sent.
+ * `markPeerTrusted`): Verify is the only path to TRUSTED.
+ *
+ * "<name> is trusted" is announced only for a change to TRUSTED seen after
+ * [PeerDetailAction.VerifyOpened] and before this screen is back ([PeerDetailAction.ScreenResumed]),
+ * and only once, as in the chat. So trust given elsewhere (the chat's Verify, another tab, a scan)
+ * while this screen sits in a back stack, or after a Verify opened here was left without trusting,
+ * is not announced here. The watch reads the catalog in `viewModelScope`, not the UI state, so a
+ * change made while Verify is on top is caught (Verify's save reaches the catalog before it pops)
+ * and the event waits in the channel until the screen collects again.
+ *
+ * Known gap (same as the chat): the flag can't tell who gave the trust. If a Verify opened here is
+ * still open and the peer is trusted somewhere else meanwhile (another tab), it is announced here
+ * too when this screen is next shown.
  */
 class PeerDetailViewModel(
     private val peerId: String,
@@ -53,8 +64,8 @@ class PeerDetailViewModel(
     private val _events = Channel<PeerDetailEvent>(Channel.BUFFERED)
     val events: Flow<PeerDetailEvent> = _events.receiveAsFlow()
 
-    /** Last visibility seen, to announce a change to TRUSTED made on the Verify screen. */
-    private var lastVisibility: PeerVisibility? = null
+    /** Verify was opened from here and this screen hasn't been resumed since. Main thread only. */
+    private var awaitingVerify = false
 
     private val presence: Flow<PeerPresenceUi> =
         combine(networking.connectivity, networking.discoveredPeers) { link, discovered ->
@@ -65,10 +76,12 @@ class PeerDetailViewModel(
             }
         }.distinctUntilChanged()
 
-    private val record = source.record.onEach(::announceTrustChange)
+    init {
+        announceWhenTrusted()
+    }
 
     val state: StateFlow<PeerDetailUiState> = combine(
-        record,
+        source.record,
         presence,
         networking.keyChangedPeers.map { peerId in it }.distinctUntilChanged(),
         settings.messagingSecurityModeFlow,
@@ -101,6 +114,8 @@ class PeerDetailViewModel(
             PeerDetailAction.ConfirmRemoveTrust -> changeVisibility(PeerVisibility.OPEN, R.string.peer_detail_trust_removed)
             PeerDetailAction.Unblock -> changeVisibility(PeerVisibility.OPEN, R.string.peer_detail_unblocked_done)
             PeerDetailAction.Disconnect -> disconnect()
+            PeerDetailAction.VerifyOpened -> awaitingVerify = true
+            PeerDetailAction.ScreenResumed -> awaitingVerify = false
         }
     }
 
@@ -123,13 +138,23 @@ class PeerDetailViewModel(
         }
     }
 
-    private fun announceTrustChange(record: PeerRecord?) {
-        val previous = lastVisibility
-        val current = record?.visibility
-        lastVisibility = current
-        if (record != null && previous != null && previous != PeerVisibility.TRUSTED && current == PeerVisibility.TRUSTED) {
-            val title = peerTitleOf(record.displayName, record.fingerprint, peerId).asUiText()
-            _events.trySend(PeerDetailEvent.ShowMessage(UiText.Res(R.string.peer_detail_now_trusted, title)))
+    /**
+     * Announces a change to TRUSTED (from a known, non-trusted visibility) made while
+     * [awaitingVerify] is set, then clears it: one announcement per Verify opened from here.
+     */
+    private fun announceWhenTrusted() {
+        viewModelScope.launch {
+            var previous: PeerVisibility? = null
+            networking.peerContacts.map { it[peerId] }.distinctUntilChanged().collect { profile ->
+                val current = profile?.visibility ?: return@collect
+                if (awaitingVerify && TrustTransition.becameTrusted(previous, current)) {
+                    awaitingVerify = false
+                    val fingerprint = source.currentFingerprint()
+                    val title = peerTitleOf(profile.displayName, fingerprint, peerId).asUiText()
+                    _events.trySend(PeerDetailEvent.ShowMessage(UiText.Res(R.string.peer_detail_now_trusted, title)))
+                }
+                previous = current
+            }
         }
     }
 

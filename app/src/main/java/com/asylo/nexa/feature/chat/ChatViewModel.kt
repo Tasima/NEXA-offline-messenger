@@ -17,6 +17,7 @@ import com.asylo.nexa.core.domain.repository.MessagingRepository
 import com.asylo.nexa.core.domain.repository.NetworkingRepository
 import com.asylo.nexa.core.domain.repository.SettingsRepository
 import com.asylo.nexa.core.domain.util.KeyFingerprint
+import com.asylo.nexa.core.domain.util.TrustTransition
 import com.asylo.nexa.core.ui.UiText
 import com.asylo.nexa.core.ui.messaging.MeshProblem
 import com.asylo.nexa.core.ui.messaging.MessageDays
@@ -294,7 +295,7 @@ class ChatViewModel(
             var previous: PeerVisibility? = null
             snapshot.collect { snap ->
                 val current = snap?.visibility ?: return@collect
-                if (awaitingVerify && ChatLogic.becameTrusted(previous, current)) {
+                if (awaitingVerify && TrustTransition.becameTrusted(previous, current)) {
                     awaitingVerify = false
                     val title = ChatLogic.header(peerId, snap, PeerKeyState.Loading, PeerPresenceUi.Unknown).title
                     emit(ChatEvent.Snackbar(UiText.Res(R.string.peer_detail_now_trusted, title)))

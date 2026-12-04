@@ -29,6 +29,29 @@ class NearbyServiceTrustWiringTest {
     }
 
     @Test
+    fun theHandshakeReadsDecidesAndWritesThePeerRowInOneTransaction() {
+        val handshake = body("private fun handleHandshake(")
+        val record = handshake.indexOf("databaseRepository.recordHandshake(")
+        assertTrue(record >= 0)
+        // The decision is made inside recordHandshake's transaction, from the row it read.
+        assertTrue(handshake.indexOf("HandshakeVisibilityRule.decide(") > record)
+        assertFalse(handshake.contains("upsertPeerProfile("))
+        // The flag follows the stored row.
+        assertTrue(handshake.indexOf("state.markKeyChanged(remoteDeviceId)") > record)
+    }
+
+    @Test
+    fun theHandshakeLeavesTheCatalogToThePeerWriteSync() {
+        // A direct apply of the row read back could land after a Block saved meanwhile and show
+        // the peer as OPEN again; recordHandshake announces the write instead (HandshakeRecordTest)
+        // and PeerCatalogSync re-reads the row after each write, in order (PeerCatalogSyncTest).
+        assertFalse(body("private fun handleHandshake(").contains("upsertPeerCatalog("))
+        val sync = source.substringAfter("PeerCatalogSync(").substringBefore(".start(scope)")
+        assertTrue(sync.contains("writes = databaseRepository.peerWrites"))
+        assertTrue(sync.contains("apply = ::upsertPeerCatalog"))
+    }
+
+    @Test
     fun everyCatalogLoadIsReconciledBeforeItIsPublished() {
         val load = body("private suspend fun loadPeersForOwner(")
         val read = load.indexOf("databaseRepository.getPeerProfiles(ownerId)")

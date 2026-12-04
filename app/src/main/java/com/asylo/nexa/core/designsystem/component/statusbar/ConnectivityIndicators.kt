@@ -67,12 +67,18 @@ fun linkDescriptionRes(radio: RadioKind, state: LinkState): Int = when (radio) {
     }
 }
 
-/** Visible label for an override ("No access" / "Mesh off"). */
+/** Visible label for an override ("No access" / "Mesh off" / "Mesh starting"). */
 @StringRes
 fun overrideLabelRes(override: ConnectivityOverride): Int = when (override) {
     ConnectivityOverride.NoAccess -> R.string.status_override_no_access
     ConnectivityOverride.MeshOff -> R.string.status_override_mesh_off
+    ConnectivityOverride.MeshStarting -> R.string.status_override_mesh_starting
 }
+
+/** Glyph in place of the radios: `warning` for a mesh that can't run, `hourglass` while starting. */
+@DrawableRes
+fun overrideIcon(override: ConnectivityOverride): Int =
+    if (override.isWarning()) NexaIcons.Warning else NexaIcons.HourglassBottom
 
 /** The connected count is shown only when at least one peer is connected. */
 fun showConnectedCount(connectedCount: Int): Boolean = connectedCount > 0
@@ -93,6 +99,7 @@ fun connectivityDescription(
         when (override) {
             ConnectivityOverride.NoAccess -> add(stringResource(R.string.status_override_spoken_no_access))
             ConnectivityOverride.MeshOff -> add(stringResource(R.string.status_override_mesh_off))
+            ConnectivityOverride.MeshStarting -> add(stringResource(R.string.status_override_mesh_starting))
             null -> {
                 add(stringResource(linkDescriptionRes(RadioKind.Bluetooth, bt)))
                 add(stringResource(linkDescriptionRes(RadioKind.Wifi, wifi)))
@@ -116,7 +123,8 @@ fun connectivityDescription(
  * - Off: `bluetooth_disabled` / `wifi_off`, muted. Idle: base glyph, muted. Active:
  *   `bluetooth_searching` / `wifi_find`, OnSurface.
  * - Tor: `layers_clear`, muted, described as "Tor not available in this build".
- * - [override] replaces the radio glyphs with `warning` + "No access" / "Mesh off" (Warning).
+ * - [override] replaces the radio glyphs with `warning` + "No access" / "Mesh off" (Warning), or
+ *   with `hourglass_bottom` + "Mesh starting" (muted) while the radios start.
  *
  * Carries one merged content description, so it reads well on its own; inside the
  * [GlobalStatusBar] it is replaced by the bar's single sentence.
@@ -138,11 +146,12 @@ fun ConnectivityIndicators(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (override != null) {
-            NexaIcon(NexaIcons.Warning, contentDescription = null, tint = colors.warning, size = 16.dp)
+            val tint = if (override.isWarning()) colors.warning else colors.onSurfaceMuted
+            NexaIcon(overrideIcon(override), contentDescription = null, tint = tint, size = 16.dp)
             Text(
                 text = stringResource(overrideLabelRes(override)),
                 style = MaterialTheme.typography.labelMedium,
-                color = colors.warning,
+                color = tint,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -179,6 +188,12 @@ private fun ConnectivityIndicatorsPreview() {
             wifi = LinkState.Idle,
             connectedCount = 0,
             override = ConnectivityOverride.MeshOff,
+        )
+        ConnectivityIndicators(
+            bt = LinkState.Idle,
+            wifi = LinkState.Idle,
+            connectedCount = 0,
+            override = ConnectivityOverride.MeshStarting,
         )
     }
 }

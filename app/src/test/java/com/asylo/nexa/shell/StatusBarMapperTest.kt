@@ -91,7 +91,19 @@ class StatusBarMapperTest {
         assertEquals(ConnectivityOverride.MeshOff, StatusBarMapper.overrideOf(idle, MeshStatus(MeshPhase.Idle), true))
         assertEquals(ConnectivityOverride.MeshOff, StatusBarMapper.overrideOf(idle, MeshStatus(MeshPhase.Stopped), true))
         assertEquals(ConnectivityOverride.MeshOff, StatusBarMapper.overrideOf(idle, MeshStatus(MeshPhase.Failed("x")), true))
-        assertNull(StatusBarMapper.overrideOf(idle, MeshStatus(MeshPhase.Starting), true))
+        assertEquals(ConnectivityOverride.MeshOff, StatusBarMapper.overrideOf(idle, MeshStatus(MeshPhase.Running), true))
+    }
+
+    @Test
+    fun starting_shows_the_starting_label_not_mesh_off() {
+        val idle = ConnectivityState()
+        val starting = StatusBarMapper.map(device(), idle, MeshStatus(MeshPhase.Starting), true, ghost = false)
+        assertEquals(ConnectivityOverride.MeshStarting, starting.override)
+        assertEquals(LinkState.Idle, starting.bluetooth)
+        // Once a radio confirms, the glyphs come back even before the controller settles.
+        assertNull(StatusBarMapper.overrideOf(ConnectivityState(isDiscovering = true), MeshStatus(MeshPhase.Starting), true))
+        // No access still wins.
+        assertEquals(ConnectivityOverride.NoAccess, StatusBarMapper.overrideOf(idle, MeshStatus(MeshPhase.Starting), false))
     }
 
     @Test

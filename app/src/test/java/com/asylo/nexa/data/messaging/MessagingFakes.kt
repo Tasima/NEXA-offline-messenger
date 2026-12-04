@@ -3,6 +3,7 @@ package com.asylo.nexa.data.messaging
 
 import com.asylo.nexa.core.domain.model.MessageEntity
 import com.asylo.nexa.core.domain.model.StoredMessageEntity
+import com.asylo.nexa.core.domain.util.PeerKeyRules
 import com.asylo.nexa.data.network.dtn.DTNMessageState
 import com.asylo.nexa.data.network.dtn.RelayQueueSnapshotRaw
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -70,6 +71,16 @@ class FakeTransport : OutboundTransport {
     var stateOnSend: DTNMessageState? = null
     val sentOpen = mutableListOf<Pair<String, ByteArray>>()
     val sentSigned = mutableListOf<Pair<String, ByteArray>>()
+    /** The key each signed send was handed to encrypt to, sent or refused. */
+    val signedKeys = mutableListOf<ByteArray>()
+    /**
+     * The key store's key for the peer at send time. As EnhancedMsgHandler (signedSendKey), a signed
+     * send is refused (null, nothing sent) unless the store still holds the key it was handed.
+     * Null (the default) skips that check.
+     */
+    var storeKey: (() -> ByteArray?)? = null
+    /** Every bundle that went out, open or signed, in order. */
+    val sent = mutableListOf<String>()
     var snapshot = RelayQueueSnapshotRaw()
 
     override val deliveryStatus = MutableStateFlow<Map<String, DTNMessageState>>(emptyMap())
@@ -79,13 +90,17 @@ class FakeTransport : OutboundTransport {
         return finish()
     }
 
-    override suspend fun sendSigned(peerDeviceId: String, bytes: ByteArray): String? {
+    override suspend fun sendSigned(peerDeviceId: String, bytes: ByteArray, peerPublicKey: ByteArray): String? {
+        signedKeys += peerPublicKey
+        val store = storeKey
+        if (store != null && !PeerKeyRules.isTrustedKeyCurrent(peerPublicKey, store())) return null
         sentSigned += peerDeviceId to bytes
         return finish()
     }
 
     private fun finish(): String? {
         val id = nextBundleId ?: return null
+        sent += id
         stateOnSend?.let { state -> deliveryStatus.value = deliveryStatus.value + (id to state) }
         return id
     }

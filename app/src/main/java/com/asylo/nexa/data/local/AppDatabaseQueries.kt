@@ -133,6 +133,37 @@ fun AppDatabase.updatePeerVisibility(deviceId: String, ownerUserId: String, visi
 }
 
 /**
+ * Reads one peer row and writes the row [merge] makes of it (CONFLICT_REPLACE, as upsertPeer), in
+ * one exclusive write transaction. Every peer write goes through the primary connection
+ * ([updatePeerVisibility] is one UPDATE, [trustPeerKey] its own transaction), so one made meanwhile
+ * either lands before the read, and [merge] sees it, or waits until this commits: a row decided
+ * from an older read never replaces a newer write. [merge] runs inside the transaction, so it must
+ * be quick and must not touch the database.
+ *
+ * @return the row as read back after the commit (a write that waited for it may already show).
+ */
+fun AppDatabase.mergePeer(deviceId: String, ownerUserId: String, merge: (PeerProfile?) -> PeerProfile): PeerProfile? {
+    writableDatabase.transaction {
+        val next = merge(getPeer(deviceId, ownerUserId))
+        upsertPeer(
+            deviceId = deviceId,
+            displayName = next.displayName,
+            lastEndpoint = next.lastEndpointId,
+            lastSeen = next.lastSeen,
+            visibility = next.visibility,
+            handshakeTimestamp = next.handshakeTimestamp,
+            publicKey = next.publicKey,
+            serviceId = next.serviceId,
+            identityHash = next.identityHash,
+            ownerUserId = ownerUserId,
+            lastInteraction = next.lastInteraction,
+            lastRelayAttempt = next.lastRelayAttempt,
+        )
+    }
+    return getPeer(deviceId, ownerUserId)
+}
+
+/**
  * Marks one peer row TRUSTED and pins [publicKey] as its key, in one transaction, so the row never
  * holds TRUSTED next to a key other than the one compared. Every other field is kept. When the key
  * changes, `identity_hash` is recomputed from the row's name and service id, as upsertPeerProfile

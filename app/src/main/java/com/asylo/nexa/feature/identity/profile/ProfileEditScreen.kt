@@ -43,6 +43,7 @@ import com.asylo.nexa.core.designsystem.icon.NexaIcons
 import com.asylo.nexa.core.designsystem.preview.NexaPreviews
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
 import com.asylo.nexa.core.domain.util.UsernamePolicy
+import com.asylo.nexa.core.ui.rememberIdenticon
 
 /** The three ViewModel-owned text fields of the form. */
 class ProfileEditFields(val username: TextFieldState, val firstName: TextFieldState, val lastName: TextFieldState)
@@ -137,7 +138,9 @@ fun ProfileEditScreen(
 private fun PhotoSection(state: ProfileEditUiState, onPickPhoto: () -> Unit) {
     val colors = NexaTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        PeerAvatar(seed = null, photo = state.photo, size = PhotoSize)
+        // No photo: the account's identicon, seeded as on the You tab (IdenticonSeed.kt).
+        val identicon = rememberIdenticon(state.avatarKeyHex.takeIf { state.photo == null })
+        PeerAvatar(seed = identicon.seed, photo = state.photo, size = PhotoSize, modifier = identicon.modifier)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             NexaButton(
                 text = stringResource(R.string.identity_profile_change_photo),
