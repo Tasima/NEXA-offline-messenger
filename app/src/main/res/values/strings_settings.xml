@@ -52,9 +52,9 @@
     <string name="settings_relay_window_value">1 hour (fixed)</string>
     <string name="settings_history">History</string>
     <string name="settings_history_value">Last 500 messages kept per account</string>
+    <string name="settings_storage_note">Android backup and phone transfers don\'t copy NEXA. Your messages, accounts, keys and settings stay on this phone.</string>
 
     <string name="settings_section_about">About</string>
     <string name="settings_about_nexa">About NEXA</string>
     <string name="settings_version">Version %1$s (%2$d)</string>
-    <string name="settings_storage_note">Stored on this phone. Android backup may copy it.</string>
 </resources>

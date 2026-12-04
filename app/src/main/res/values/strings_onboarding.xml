@@ -70,7 +70,6 @@
     <string name="ghost_setup_cant_encryption">Messages are encrypted only in Trusted-only mode, with people you\'ve verified</string>
     <string name="ghost_setup_cant_incoming">Incoming messages aren\'t checked: another device can impersonate a contact</string>
     <string name="ghost_setup_cant_sign_out">Signing out keeps its messages in NEXA on this phone; NEXA can\'t wipe them yet</string>
-    <string name="ghost_setup_cant_backup">Android backup may copy NEXA data</string>
     <string name="ghost_setup_acknowledge">I understand</string>
     <string name="ghost_setup_acknowledge_needed">Tick \"I understand\" to create a Ghost.</string>
     <string name="ghost_setup_acknowledge_needed_new">Tick \"I understand\" to start a new Ghost. Resuming doesn\'t need it.</string>

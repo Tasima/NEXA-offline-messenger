@@ -3,49 +3,39 @@
 // Date: 2025-08-21
 package com.asylo.nexa.service
 
-import com.asylo.nexa.di.AppModule
-import com.asylo.nexa.NexaApp
-import com.asylo.nexa.core.domain.model.MessageEntity
-import com.asylo.nexa.core.domain.model.MessagingSecurityMode
-import com.asylo.nexa.core.domain.model.SendResult
-import com.asylo.nexa.core.domain.model.StoredMessageEntity
-import com.asylo.nexa.core.permissions.PermissionUtils
-import com.asylo.nexa.feature.conversations.ChatsActivity
+import android.Manifest
 import android.app.ForegroundServiceStartNotAllowedException
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
-import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
+import com.asylo.nexa.NexaApp
 import com.asylo.nexa.R
+import com.asylo.nexa.core.permissions.PermissionUtils
+import com.asylo.nexa.di.AppModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 
+/** Not bindable: screens reach messaging through MessagingRepository (AppModule.messagingEngine). */
 class NexaMessagingService : LifecycleService() {
 
     companion object {
         private const val TAG = "NexaMessagingService"
-        private const val CHANNEL_ID = "nexa-messaging"
-        private const val NOTIFICATION_ID = 73421
 
         fun start(context: Context) {
-            // Tasima: expose a single entry point so activities do not accidentally spin multiple services.
+            // Tasima: expose a single entry point so callers do not accidentally spin multiple services.
             val intent = Intent(context.applicationContext, NexaMessagingService::class.java)
             try {
                 ContextCompat.startForegroundService(context.applicationContext, intent)
@@ -58,65 +48,91 @@ class NexaMessagingService : LifecycleService() {
         fun stop(context: Context) {
             context.applicationContext.stopService(Intent(context.applicationContext, NexaMessagingService::class.java))
         }
+
+        /** False on API 33+ while POST_NOTIFICATIONS is denied: a posted notification would not show. */
+        fun canPostNotifications(context: Context): Boolean =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
     }
 
-    inner class MessagingBinder : Binder() {
-        fun getService(): NexaMessagingService = this@NexaMessagingService
-    }
-
-    data class MessageDispatch(
-        val conversationId: String,
-        val entity: MessageEntity
-    )
-
-    private val binder = MessagingBinder()
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val dispatchFlow = MutableSharedFlow<MessageDispatch>(extraBufferCapacity = 64)
-    private val engine get() = AppModule.messagingEngine
-    private var activeConversationId: String? = null
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var foregroundStarted = false
+    private var followingSession = false
+
+    /** What the notification shows follows the session; see [ForegroundNotificationPoster]. */
+    private val poster = ForegroundNotificationPoster(
+        canPost = { canPostNotifications(this) },
+        post = ::post,
+    )
 
     override fun onCreate() {
         super.onCreate()
-        val messaging = engine
-        serviceScope.launch {
-            // Legacy binder stream (ChatActivity) until the Compose cutover.
-            messaging.messageEvents.collect { entity ->
-                dispatchFlow.emit(MessageDispatch(deriveConversationId(NexaApp.currentDeviceID, entity), entity))
-            }
-        }
+        // The engine owns the DTN receive callbacks: make sure it exists while the service runs.
+        AppModule.messagingEngine
         startForegroundIfNeeded()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        val alreadyForeground = foregroundStarted
         if (!startForegroundIfNeeded()) {
             return START_NOT_STICKY
         }
-        // Sticky restart without any UI (C-A2.4): bring the mesh back for a signed-in user.
-        val signedIn = AppModule.sessionController.activeUserId.value != null
-        if (signedIn && PermissionUtils.hasAllPermissions(this, PermissionUtils.getNearbyPermissions())) {
+        // The mesh runs only for someone signed in or, after a process restart (a sticky restart
+        // without any UI, C-A2.4), for the account restore() will sign back in. Nobody: stop.
+        val sessions = AppModule.sessionController
+        if (sessions.meshOwner() == null) {
+            Log.i(TAG, "Nobody signed in to relay for; stopping")
+            if (stopSelfResult(startId)) poster.stop()
+            return START_NOT_STICKY
+        }
+        // A later start (e.g. after a notification grant) shows the notification again.
+        if (alreadyForeground) poster.repost(sessions.session.value)
+        if (PermissionUtils.hasAllPermissions(this, PermissionUtils.getNearbyPermissions())) {
             AppModule.meshController.ensureStarted()
         }
         return START_STICKY
     }
 
-    override fun onBind(intent: Intent): IBinder {
+    override fun onBind(intent: Intent): IBinder? {
         super.onBind(intent)
-        return binder
+        return null
     }
 
     /** Android 15 dataSync time limit reached: stop cleanly instead of being killed. */
     override fun onTimeout(startId: Int, fgsType: Int) {
+        poster.stop()
         Log.w(TAG, "Foreground service timeout (type $fgsType); stopping")
         stopSelf()
     }
 
     override fun onDestroy() {
-        // Siyabonga: drop collectors when service dies so UI stops observing stale flows.
+        poster.stop()
         serviceScope.cancel()
         NexaApp.getInstance().onMessagingServiceDestroyed()
         super.onDestroy()
+    }
+
+    /**
+     * Re-posts the notification when the session changes its content (Standard <-> Ghost). Runs
+     * on the main thread, so it is ordered with the system's stop, onTimeout and onDestroy.
+     */
+    private fun followSession() {
+        if (followingSession) return
+        followingSession = true
+        serviceScope.launch(Dispatchers.Main.immediate) {
+            AppModule.sessionRepository.session.collect { poster.onSession(it) }
+        }
+    }
+
+    private fun post(content: ForegroundNotificationContent): Boolean = try {
+        NotificationManagerCompat.from(this)
+            .notify(ForegroundNotification.NOTIFICATION_ID, ForegroundNotification.build(this, content))
+        true
+    } catch (e: SecurityException) {
+        Log.w(TAG, "Unable to update the foreground notification", e)
+        false
     }
 
     /** Returns false when Android refused the foreground start; the service then stops itself. */
@@ -127,7 +143,7 @@ class NexaMessagingService : LifecycleService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             // Created on every start so name and description follow the current resources.
             val channel = NotificationChannel(
-                CHANNEL_ID,
+                ForegroundNotification.CHANNEL_ID,
                 getString(R.string.notification_channel_messaging_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
@@ -136,10 +152,19 @@ class NexaMessagingService : LifecycleService() {
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
 
+        val content = ForegroundNotificationContent.forSession(AppModule.sessionRepository.session.value)
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
         return try {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), type)
+            ServiceCompat.startForeground(
+                this,
+                ForegroundNotification.NOTIFICATION_ID,
+                ForegroundNotification.build(this, content),
+                type
+            )
+            poster.onForegroundStarted(content)
             foregroundStarted = true
+            // Wherever the foreground start succeeds (onCreate or a later start's retry).
+            followSession()
             true
         } catch (e: Exception) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is ForegroundServiceStartNotAllowedException) {
@@ -151,63 +176,4 @@ class NexaMessagingService : LifecycleService() {
             false
         }
     }
-
-    private fun buildNotification(): Notification {
-        // Retargeted to the Compose conversations route at the cutover phase.
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, ChatsActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(getString(R.string.notification_foreground_title))
-            .setContentText(getString(R.string.notification_foreground_body_idle))
-            .setOngoing(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setSmallIcon(R.drawable.ic_chat)
-            .setContentIntent(pendingIntent)
-            .build()
-    }
-
-    private fun deriveConversationId(deviceId: String, entity: MessageEntity): String {
-        val sender = entity.senderID
-        val receiver = entity.receiverID
-        return when (deviceId) {
-            sender -> receiver
-            receiver -> sender
-            else -> sender.ifBlank { receiver }
-        }
-    }
-
-    // --- Legacy binder API (ChatActivity), delegating to MessagingEngine until the cutover ---
-
-    fun messageStream(): SharedFlow<MessageDispatch> = dispatchFlow.asSharedFlow()
-
-    fun setActiveConversation(conversationId: String?) {
-        activeConversationId = conversationId
-    }
-
-    fun requireTrustedMessaging(): Boolean {
-        val mode = NexaApp.getInstance().getMessagingSecurityMode()
-        return mode == MessagingSecurityMode.REQUIRE_TRUSTED
-    }
-
-    /** [requireTrusted] is ignored: the engine always follows the persisted security mode. */
-    @Suppress("UNUSED_PARAMETER")
-    fun sendTextMessage(receiverId: String, message: String, requireTrusted: Boolean) {
-        val messaging = engine
-        AppModule.appScope.launch {
-            val result = messaging.sendText(receiverId, message)
-            if (result is SendResult.Failed) {
-                Log.w(TAG, "Message to $receiverId not sent: ${result.reason}")
-            }
-        }
-    }
-
-    suspend fun getConversationHistory(peerId: String): List<StoredMessageEntity> =
-        engine.conversationHistory(peerId)
 }

@@ -6,7 +6,8 @@ import com.asylo.nexa.core.permissions.PermissionUtils
 import com.asylo.nexa.di.AppModule
 
 class NexaAppMeshHost(private val app: NexaApp) : MeshHost {
-    override fun isSignedIn(): Boolean = AppModule.sessionController.activeUserId.value != null
+    /** Also false after a process restart for an account restore() will not sign back in. */
+    override fun isSignedIn(): Boolean = AppModule.sessionController.meshOwner() != null
 
     override fun hasMeshPermissions(): Boolean =
         PermissionUtils.hasAllPermissions(app, PermissionUtils.getNearbyPermissions())

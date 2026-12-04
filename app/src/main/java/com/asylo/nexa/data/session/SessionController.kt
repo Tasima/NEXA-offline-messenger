@@ -26,12 +26,10 @@ import com.asylo.nexa.core.domain.util.UsernamePolicy
 import com.asylo.nexa.data.DataLog
 import com.asylo.nexa.data.local.GhostCredentialStore
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.security.SecureRandom
 
@@ -55,7 +53,6 @@ class SessionController(
     private val onSignedOut: suspend () -> Unit,
     private val clearShareCache: () -> Unit,
     private val resetLegacyTrust: suspend () -> Int,
-    private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val random: SecureRandom = SecureRandom(),
     /** Encodes the 32-byte Ghost secret (Base64 URL-safe, no wrap, no padding). */
@@ -87,8 +84,32 @@ class SessionController(
             }
             settings.clearRememberedUser()
         }
+        // A sticky restart of the messaging service may have started the mesh (and the service is
+        // running) for the persisted owner: nobody is signed in now, so stop both through the
+        // sign-out seam before the owner goes.
+        if (_activeUserId.value != null) {
+            runCatching { onSignedOut() }.onFailure { DataLog.w(TAG, "Stopping the mesh failed", it) }
+        }
         setActiveUser(null)
         SessionState.SignedOut.also { _session.value = it }
+    }
+
+    /**
+     * Who the mesh may run for right now (NexaAppMeshHost.isSignedIn and the service's sticky
+     * restart ask this):
+     * - SignedIn: the signed-in account.
+     * - Loading, i.e. a process restart before [restore] ran: the persisted owner only if [restore]
+     *   will sign that same account back in (remember-me on and it is the remembered account).
+     *   Otherwise the radios would advertise for an account the sign-in screen is about to drop.
+     * - SignedOut: nobody.
+     */
+    fun meshOwner(): String? = when (_session.value) {
+        is SessionState.SignedIn -> _activeUserId.value
+        SessionState.Loading -> _activeUserId.value?.takeIf { owner ->
+            runCatching { settings.isRememberMeEnabled() && settings.getRememberedUserId() == owner }
+                .getOrDefault(false)
+        }
+        SessionState.SignedOut -> null
     }
 
     override suspend fun checkUsername(name: String, excludeUserId: String?): UsernameCheck {
@@ -168,17 +189,6 @@ class SessionController(
         runCatching { clearShareCache() }
         // 7.
         _session.value = SessionState.SignedOut
-    }
-
-    /**
-     * Adopts an owner id coming from legacy code paths (NexaApp.setActiveUserId) without the full
-     * sign-in flow; the owner-change hook runs asynchronously.
-     */
-    fun adoptActiveUserId(userId: String?) {
-        val normalized = userId?.trim()?.takeIf { it.isNotEmpty() }
-        if (normalized == _activeUserId.value) return
-        writeActiveUser(normalized)
-        scope.launch { runCatching { onActiveUserChanged(normalized) } }
     }
 
     private suspend fun completeSignIn(user: UserEntity, rememberMe: Boolean): SessionState.SignedIn {

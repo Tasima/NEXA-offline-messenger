@@ -58,7 +58,6 @@ class SessionControllerTest {
             onSignedOut = { signedOutHook() },
             clearShareCache = { log += "clearShareCache" },
             resetLegacyTrust = { legacyResets++; legacyResetChanged },
-            scope = backgroundScope,
             ioDispatcher = dispatcher,
             ghostSecretEncoder = { bytes -> bytes.joinToString("") { "%02x".format(it) } },
         )
@@ -110,6 +109,66 @@ class SessionControllerTest {
     }
 
     @Test
+    fun restore_toSignedOut_stopsAMeshAStickyRestartStartedForThePersistedOwner() = runTest(UnconfinedTestDispatcher()) {
+        // The process died while alice was signed in without remember-me; the service restarted.
+        settings.activeId = "alice"
+        val controller = controller()
+
+        assertEquals(SessionState.SignedOut, controller.restore())
+
+        assertEquals(listOf("meshStop", "owner:null"), log.calls)
+        assertNull(controller.activeUserId.value)
+        assertNull(settings.activeId)
+    }
+
+    @Test
+    fun restore_withARememberedAccountThatIsGone_stopsTheMeshItWasResumedFor() = runTest(UnconfinedTestDispatcher()) {
+        settings.activeId = "alice"
+        settings.rememberMe = true
+        settings.rememberedId = "alice"
+        val controller = controller()
+        assertEquals("alice", controller.meshOwner())
+
+        assertEquals(SessionState.SignedOut, controller.restore())
+
+        assertEquals(listOf("meshStop", "owner:null"), log.calls)
+        assertNull(controller.meshOwner())
+    }
+
+    @Test
+    fun restore_toSignedOut_withoutAPersistedOwner_leavesTheMeshAlone() = runTest(UnconfinedTestDispatcher()) {
+        assertEquals(SessionState.SignedOut, controller().restore())
+        assertFalse("meshStop" in log.calls)
+    }
+
+    @Test
+    fun meshOwner_beforeRestore_isThePersistedOwnerOnlyIfRestoreWillSignItIn() = runTest(UnconfinedTestDispatcher()) {
+        settings.activeId = "alice"
+        assertNull("remember-me off", controller().meshOwner())
+
+        settings.rememberMe = true
+        settings.rememberedId = "bob"
+        assertNull("another account is remembered", controller().meshOwner())
+
+        settings.rememberedId = "alice"
+        assertEquals("alice", controller().meshOwner())
+    }
+
+    @Test
+    fun meshOwner_followsSignInAndSignOut() = runTest(UnconfinedTestDispatcher()) {
+        seed("alice")
+        val controller = controller()
+        controller.restore()
+        assertNull(controller.meshOwner())
+
+        controller.signIn("alice", "pw123456", rememberMe = false)
+        assertEquals("alice", controller.meshOwner())
+
+        controller.signOut(SignOutMode.NORMAL)
+        assertNull(controller.meshOwner())
+    }
+
+    @Test
     fun restore_runsLegacyTrustResetOnlyOnce() = runTest(UnconfinedTestDispatcher()) {
         controller().restore()
         controller().restore()
@@ -133,7 +192,7 @@ class SessionControllerTest {
             accounts = accounts, settings = settings, identity = identity, messages = FakeMessages(log),
             peers = FakePeers(log), ghostStore = vault, uiPrefs = uiPrefs, deviceId = { "dev" },
             deviceFingerprint = { null }, onActiveUserChanged = {}, onSignedIn = {}, onSignedOut = {},
-            clearShareCache = {}, resetLegacyTrust = { error("database locked") }, scope = backgroundScope,
+            clearShareCache = {}, resetLegacyTrust = { error("database locked") },
             ioDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
         failing.restore()

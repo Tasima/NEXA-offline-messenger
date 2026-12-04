@@ -7,6 +7,7 @@ import com.asylo.nexa.core.domain.model.MessagingSecurityMode
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.util.ProfileUtils
 import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.service.ForegroundNotificationPoster
 import com.asylo.nexa.service.NexaMessagingService
 import android.app.Application
 import android.util.Log
@@ -34,6 +35,8 @@ class NexaApp : Application() {
     private val coreLock = Any()
     @Volatile private var coreInitialized = false
     @Volatile private var messagingServiceStarted = false
+    /** Whether POST_NOTIFICATIONS was granted when the service was last sent a start command. */
+    @Volatile private var startedWithNotifications = false
 
     val deviceID: String by lazy {
         getSharedPreferences("NexaPrefs", MODE_PRIVATE).getString("DEVICE_ID", null)
@@ -64,9 +67,10 @@ class NexaApp : Application() {
         } catch (t: Throwable) {
             Log.e(TAG, "libsodium failed to load", t)
         }
-        // Non-blocking: verifying the account against the DB is SessionController.restore()'s job.
-        runCatching { setActiveUserId(sessionManager.getActiveUserId()) }
-            .onFailure { Log.e(TAG, "Unable to adopt the persisted owner", it) }
+        // Builds SessionController early, as before; it reads the persisted owner. Verifying the
+        // account against the DB stays restore()'s job.
+        runCatching { AppModule.sessionController }
+            .onFailure { Log.e(TAG, "Unable to read the persisted owner", it) }
         // Reading deviceID still creates and persists it at start-up; only its value stays out of logcat.
         if (deviceID.isBlank()) Log.w(TAG, "Device ID is blank")
         Log.d(TAG, "Nexa Application created")
@@ -83,15 +87,9 @@ class NexaApp : Application() {
     }
 
     /** The signed-in owner; [com.asylo.nexa.data.session.SessionController] is the source of truth. */
-    fun getActiveUserId(): String? = AppModule.sessionController.activeUserId.value
+    private fun getActiveUserId(): String? = AppModule.sessionController.activeUserId.value
 
-    fun setActiveUserId(userId: String?) {
-        AppModule.sessionController.adoptActiveUserId(userId)
-    }
-
-    fun getMessagingSecurityMode(): MessagingSecurityMode = sessionManager.getMessagingSecurityMode()
-
-    fun applyMessagingSecurityMode(mode: MessagingSecurityMode) {
+    private fun applyMessagingSecurityMode(mode: MessagingSecurityMode) {
         val requirement = if (mode == MessagingSecurityMode.REQUIRE_TRUSTED) {
             PeerVisibility.TRUSTED
         } else {
@@ -100,16 +98,22 @@ class NexaApp : Application() {
         dtnMessageManager.updateDefaultVisibilityRequirement(requirement)
     }
 
-    fun updateMessagingSecurityMode(mode: MessagingSecurityMode) {
-        sessionManager.setMessagingSecurityMode(mode)
-        applyMessagingSecurityMode(mode)
-    }
-
+    /**
+     * Starts the foreground service once. A running service gets one more start only after the
+     * notification permission was granted since its last start, so it shows its notification.
+     */
     fun ensureMessagingServiceStarted() {
         // Tasima: centralised guard so every caller can safely assume the foreground service is running.
-        if (!messagingServiceStarted) {
+        val notificationsAllowed = NexaMessagingService.canPostNotifications(this)
+        if (ForegroundNotificationPoster.startCommandNeeded(
+                running = messagingServiceStarted,
+                startedWithNotifications = startedWithNotifications,
+                notificationsAllowed = notificationsAllowed,
+            )
+        ) {
             NexaMessagingService.start(this)
             messagingServiceStarted = true
+            startedWithNotifications = notificationsAllowed
         }
     }
 
@@ -149,26 +153,14 @@ class NexaApp : Application() {
         }
     }
 
-    /** Starts advertising, discovery and the foreground service. Requires [ensureCoreInitialized]. */
-    fun startMesh() {
-        startNearbyServices()
-        ensureMessagingServiceStarted()
-    }
-
-    /** Legacy entry point: always initialises the core and (re)starts the mesh (F1). */
-    fun initializeServicesAfterPermissions() {
-        ensureCoreInitialized()
-        startMesh()
-    }
-
-    fun startNearbyServices(deviceName: String? = null, advertise: Boolean = true, discover: Boolean = true) {
-        // Siyabonga: wraps every entry point that needs active advertising; avoids duplicate start when activity resumes.
+    /** Starts advertising and/or discovery. Requires [ensureCoreInitialized] (MeshController calls both). */
+    fun startNearbyServices(advertise: Boolean = true, discover: Boolean = true) {
         if (!coreInitialized) {
-            Log.w(TAG, "Services not initialized yet. Call initializeServicesAfterPermissions() first.")
+            Log.w(TAG, "Services not initialized yet. Call ensureCoreInitialized() first.")
             return
         }
         appScope.launch {
-            val advertisingName = deviceName ?: resolveAdvertisingName()
+            val advertisingName = resolveAdvertisingName()
             withContext(Dispatchers.Main) {
                 try {
                     if (advertise) {
@@ -197,19 +189,6 @@ class NexaApp : Application() {
         Log.e(TAG, "Unable to determine local display name", t)
         null
     }?.takeIf { it.isNotBlank() } ?: FALLBACK_ADVERTISING_NAME
-
-    fun stopNearbyServices() {
-        if (!coreInitialized) {
-            return
-        }
-        try {
-            nearbyService.stopAdvertising()
-            nearbyService.stopDiscovery()
-            Log.d(TAG, "Nearby services stopped")
-        } catch (e: Exception) {
-            Log.e(TAG, "Error stopping nearby services", e)
-        }
-    }
 
     fun isSystemReady(): Boolean = coreInitialized
 

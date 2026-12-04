@@ -20,7 +20,6 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
-import android.widget.Toast
 import androidx.annotation.MainThread
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.nearby.Nearby
@@ -142,13 +141,6 @@ class NearbyService(
             resolved?.let { loadPeersForOwner(it) }
         }
         return resolved
-    }
-
-    // showToast: marshals toast display onto main thread to keep UX responsive during background operations.
-    private fun showToast(message: String, duration: Int = Toast.LENGTH_SHORT) {
-        mainHandler.post {
-            Toast.makeText(context.applicationContext, message, duration).show()
-        }
     }
 
     // endpointLabel: builds human-friendly label combining endpoint and cached device id.
@@ -370,7 +362,6 @@ class NearbyService(
                     publishConnectivity()
                     state.emit(NetworkingEvent.DiscoveryFailed(e.localizedMessage))
                     onFailure?.invoke(Exception(e))
-                    showToast("Discovery failed: ${e.localizedMessage ?: e::class.java.simpleName}", Toast.LENGTH_LONG)
                 }
             }
     }
@@ -408,7 +399,6 @@ class NearbyService(
                 }
                 DataLog.e(TAG, "Connection request failed", e)
                 state.emit(NetworkingEvent.ConnectionRequestFailed(endpointId, endpointLabel(endpointId), e.localizedMessage))
-                showToast("Connection request to ${endpointLabel(endpointId)} failed: ${e.localizedMessage ?: e::class.java.simpleName}", Toast.LENGTH_LONG)
             }
     }
 
@@ -421,7 +411,7 @@ class NearbyService(
     /**
      * Withdraws a pending request (Nearby's disconnectFromEndpoint also cancels one) or drops the
      * link, but keeps the endpoint in [discoveredPeers]: the row the user cancelled stays listed.
-     * If withdrawing fails the request's Task, that failure is neither toasted nor reported.
+     * If withdrawing fails the request's Task, that failure is not reported.
      */
     @MainThread
     override fun cancelConnection(endpointId: String) {

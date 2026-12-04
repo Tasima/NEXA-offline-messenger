@@ -27,102 +27,54 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
-    <!-- Camera for QR code scanning -->
+    <!-- Camera for QR code scanning (optional: the app works without a camera) -->
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
 
-    <!-- Media permissions for sharing attachments -->
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
-    <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28" />
-    <uses-permission
-        android:name="android.permission.READ_MEDIA_IMAGES"
-        tools:ignore="PhotoAndVideoPolicy,SelectedPhotoAccess" />
-    <uses-permission
-        android:name="android.permission.READ_MEDIA_VIDEO"
-        tools:ignore="PhotoAndVideoPolicy,SelectedPhotoAccess" />
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-
-    <!-- Record audio for voice notes -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-
+    <!-- Backup: allowed, but the rules leave out every NEXA file: the message database, the device
+         keys, the Ghost vault, the device ID and the session and UI prefs (data_extraction_rules
+         for API 31+, backup_rules up to API 30).
+         tools:replace: libsodium-jni-aar declares allowBackup="false". -->
     <application
         android:name=".NexaApp"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         tools:replace="android:allowBackup"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.LoginScreen">
+        android:theme="@style/Theme.Nexa"
+        tools:targetApi="33">
 
-        <!-- Compose shell (P4: not exported yet; the debug build adds a "NEXA (new)" launcher
-             alias for it. The ui.LoginScreen alias moves here at the P6 cutover.) -->
+        <!-- The whole app: a single Compose Activity. Declared before the alias that targets it. -->
         <activity
             android:name=".MainActivity"
-            android:exported="false"
+            android:exported="true"
             android:launchMode="singleTop"
             android:theme="@style/Theme.Nexa.Splash"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- Launcher -->
-        <activity
-            android:name=".feature.onboarding.LoginActivity"
-            android:exported="true" />
         <!-- Keeps the pre-refactor launcher component name (ui.LoginScreen) so
              existing launcher icons and pinned shortcuts survive upgrades. -->
         <activity-alias
             android:name="ui.LoginScreen"
             android:exported="true"
-            android:targetActivity=".feature.onboarding.LoginActivity">
+            android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
 
-        <!-- Signup -->
+        <!-- zxing's full-screen scanner is never launched: Scanner embeds DecoratedBarcodeView. -->
         <activity
-            android:name=".feature.onboarding.SignUpActivity"
-            android:exported="true" />
-
-        <!-- Home screen -->
-        <activity
-            android:name=".feature.networking.HomeActivity"
-            android:exported="true" />
-
-        <!-- Chat screens -->
-        <activity
-            android:name=".feature.conversations.ChatsActivity"
-            android:exported="true" />
-        <activity
-            android:name=".feature.chat.ChatActivity"
-            android:exported="true" />
-        <activity
-            android:name=".feature.groups.GroupActivity"
-            android:exported="true" />
-
-        <!-- QR Code screen -->
-        <activity
-            android:name=".feature.identity.QRCodeActivity"
-            android:exported="false"
-            android:screenOrientation="fullSensor"
-            android:theme="@style/Theme.LoginScreen" />
-
-        <!-- Profile screen -->
-        <activity
-            android:name=".feature.identity.ProfileActivity"
-            android:exported="true" />
-
-        <!-- Settings screen -->
-        <activity
-            android:name=".feature.settings.SettingsActivity"
-            android:exported="true" />
+            android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            tools:node="remove" />
 
         <service
             android:name=".service.NexaMessagingService"
@@ -139,9 +91,3 @@
         </provider>
     </application>
 </manifest>
-
-
-
-
-
-

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cloud backup and device-to-device transfer from API 31 (android:dataExtractionRules).
+     Same exclusions as backup_rules.xml (see the reasons there): no NEXA file is copied. That
+     covers the message database, the device keys, the Ghost vault, the device ID, the session
+     prefs and the UI prefs. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="nexa_local.db" />
+        <exclude domain="database" path="nexa_local.db-journal" />
+        <exclude domain="database" path="nexa_local.db-wal" />
+        <exclude domain="database" path="nexa_local.db-shm" />
+        <exclude domain="sharedpref" path="nexa_secure_keys.xml" />
+        <exclude domain="sharedpref" path="nexa_ghost_identity.xml" />
+        <exclude domain="sharedpref" path="NexaPrefs.xml" />
+        <exclude domain="sharedpref" path="nexa_session.xml" />
+        <exclude domain="sharedpref" path="nexa_ui_prefs.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="nexa_local.db" />
+        <exclude domain="database" path="nexa_local.db-journal" />
+        <exclude domain="database" path="nexa_local.db-wal" />
+        <exclude domain="database" path="nexa_local.db-shm" />
+        <exclude domain="sharedpref" path="nexa_secure_keys.xml" />
+        <exclude domain="sharedpref" path="nexa_ghost_identity.xml" />
+        <exclude domain="sharedpref" path="NexaPrefs.xml" />
+        <exclude domain="sharedpref" path="nexa_session.xml" />
+        <exclude domain="sharedpref" path="nexa_ui_prefs.xml" />
+    </device-transfer>
+</data-extraction-rules>

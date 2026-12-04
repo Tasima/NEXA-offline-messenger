@@ -114,6 +114,12 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.settings_history_value),
                 icon = NexaIcons.History,
             )
+            Text(
+                text = stringResource(R.string.settings_storage_note),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceMuted,
+            )
 
             SectionHeader(stringResource(R.string.settings_section_about))
             SettingsRow(
@@ -122,12 +128,6 @@ fun SettingsScreen(
                 icon = NexaIcons.Info,
                 trailing = SettingsTrailing.Chevron,
                 onClick = onOpenAbout,
-            )
-            Text(
-                text = stringResource(R.string.settings_storage_note),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceMuted,
             )
         }
     }

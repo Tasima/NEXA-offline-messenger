@@ -14,7 +14,7 @@ android {
         // Storage/upgrade contract: never change (see docs/ARCHITECTURE.md).
         applicationId = "com.example.nexausingnearby"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
@@ -33,7 +33,7 @@ android {
 
     buildFeatures {
         compose = true
-        viewBinding = true // legacy screens only; removed in P7
+        viewBinding = true // unused since P6; removed in P7
     }
 
     compileOptions {
