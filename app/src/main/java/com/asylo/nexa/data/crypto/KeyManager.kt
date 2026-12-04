@@ -130,9 +130,9 @@ class KeyManager(private val context: Context) : IdentityRepository {
             val keyName = PEER_KEY_PREFIX + peerDeviceId
             storeKey(keyName, sharedKey)
             keyCache[keyName] = sharedKey.copyOf()
-            Log.d(TAG, "Stored shared key for peer: $peerDeviceId")
+            Log.d(TAG, "Stored a peer shared key")
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to store peer key for $peerDeviceId", e)
+            Log.e(TAG, "Failed to store a peer shared key", e)
         }
     }
 
@@ -142,9 +142,9 @@ class KeyManager(private val context: Context) : IdentityRepository {
             val keyName = PEER_PUBLIC_KEY_PREFIX + peerDeviceId
             storeKey(keyName, publicKey)
             keyCache[keyName] = publicKey.copyOf()
-            Log.d(TAG, "Stored public key for peer: $peerDeviceId")
+            Log.d(TAG, "Stored a peer public key")
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to store public key for $peerDeviceId", e)
+            Log.e(TAG, "Failed to store a peer public key", e)
         }
     }
 
@@ -214,9 +214,9 @@ class KeyManager(private val context: Context) : IdentityRepository {
             val keyName = GROUP_KEY_PREFIX + groupId
             storeKey(keyName, groupKey)
             keyCache[keyName] = groupKey.copyOf()
-            Log.d(TAG, "Stored group key for: $groupId")
+            Log.d(TAG, "Stored a group key")
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to store group key for $groupId", e)
+            Log.e(TAG, "Failed to store a group key", e)
         }
     }
 
@@ -260,9 +260,9 @@ class KeyManager(private val context: Context) : IdentityRepository {
             removeKey(sharedKeyName)
             keyCache.remove(sharedKeyName)
 
-            Log.d(TAG, "Removed peer key material for: $peerDeviceId")
+            Log.d(TAG, "Removed a peer's key material")
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to remove peer key material for $peerDeviceId", e)
+            Log.e(TAG, "Failed to remove a peer's key material", e)
         }
     }
 
@@ -275,9 +275,9 @@ class KeyManager(private val context: Context) : IdentityRepository {
             val keyName = GROUP_KEY_PREFIX + groupId
             removeKey(keyName)
             keyCache.remove(keyName)
-            Log.d(TAG, "Removed group key for: $groupId")
+            Log.d(TAG, "Removed a group key")
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to remove group key for $groupId", e)
+            Log.e(TAG, "Failed to remove a group key", e)
         }
     }
 
@@ -298,9 +298,9 @@ class KeyManager(private val context: Context) : IdentityRepository {
         try {
             val keyName = HANDSHAKE_STATE_PREFIX + peerDeviceId
             securePrefs.edit().putLong(keyName, timestamp).apply()
-            Log.d(TAG, "Marked handshake complete for $peerDeviceId at $timestamp")
+            Log.d(TAG, "Marked a handshake complete at $timestamp")
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to persist handshake state for $peerDeviceId", e)
+            Log.e(TAG, "Failed to persist a handshake state", e)
         }
     }
 
@@ -311,7 +311,7 @@ class KeyManager(private val context: Context) : IdentityRepository {
             val stored = securePrefs.getLong(keyName, -1L)
             if (stored <= 0L) null else stored
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to read handshake timestamp for ", e)
+            Log.e(TAG, "Failed to read a handshake timestamp", e)
             null
         }
     }
@@ -331,9 +331,9 @@ class KeyManager(private val context: Context) : IdentityRepository {
         try {
             val keyName = HANDSHAKE_STATE_PREFIX + peerDeviceId
             removeKey(keyName)
-            Log.d(TAG, "Cleared handshake state for $peerDeviceId")
+            Log.d(TAG, "Cleared a handshake state")
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to clear handshake state for $peerDeviceId", e)
+            Log.e(TAG, "Failed to clear a handshake state", e)
         }
     }
 
@@ -396,7 +396,7 @@ class KeyManager(private val context: Context) : IdentityRepository {
                 android.util.Base64.decode(it, android.util.Base64.DEFAULT)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to decode stored key: $keyName", e)
+            Log.e(TAG, "Failed to decode a stored key", e)
             null
         }
     }

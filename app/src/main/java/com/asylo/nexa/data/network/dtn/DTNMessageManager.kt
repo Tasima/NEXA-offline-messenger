@@ -102,7 +102,7 @@ class DTNMessageManager(
             metadata = DTNBundle.BundleMetadata(requiredVisibility = requiredVisibility)
         )
         if (!isPeerEligible(receiverID, requiredVisibility)) {
-            Log.w(TAG, "Peer $receiverID does not satisfy visibility $requiredVisibility; routing via DTN")
+            Log.w(TAG, "Peer does not satisfy visibility $requiredVisibility; routing via DTN")
             return sendViaDTN(bundle, MessageMode.DTN_P2P)
         }
         //Try direct P2P first
@@ -111,15 +111,15 @@ class DTNMessageManager(
             readyForDirect = nearbyService.ensureActiveConnection(receiverID)
         }
         if (readyForDirect) {
-            Log.d(TAG, "Sending P2P message to $receiverID")
+            Log.d(TAG, "Sending P2P message directly")
             if (sendDirectMessage(bundle)) {
                 return bundle.bundleID
             } else {
-                Log.w(TAG, "Direct channel to $receiverID failed despite active connection")
+                Log.w(TAG, "Direct channel failed despite active connection")
             }
         }
         //Fall back to DTN
-        Log.d(TAG, "Direct P2P failed, sending using DTN to $receiverID")
+        Log.d(TAG, "Direct P2P failed, sending using DTN")
         return sendViaDTN(bundle, MessageMode.DTN_P2P)
     }
     //Send group message- always uses mesh
@@ -131,7 +131,7 @@ class DTNMessageManager(
             destinationID = groupID,
             content = message.asBytes()
         )
-        Log.d(TAG, "Sending group message to $groupID")
+        Log.d(TAG, "Sending group message")
         return sendViaDTN(bundle, MessageMode.GROUP_MESH)
     }
 
@@ -140,7 +140,7 @@ class DTNMessageManager(
     fun joinGroup(groupID: String) {
         myGroups.add(groupID)
         announceGroupMembership()
-        Log.d(TAG, "Joined group $groupID")
+        Log.d(TAG, "Joined a group")
     }
 
     //Leave a group
@@ -148,7 +148,7 @@ class DTNMessageManager(
     fun leaveGroup(groupID: String) {
         myGroups.remove(groupID)
         announceGroupMembership()
-        Log.d(TAG, "Left group $groupID")
+        Log.d(TAG, "Left a group")
     }
 
     //Process incoming payload from NearbyService
@@ -162,7 +162,7 @@ class DTNMessageManager(
                     if (data != null) {
                         processIncomingData(sourceDeviceId, data)
                     } else {
-                        Log.w(TAG, "Received empty byte payload from $sourceDeviceId")
+                        Log.w(TAG, "Received empty byte payload")
                     }
                 }
 
@@ -171,7 +171,7 @@ class DTNMessageManager(
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error handling incoming payload from $sourceDeviceId", e)
+            Log.e(TAG, "Error handling incoming payload", e)
 
         }
     }
@@ -182,7 +182,7 @@ class DTNMessageManager(
         if (!meetsVisibilityRequirement(destinationVisibility, bundle.metadata.requiredVisibility)) {
             Log.w(
                 TAG,
-                "Destination ${bundle.destinationID} visibility $destinationVisibility fails requirement ${bundle.metadata.requiredVisibility}; dropping bundle ${bundle.bundleID}"
+                "Destination visibility $destinationVisibility fails requirement ${bundle.metadata.requiredVisibility}; dropping bundle ${bundle.bundleID}"
             )
             updateDeliveryStatus(bundle.bundleID, DTNMessageState.FAILED)
             return bundle.bundleID
@@ -224,9 +224,9 @@ class DTNMessageManager(
             val delivered = nearbyService.sendPayloadToDevice(bundle.destinationID, payload)
             if (delivered) {
                 updateDeliveryStatus(bundle.bundleID, DTNMessageState.DELIVERED)
-                Log.d(TAG, "Direct message sent to ${bundle.destinationID} successfully")
+                Log.d(TAG, "Direct message sent successfully")
             } else {
-                Log.w(TAG, "Failed to send direct message to ${bundle.destinationID}; endpoint unavailable")
+                Log.w(TAG, "Failed to send direct message; endpoint unavailable")
             }
             delivered
         } catch (e: Exception) {
@@ -245,7 +245,7 @@ class DTNMessageManager(
         if (!meetsVisibilityRequirement(destinationVisibility, requiredVisibility)) {
             Log.d(
                 TAG,
-                "Destination ${pendingMsg.bundle.destinationID} no longer meets visibility requirement $requiredVisibility; marking bundle ${pendingMsg.bundle.bundleID} as failed"
+                "Destination no longer meets visibility requirement $requiredVisibility; marking bundle ${pendingMsg.bundle.bundleID} as failed"
             )
             pendingMsg.state = DTNMessageState.FAILED
             synchronized(pendingMessages) {
@@ -311,9 +311,9 @@ class DTNMessageManager(
                 sendPayloadToPeer(peerId, payload)
                 pendingMsg.attemptedPeers.add(peerId)
                 forwarded = true
-                Log.d(TAG, "Forwarded bundle ${pendingMsg.bundle.bundleID} to $peerId")
+                Log.d(TAG, "Forwarded bundle ${pendingMsg.bundle.bundleID} to a peer")
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to forward bundle ${pendingMsg.bundle.bundleID} to $peerId", e)
+                Log.e(TAG, "Failed to forward bundle ${pendingMsg.bundle.bundleID} to a peer", e)
             }
         }
 
@@ -380,7 +380,7 @@ class DTNMessageManager(
 
 //check if I'm in group
         if (myGroups.contains(groupID)) {
-            Log.d(TAG, "Group message ${bundle.bundleID} delivered to group $groupID")
+            Log.d(TAG, "Group message ${bundle.bundleID} delivered to a joined group")
             onGroupMessageReceived?.invoke(groupID, bundle)
         }
 //If not, forward message
@@ -416,7 +416,7 @@ class DTNMessageManager(
             .memberDeviceIDs.add(bundle.sourceID)
         }
 
-        Log.d(TAG, "Updated group membership for ${bundle.sourceID}: $groups")
+        Log.d(TAG, "Updated a peer's group membership (${groups.size} group(s))")
 
     }
 
@@ -439,9 +439,9 @@ class DTNMessageManager(
                 try {
                     val payload = Payload.fromBytes(serializeBundle(bundle))
                     sendPayloadToPeer(peerId, payload)
-                    Log.d(TAG, "Announced group membership to $peerId")
+                    Log.d(TAG, "Announced group membership to a peer")
                 } catch (e: Exception) {
-                    Log.w(TAG, "Failed to announce membership to $peerId: ${e.message}")
+                    Log.w(TAG, "Failed to announce membership to a peer: ${e.message}")
                 }
             }
         }

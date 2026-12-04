@@ -66,7 +66,7 @@ class EnhancedMsgHandler(
                 sendOpenMessage(recipientId, plaintextContent)
             }
             if (result == null) {
-                Log.w(TAG, "Failed to dispatch message to $recipientId using $requiredVisibility mode")
+                Log.w(TAG, "Failed to dispatch message using $requiredVisibility mode")
             }
         }
     }
@@ -76,8 +76,8 @@ class EnhancedMsgHandler(
      * [peerPublicKey] (MessagingEngine's Trusted-only sends) the shared key is derived from exactly
      * that key, the one checked against the account's trust, and nothing is sent when the key store
      * no longer holds it ([signedSendKey]): a handshake that swapped the key after the check can't
-     * make this encrypt to a key nobody compared. Without it (the legacy [sendP2PMessage]) the
-     * stored key is used.
+     * make this encrypt to a key nobody compared. Without it the stored key is used; only the
+     * legacy [sendP2PMessage] sends that way, and nothing calls it (it leaves in P7).
      */
     suspend fun sendSignedMessage(recipientId: String, plaintext: ByteArray, peerPublicKey: ByteArray? = null): String? {
         return try {
@@ -178,7 +178,7 @@ class EnhancedMsgHandler(
                 timestamp = System.currentTimeMillis()
             )
 
-            Log.d(TAG, "Received ${mode.name} message from ${bundle.sourceID} with visibility $requiredVisibility")
+            Log.d(TAG, "Received ${mode.name} message with visibility $requiredVisibility")
             onMessageReceiveCallback?.invoke(msgEntity)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to process received message", e)
@@ -197,7 +197,7 @@ class EnhancedMsgHandler(
             val groupKey = keyManager.getGroupKey(groupId)
             val decryptedContent = encryptionService.decryptMessage(ciphertext, nonce, groupKey)
 
-            Log.d(TAG, "Received and decrypted group message for $groupId from ${bundle.sourceID}")
+            Log.d(TAG, "Received and decrypted a group message")
 
             val msgEntity = MessageEntity(
                 messageID = bundle.bundleID,
@@ -217,7 +217,7 @@ class EnhancedMsgHandler(
     private fun getSharedKey(peerDeviceId: String): ByteArray {
         keyManager.getOrDeriveSharedKey(peerDeviceId, myPrivateKey)?.let { return it }
         val fallback = keyManager.getPeerKey(peerDeviceId)
-        Log.w(TAG, "Falling back to legacy shared key for peer $peerDeviceId")
+        Log.w(TAG, "Falling back to the legacy shared key")
         return fallback
         // Tasima: legacy path keeps compatibility with peers that have not rotated keys yet.
     }
@@ -226,7 +226,7 @@ class EnhancedMsgHandler(
 
     fun addPublicKey(peerDeviceId: String, publicKey: ByteArray) {
         keyManager.storePeerPublicKey(peerDeviceId, publicKey)
-        Log.d(TAG, "Stored public key for device: $peerDeviceId")
+        Log.d(TAG, "Stored a peer public key")
     }
 
     var onGroupMessageReceivedCallback: ((String, ByteArray, String) -> Unit)? = null
