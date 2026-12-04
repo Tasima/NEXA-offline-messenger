@@ -55,6 +55,8 @@ These are not built. Some appear in the app as "Soon" or "Not available" so nobo
 | Java target | 17 |
 | Phones | Two or more Android 7.0+ phones with Google Play services to try messaging |
 
+The current version is 2.0 (`versionCode` 2); About shows it as "NEXA 2.0 (2)".
+
 The UI is Jetpack Compose with Material 3 (Compose BOM 2026.12.00) and Navigation 3. Library versions live in `gradle/libs.versions.toml`.
 
 ## Build and run
@@ -93,6 +95,8 @@ On a machine with little memory, add these flags to any Gradle command:
   -Pkotlin.compiler.execution.strategy=in-process
 ```
 
+Lint runs without a baseline and must report no errors. The version checks `GradleDependency`, `NewerVersionAvailable` and `OldTargetApi` are turned off in `app/build.gradle.kts` because the toolchain, the libraries and targetSdk 36 are pinned on purpose. The one expected warning is `Aligned16KB` for libsodium-jni (see [Known limitations](docs/ARCHITECTURE.md#known-limitations)); any other warning is fixed in code.
+
 Changes to screens or the shell also run the instrumented tests (below). See [CONTRIBUTING.md](CONTRIBUTING.md) for the rest of the rules.
 
 ## Testing
@@ -110,6 +114,8 @@ Changes to screens or the shell also run the instrumented tests (below). See [CO
   ```bash
   ./gradlew :app:connectedDebugAndroidTest
   ```
+
+  They check the installed launcher alias, a full Ghost sign-in and sign-out through the real UI and libsodium (including screen security), and notification deep links: dropped while signed out, applied when signed in, and ignored when forged. They sign the app out and create or resume a Ghost account, so run them on a test device or emulator, not a phone whose NEXA data you need.
 
 - **The mesh itself** (discovery, connections, relaying) needs real phones; emulators can't stand in for Nearby Connections.
 
@@ -160,4 +166,4 @@ What it does not do (the app says the same under About, "How NEXA protects you")
 
 ## Licence
 
-NEXA is licensed under the Apache License 2.0; see [LICENSE](LICENSE). The libraries and icons it ships with, and their licences, are listed in the app under About, Open-source licences.
+NEXA is licensed under the Apache License 2.0; see [LICENSE](LICENSE). The libraries and icons it ships with are listed in the app under About, Open-source licences, with their copyright notices and the full text of each licence. One of them, libsodium-jni, declares GPL-3.0 in its POM and project licence; see [Known limitations](docs/ARCHITECTURE.md#known-limitations).

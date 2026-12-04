@@ -96,7 +96,9 @@ The gate every change must pass:
 ./gradlew :app:assembleRelease
 ```
 
-Lint must report no errors. On a machine with little memory, add:
+Lint runs without a baseline. It must report no errors, and the only warning it may report is `Aligned16KB` for libsodium-jni (a known limitation that stays visible on purpose). Fix any other warning in code. Don't add a baseline; a `tools:ignore` or `@Suppress` needs a comment saying why (like the `MissingClass` on the `WakeUpService` the manifest removes). `GradleDependency`, `NewerVersionAvailable` and `OldTargetApi` are turned off in the `lint` block of `app/build.gradle.kts`, because the versions and targetSdk 36 are pinned on purpose; upgrading them is its own tested change.
+
+On a machine with little memory, add:
 
 ```bash
 -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -Pkotlin.compiler.execution.strategy=in-process
@@ -117,6 +119,11 @@ Changes to screens, navigation or the shell also run the instrumented tests in `
 ```bash
 ./gradlew :app:connectedDebugAndroidTest
 ```
+
+- They use the Compose test rule with `ActivityScenario`, never Espresso directly, and find nodes by the test tags already in main code and by strings read from `R.string`, never by hard-coded copy.
+- Shared helpers are in `DeviceTestSupport.kt`: signing in and out through `AppModule.sessionRepository`, waits with a 60 s ceiling (no sleeps), and reading `FLAG_SECURE` and the pending deep link.
+- Each test signs out before and after it runs, and the Ghost tests create or resume a Ghost account, so use a test device or emulator.
+- Nothing asserts on the mesh or Nearby, which emulators can't run.
 
 Mesh behaviour (discovery, connections, relaying) can only be checked by hand on two or more phones; describe what you tried in the pull request.
 

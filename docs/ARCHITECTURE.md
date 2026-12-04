@@ -94,7 +94,7 @@ com/asylo/nexa/
     └── about/                 About and open-source licences
 ```
 
-Unit tests mirror this tree under `app/src/test/java/com/asylo/nexa/`; shared fakes live in `testing/FakeFeatureDependencies.kt` and next to the tests that use them (for example `feature/chat/ChatFakes.kt`). Instrumented tests live in `app/src/androidTest/`.
+Unit tests mirror this tree under `app/src/test/java/com/asylo/nexa/`; shared fakes live in `testing/FakeFeatureDependencies.kt` and next to the tests that use them (for example `feature/chat/ChatFakes.kt`). Instrumented tests live in `app/src/androidTest/java/com/asylo/nexa/`: `LauncherSmokeTest` (application ID and the `ui.LoginScreen` launcher alias), `GhostEndToEndTest` (Ghost sign-in, screen security and sign-out through the real UI) and `DeepLinkTest` (notification deep links while signed out, signed in, warm and cold, and forged routes), with shared helpers in `DeviceTestSupport.kt`.
 
 ## Layers and dependency rules
 
@@ -295,6 +295,7 @@ There are no end-to-end receipts. States live in memory only. The relay window s
 - Each phone has one libsodium key pair (`KeyManager`), shared by every account on it, Ghost included. Peers learn it from the handshake.
 - A key is trusted only through `NetworkingRepository.trustPeerKey(deviceId, comparedKey)`, which pins the exact key the user compared in person (`VerifyPeer`). `setPeerVisibility` refuses `TRUSTED`. A QR scan proves only the device ID.
 - `HandshakeVisibilityRule`, `PeerKeyRules` and `TrustTransition` (all in `core/domain/util`) decide what a new or changed key does to trust. A changed key drops trust and is flagged.
+- The peer catalog screens read (`NetworkingRepository.peerContacts`) follows the database. Every peer-row write is published on `DatabaseRepository.peerWrites`; `PeerCatalogSync` (`data/network/nearby/PeerCatalogSync.kt`) re-reads the stored row and applies it under one lock. `setPeerVisibility` and `trustPeerKey` apply their write through the same lock (`applyWritten`) before they return, so Peer detail and Verify see the change at once, and a handshake stored in between is never overwritten by the older row.
 - `KeyFingerprint` is the upper-case SHA-256 hex of a public key, shown in groups: 16 digits short, 32 to verify, 64 in full.
 
 ## Screen security (FLAG_SECURE)
@@ -326,8 +327,11 @@ These values are stored on phones or sent between them. Renaming code is safe; c
 | Notification deep link | extras `com.asylo.nexa.extra.ROUTE` (`conversations` or `chat`) and `com.asylo.nexa.extra.PEER_ID` (`NotificationRoute`) |
 | File provider | authority `${applicationId}.fileprovider`, cache path `images/` (`app/src/main/res/xml/file_paths.xml`) |
 | Backup | `app/src/main/res/xml/backup_rules.xml` and `app/src/main/res/xml/data_extraction_rules.xml` leave the database and every NEXA preference file out of cloud backup and device transfer |
+| Version code | `versionCode` 2 (`versionName` "2.0", shown in About as "NEXA 2.0 (2)"). It only ever goes up, so a new build installs over an old one and keeps its data |
 
-Why backup excludes everything: the key files are encrypted under Keystore keys that never leave the phone, so a restored copy cannot be decrypted; a restored device ID would put a second phone with the same ID on the mesh; restored session and UI flags would do harm; and the database holds Open messages as plain text. `ManifestContractTest` pins the launcher alias and the backup settings.
+Why backup excludes everything: the key files are encrypted under Keystore keys that never leave the phone, so a restored copy cannot be decrypted; a restored device ID would put a second phone with the same ID on the mesh; restored session and UI flags would do harm; and the database holds Open messages as plain text.
+
+`ManifestContractTest` pins the launcher alias, `MainActivity` as the only Activity, the backup settings, the file provider paths, the permissions that were removed, the monochrome launcher-icon layer, and two library components the app removes from the merged manifest with `tools:node="remove"`: ZXing's `CaptureActivity` and Play services' Exposure Notifications `WakeUpService` (exported, and its classes aren't even in the library; NEXA uses only Nearby Connections).
 
 ## Known limitations
 
@@ -343,4 +347,6 @@ Why backup excludes everything: the key files are encrypted under Keystore keys 
 - **Background limits.** Android 15+ stops a dataSync foreground service after its daily limit; the mesh then reports `relay-paused` until the user restarts it.
 - **Not built:** groups (placeholder screen; the wire types exist), attachments, voice, Tor, disappearing messages, message notifications, app lock and duress PIN, full wipe.
 - **16 KB pages.** The bundled libsodium-jni native library for x86_64 is not 16 KB page aligned (lint check `Aligned16KB`).
-- **Large legacy files.** `NearbyService`, `DTNMessageManager`, `AppDatabase`, `DatabaseRepository` and `KeyManager` are over the 400-line limit; new code must not add to them without splitting.
+- **libsodium-jni licence.** NEXA's crypto calls go through libsodium-jni (`org.libsodium.jni`). Its Maven POM and its project LICENSE say GPL-3.0, while most of its source files carry Apache-2.0 headers. The Licences screen shows both and opens both texts. This needs a licence decision: accept GPL-3.0, or move the crypto calls to Lazysodium, which is already bundled.
+- **Unused crypto libraries and no R8.** Lazysodium for Android and JNA are bundled but nothing imports them; JNA is the desktop jar, so the APK also carries its non-Android `jnidispatch` binaries. Release builds are not minified: enabling R8 needs keep rules for the libsodium-jni classes (and for JNA and Lazysodium while they stay) and a check of Tink, which EncryptedSharedPreferences uses.
+- **Large legacy files.** `NearbyService`, `DTNMessageManager`, `AppDatabase` and `DatabaseRepository` (and the test `SessionControllerTest`) are over the 400-line limit; new code must not add to them without splitting.
