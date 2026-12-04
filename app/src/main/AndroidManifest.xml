@@ -77,9 +77,11 @@
             tools:node="remove" />
 
         <!-- play-services-nearby declares this exported Exposure Notifications callback service
-             (guarded by the EXPOSURE_CALLBACK permission). NEXA only uses Nearby Connections. -->
+             (guarded by the EXPOSURE_CALLBACK permission) but doesn't ship its class, hence
+             MissingClass. NEXA only uses Nearby Connections. -->
         <service
             android:name="com.google.android.gms.nearby.exposurenotification.WakeUpService"
+            tools:ignore="MissingClass"
             tools:node="remove" />
 
         <service
