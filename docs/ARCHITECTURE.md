@@ -114,7 +114,7 @@ Unit tests mirror this tree under `app/src/test/java/com/asylo/nexa/`; shared fa
 | `feature/*` | `core/*`, `FeatureDependencies` and `LocalFeatureDependencies` from `di/` | `data`, `shell`, `service`, `NexaApp`, `AppModule` |
 | `data/*` | `core/domain`, Android, Play Services, libsodium | `feature`, `shell`, `service`, `di`, `NexaApp` |
 | `shell/` | `core/*`, the feature entry points, `di/` | `data` (concrete data classes are reached only through `AppModule`, in `NexaAppMeshHost`) |
-| `service/` | `core/*`, `di/AppModule` | `feature`, `data` |
+| `service/` | `core/*`, `AppModule` | `feature`, `data` |
 | `di/` | `core/domain`, `data`, `shell` (it builds `NexaMeshController` with `NexaAppMeshHost`) | `feature` |
 
 App-level values such as the device ID and the active owner reach `data` through constructor lambdas (see the `NearbyService` and `SessionController` constructors in `AppModule`).

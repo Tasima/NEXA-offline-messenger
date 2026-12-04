@@ -30,7 +30,7 @@ Contrast ratios are WCAG ratios measured by `ContrastTest` (`app/src/test/java/c
 | `OnPrimary` | `#0A0A0C` | Label on Primary | 5.82 (white would be 3.40, failing) |
 | `PrimaryContainer` | `#2A3140` | Outgoing bubble | OnSurface 10.66, Muted 4.55 |
 | `InversePrimary` | `#4A5874` | M3 `inversePrimary` | — |
-| `Secondary` / `SecondaryContainer` | `#8A93A6` / `#24282F` | Navigation indicator | — |
+| `Secondary` / `SecondaryContainer` | `#8A93A6` / `#24282F` | M3 `secondary`; the container is the navigation indicator | — |
 | `NeonBlue` | `#00D4FF` | Standard accent: Standard onboarding button, own-identity marker | on Black 11.17; Black label 11.17 |
 | `NeonBlueContainer` | `#08303A` | Standard identity chip | — |
 | `GhostViolet` | `#A58CE0` | Ghost accent: Ghost button, Ghost marker and avatar ring; M3 `tertiary` | on Black 7.00; Black label 7.00; on SurfaceElevated 6.14 |
