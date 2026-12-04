@@ -2,8 +2,11 @@ package com.asylo.nexa.feature.about
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -79,17 +82,48 @@ class AboutScreensTest {
     }
 
     @Test
-    fun licence_rows_point_to_the_licence_text_and_source() {
+    fun licence_rows_show_the_notice_full_text_button_and_source() {
         rule.setContent { NexaTheme(reducedMotion = true) { LicensesScreen(onBack = {}) } }
         val list = rule.onNode(hasScrollAction())
         list.performScrollToNode(hasText("Lazysodium for Android"))
         rule.onNodeWithText("Lazysodium for Android").performClick()
-        rule.onNodeWithText("Licence text: https://www.mozilla.org/MPL/2.0/").assertExists()
+        rule.onNodeWithText("Copyright (c) Terl Tech Ltd").assertExists()
+        rule.onNodeWithText("Read the Mozilla Public License 2.0").assertExists()
         rule.onNodeWithText("Source code: https://github.com/terl/lazysodium-android").assertExists()
-        list.performScrollToNode(hasText("Licence: Android Software Development Kit License"))
-        rule.onNodeWithText("Licence: Android Software Development Kit License").assertIsDisplayed()
+        list.performScrollToNode(hasText("Google Play services: Nearby Connections"))
+        rule.onNodeWithText("Google Play services: Nearby Connections").performClick()
+        list.performScrollToNode(hasText("Licence terms: https://developer.android.com/studio/terms"))
+        rule.onNodeWithText("Licence: Android Software Development Kit License").assertExists()
+        rule.onNodeWithText("third_party_licenses.txt", substring = true).assertExists()
         rule.onNodeWithText("Google APIs Terms of Service", substring = true).assertDoesNotExist()
     }
+
+    @Test
+    fun the_full_apache_licence_opens_from_the_licences_screen() {
+        rule.setContent { NexaTheme(reducedMotion = true) { LicensesScreen(onBack = {}) } }
+        rule.onNodeWithText("AndroidX and Jetpack Compose").performClick()
+        rule.onNodeWithText("Read the Apache License 2.0").performScrollTo().performClick()
+        rule.waitForText("Apache License Version 2.0, January 2004 http://www.apache.org/licenses/")
+        rule.onNodeWithText("AndroidX and Jetpack Compose: Copyright The Android Open Source Project").assertExists()
+        val text = rule.onNode(hasTestTag(LICENCE_TEXT_TAG))
+        text.performScrollToNode(hasText("END OF TERMS AND CONDITIONS"))
+        rule.onNodeWithText("END OF TERMS AND CONDITIONS").assertIsDisplayed()
+    }
+
+    @Test
+    fun the_licences_list_only_names_bundled_libraries() {
+        rule.setContent { NexaTheme(reducedMotion = true) { LicensesScreen(onBack = {}) } }
+        rule.onNodeWithText("AndroidX and Jetpack Compose").performClick()
+        rule.onNodeWithText("Security (EncryptedSharedPreferences)", substring = true).assertExists()
+        rule.onNodeWithText("View libraries", substring = true).assertDoesNotExist()
+        val list = rule.onNode(hasScrollAction())
+        list.performScrollToNode(hasText("Gson"))
+        list.performScrollToNode(hasText("JSpecify"))
+        rule.onNodeWithText("CircleImageView").assertDoesNotExist()
+    }
+
+    private fun ComposeTestRule.waitForText(text: String) =
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
     @Test
     fun version_label_comes_from_the_package() {
