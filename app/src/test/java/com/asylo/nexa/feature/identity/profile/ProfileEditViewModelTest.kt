@@ -8,8 +8,10 @@ import com.asylo.nexa.core.domain.model.AccountType
 import com.asylo.nexa.core.domain.model.ProfileUpdateResult
 import com.asylo.nexa.core.domain.model.UserEntity
 import com.asylo.nexa.core.domain.model.UsernameCheck
+import com.asylo.nexa.core.domain.util.KeyFingerprint
 import com.asylo.nexa.core.ui.UiText
 import com.asylo.nexa.feature.identity.FakeAccounts
+import com.asylo.nexa.feature.identity.FakeIdentity
 import com.asylo.nexa.feature.identity.FakeImages
 import com.asylo.nexa.feature.identity.FakeNetworking
 import com.asylo.nexa.feature.identity.FakeSession
@@ -51,6 +53,7 @@ class ProfileEditViewModelTest {
     )
     private val networking = FakeNetworking()
     private val images = FakeImages()
+    private val identity = FakeIdentity()
 
     @Before
     fun setUp() {
@@ -65,7 +68,7 @@ class ProfileEditViewModelTest {
     private class Harness(val vm: ProfileEditViewModel, val events: MutableList<ProfileEditEvent>)
 
     private fun TestScope.start(): Harness {
-        val vm = ProfileEditViewModel(session, accounts, networking, images)
+        val vm = ProfileEditViewModel(session, accounts, networking, images, identity, ioDispatcher = dispatcher)
         val events = mutableListOf<ProfileEditEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.events.toList(events) }
@@ -256,6 +259,20 @@ class ProfileEditViewModelTest {
         harness.vm.onAction(ProfileEditAction.ConfirmDiscard)
         runCurrent()
         assertEquals(listOf<ProfileEditEvent>(ProfileEditEvent.Close), harness.events)
+    }
+
+    @Test
+    fun the_avatar_seed_is_this_phones_key_as_on_the_you_tab() = runTest(dispatcher) {
+        val harness = start()
+        assertEquals(KeyFingerprint.of(checkNotNull(identity.publicKey)).hex, harness.vm.state.value.avatarKeyHex)
+    }
+
+    @Test
+    fun without_a_device_key_there_is_no_identicon_seed() = runTest(dispatcher) {
+        identity.publicKey = null
+        val harness = start()
+        assertFalse(harness.vm.state.value.loading)
+        assertEquals(null, harness.vm.state.value.avatarKeyHex)
     }
 
     @Test

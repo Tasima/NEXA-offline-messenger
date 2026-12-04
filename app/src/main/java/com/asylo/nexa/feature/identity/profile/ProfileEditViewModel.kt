@@ -11,13 +11,17 @@ import com.asylo.nexa.core.domain.model.AccountType
 import com.asylo.nexa.core.domain.model.ProfileUpdateResult
 import com.asylo.nexa.core.domain.model.SessionState
 import com.asylo.nexa.core.domain.repository.AccountRepository
+import com.asylo.nexa.core.domain.repository.IdentityRepository
 import com.asylo.nexa.core.domain.repository.NetworkingRepository
 import com.asylo.nexa.core.domain.repository.SessionRepository
+import com.asylo.nexa.core.domain.util.KeyFingerprint
 import com.asylo.nexa.core.domain.util.ProfileUtils
 import com.asylo.nexa.core.domain.util.UsernamePolicy
 import com.asylo.nexa.core.ui.UiText
 import com.asylo.nexa.feature.identity.IdentityImages
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +35,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Edit profile (blueprint 5.17). Ghost accounts get no form ([ProfileEditUiState.isGhost]).
@@ -38,7 +43,8 @@ import kotlinx.coroutines.launch
  * - The username is checked [usernameDebounceMs] after typing stops, excluding the account's own
  *   row; a typed name equal to the current one is [UsernameStatus.Unchanged].
  * - A picked photo goes through [IdentityImages.processPickedPhoto] (256² JPEG 80, off main); the
- *   stored photo is kept when none is picked (there is no "Remove photo").
+ *   stored photo is kept when none is picked (there is no "Remove photo"). Without a photo the
+ *   avatar is the account's identicon, seeded from this phone's key as on the You tab.
  * - Save: `updateCurrentUserProfile`, then `refreshLocalDisplayName` (the advertised name), then
  *   `refreshAccount` (the session's display name).
  */
@@ -47,7 +53,9 @@ class ProfileEditViewModel(
     private val accounts: AccountRepository,
     private val networking: NetworkingRepository,
     private val images: IdentityImages,
+    private val identity: IdentityRepository,
     private val usernameDebounceMs: Long = USERNAME_DEBOUNCE_MS,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
     val username = TextFieldState()
@@ -118,13 +126,19 @@ class ProfileEditViewModel(
         firstName.setTextAndPlaceCursorAtEnd(loaded.firstName)
         lastName.setTextAndPlaceCursorAtEnd(loaded.lastName)
         val photo = user.profilePicture?.takeIf { it.isNotEmpty() }?.let { images.avatar(it) }
+        val avatarKeyHex = deviceKeyHex()
         original.value = loaded
-        form.update { it.copy(loading = false, photo = photo) }
+        form.update { it.copy(loading = false, photo = photo, avatarKeyHex = avatarKeyHex) }
         viewModelScope.launch {
             snapshotFlow { username.text.toString().trim() }
                 .distinctUntilChanged()
                 .collectLatest { checkUsername(it, loaded) }
         }
+    }
+
+    /** The You tab's identicon seed: the fingerprint hex of this phone's public key. */
+    private suspend fun deviceKeyHex(): String? = withContext(ioDispatcher) {
+        runCatching { KeyFingerprint.ofOrNull(identity.getDevicePublicKey())?.hex }.getOrNull()
     }
 
     private suspend fun checkUsername(name: String, orig: Original) {

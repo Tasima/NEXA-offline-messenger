@@ -1,6 +1,8 @@
 package com.asylo.nexa.feature.identity.profile
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.performScrollTo
 import com.asylo.nexa.R
 import com.asylo.nexa.core.designsystem.theme.NexaIdentityMode
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
+import com.asylo.nexa.core.ui.IdenticonKeyHex
 import com.asylo.nexa.core.ui.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -144,11 +147,32 @@ class ProfileScreensTest {
         assertEquals(listOf<Any>(ChangePasswordAction.Submit, "back"), calls)
     }
 
+    private fun recordedAvatarKeys(): List<String> = rule
+        .onAllNodes(SemanticsMatcher.keyIsDefined(IdenticonKeyHex), useUnmergedTree = true)
+        .fetchSemanticsNodes()
+        .map { it.config[IdenticonKeyHex] }
+
+    @Test
+    fun without_a_photo_the_avatar_is_the_accounts_identicon() {
+        setProfile(loaded.copy(avatarKeyHex = KEY_HEX))
+        assertEquals(listOf(KEY_HEX), recordedAvatarKeys())
+    }
+
+    @Test
+    fun a_photo_is_kept_instead_of_the_identicon() {
+        setProfile(loaded.copy(avatarKeyHex = KEY_HEX, photo = ImageBitmap(4, 4)))
+        assertEquals(emptyList<String>(), recordedAvatarKeys())
+    }
+
     @Test
     fun ghost_has_no_password_screen() {
         setPassword(ChangePasswordUiState(isGhost = true), NexaIdentityMode.Ghost)
         rule.onNodeWithText("Not part of Ghost mode").assertIsDisplayed()
         rule.onNodeWithText("A Ghost identity has no password, so there's nothing to change here.").assertIsDisplayed()
         rule.onNodeWithText("Current password").assertDoesNotExist()
+    }
+
+    private companion object {
+        const val KEY_HEX = "0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9"
     }
 }

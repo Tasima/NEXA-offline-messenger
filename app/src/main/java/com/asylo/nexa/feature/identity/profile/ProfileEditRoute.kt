@@ -60,6 +60,7 @@ fun ProfileEditRoute(
                     accounts = features.accountRepository,
                     networking = features.networkingRepository,
                     images = AndroidIdentityImages(context.applicationContext.contentResolver),
+                    identity = features.identityRepository,
                 )
             }
         },
