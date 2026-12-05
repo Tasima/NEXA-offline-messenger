@@ -72,7 +72,7 @@ com/asylo/nexa/
 │   ├── local/                 AppDatabase (SQLiteOpenHelper), queries, SessionManager,
 │   │   │                      UiPreferences, GhostCredentialStore
 │   │   └── entity/            PendingBundleEntity
-│   ├── crypto/                EncryptionService (libsodium), KeyManager
+│   ├── crypto/                EncryptionService (libsodium via SodiumPrimitives/Lazysodium), KeyManager
 │   ├── device/                AndroidDeviceStatusRepository (battery, radios, location)
 │   ├── session/               SessionController, GhostFlow
 │   ├── messaging/             MessagingEngine, MessageCenter, EnhancedMsgHandler, DeliveryMapper,
@@ -116,7 +116,7 @@ Unit tests mirror this tree under `app/src/test/java/com/asylo/nexa/`; shared fa
 | `shell/` | `core/*`, the feature entry points, `di/`, `NexaApp` (in `NexaAppMeshHost`) | `data` (concrete data classes are reached only through `AppModule`, in `NexaAppMeshHost`) |
 | `service/` | `core/*`, `AppModule`, `NexaApp` | `feature`, `data` |
 | `di/` | `core/domain`, `data`, `shell` (it builds `NexaMeshController` with `NexaAppMeshHost`), `NexaApp` | `feature` |
-| `NexaApp` | `di/AppModule`, `service/` (it starts and stops `NexaMessagingService` and asks `ForegroundNotificationPoster` whether a start is needed), `core/domain`, libsodium-jni (to load it) | `feature`, `shell` |
+| `NexaApp` | `di/AppModule`, `service/` (it starts and stops `NexaMessagingService` and asks `ForegroundNotificationPoster` whether a start is needed), `core/domain`, `data/crypto/LazySodiumPrimitives` (to load libsodium) | `feature`, `shell` |
 
 App-level values such as the device ID and the active owner reach `data` through constructor lambdas (see the `NearbyService` and `SessionController` constructors in `AppModule`).
 
@@ -348,7 +348,5 @@ Why backup excludes everything: the key files are encrypted under Keystore keys 
 - **The database is not encrypted.** Messages sit in `nexa_local.db` in app-private storage, and sign-out never deletes them.
 - **Background limits.** Android 15+ stops a dataSync foreground service after its daily limit; the mesh then reports `relay-paused` until the user restarts it.
 - **Not built:** groups (placeholder screen; the wire types exist), attachments, voice, Tor, disappearing messages, message notifications, app lock and duress PIN, full wipe.
-- **16 KB pages.** Lint's `Aligned16KB` warning, kept visible on purpose, flags `x86_64/libsodiumjni.so` from `com.github.joshjdevl.libsodiumjni:libsodium-jni-aar:2.0.2`. Its ELF program headers confirm it: both `PT_LOAD` segments have `p_align` 0x1000 (4 KB) in the x86_64, x86 and armeabi-v7a copies, while the arm64-v8a copy uses 0x10000 (64 KB), which works with 16 KB pages. Only 64-bit ABIs run on 16 KB-page devices, so the gap is x86_64 (16 KB emulator images and x86_64 devices): there libsodium-jni can't load unless Android runs the app in its 16 KB page-size compatibility mode, and although `NexaApp` catches the failure, the device keys and the mesh's encryption core can't be set up. It also matters for release: Google Play requires apps that target Android 15 (API 35) or higher, as NEXA does, to support 16 KB pages on 64-bit devices, and from 1 February 2027 Play won't release an update that doesn't. So the 2.0 build as it stands can't be published as a Play update from that date. Every other native library (Lazysodium's `libsodium.so`, AndroidX's `libandroidx.graphics.path.so`) is 16 KB aligned in all four ABIs, and the APK stores each `.so` uncompressed at a 16 KB-aligned offset. The fix is a libsodium-jni build linked with `-z max-page-size=16384`, or moving the crypto calls to Lazysodium (which would also settle the licence question below). Until one of those lands, a Play release can leave x86_64 out (`defaultConfig { ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86") } }`), which drops x86_64 devices.
-- **libsodium-jni licence.** NEXA's crypto calls go through libsodium-jni (`org.libsodium.jni`). Its Maven POM and its project LICENSE say GPL-3.0, while most of its source files carry Apache-2.0 headers. The Licences screen shows both and opens both texts. This needs a licence decision: accept GPL-3.0, or move the crypto calls to Lazysodium, which is already bundled.
-- **Unused crypto libraries and no R8.** Lazysodium for Android and JNA are bundled but nothing imports them; JNA is the desktop jar, so the APK also carries its non-Android `jnidispatch` binaries. Release builds are not minified: enabling R8 needs keep rules for the libsodium-jni classes (and for JNA and Lazysodium while they stay) and a check of Tink, which EncryptedSharedPreferences uses.
+- **No R8.** Release builds are not minified: enabling R8 needs keep rules for JNA and Lazysodium (JNA registers native methods by reflection) and a check of Tink, which EncryptedSharedPreferences uses.
 - **Large legacy files.** `NearbyService`, `DTNMessageManager`, `AppDatabase` and `DatabaseRepository` (and the test `SessionControllerTest`) are over the 400-line limit; new code must not add to them without splitting.

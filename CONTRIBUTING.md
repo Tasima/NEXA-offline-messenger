@@ -82,7 +82,7 @@ Each screen has a Route, a Screen, a ViewModel and a UiState file; [ARCHITECTURE
 - **Use fakes, not mocks.** There is no mocking library. Use `FakeFeatureDependencies` (`app/src/test/java/com/asylo/nexa/testing/`) and the per-area fakes next to the tests (`ChatFakes`, `NearbyFakes`, `IdentityFakes`, `OnboardingFakes`, `TrustFakes`, `ShellFakes`, `SessionFakes`, `MessagingFakes`, `FakeIdentity`). Extend a fake when an interface grows.
 - **Pure logic** (mappers, rules, ViewModels) is tested with plain JUnit 4 and `kotlinx-coroutines-test` (`runTest`, a test dispatcher set as Main).
 - **Screens and anything needing Android** run under Robolectric with `@RunWith(AndroidJUnit4::class)` and `@Config(sdk = [36])`. Screen tests use `createComposeRule()` and usually a phone-sized qualifier, `@Config(sdk = [36], qualifiers = "w411dp-h891dp")`.
-- **Never load libsodium in a JVM test.** `NexaApp` and `AppModule` load it, so a Robolectric test that needs a `Context` uses `@Config(sdk = [36], application = Application::class)`, and crypto code is tested through its seams (`OutboundTransport`, `ConversationStore`, the `IdentityRepository` fakes).
+- **Never load libsodium in a JVM test.** `NexaApp` and `AppModule` load it, so a Robolectric test that needs a `Context` uses `@Config(sdk = [36], application = Application::class)`, and crypto code is tested through its seams (`SodiumPrimitives`, `OutboundTransport`, `ConversationStore`, the `IdentityRepository` fakes). The real libsodium bytes are pinned by the instrumented `SodiumCompatibilityTest`.
 - **No IDs in logs.** No device, peer, endpoint, group or account ID, no name and no message text in a log call or an exception message. Data-layer classes log through `DataLog`. `IdentityFreeLogsTest` and `NearbyServiceLoggingTest` fail the build if this slips.
 - **Contracts are pinned.** Changing the manifest, backup rules, database, preference files or wire formats breaks `ManifestContractTest` and the data tests on purpose; see the contracts in [ARCHITECTURE.md](docs/ARCHITECTURE.md#contracts) before touching any of them.
 - Tests mirror the main package tree under `app/src/test/java/com/asylo/nexa/`.
@@ -96,7 +96,7 @@ The gate every change must pass:
 ./gradlew :app:assembleRelease
 ```
 
-Lint runs without a baseline. It must report no errors, and the only warning it may report is `Aligned16KB` for libsodium-jni (a known limitation that stays visible on purpose). Fix any other warning in code. Don't add a baseline; a `tools:ignore` or `@Suppress` needs a comment saying why (like the `MissingClass` on the `WakeUpService` the manifest removes). `GradleDependency`, `NewerVersionAvailable`, `AndroidGradlePluginVersion` and `OldTargetApi` are turned off in the `lint` block of `app/build.gradle.kts`, because the versions and targetSdk 36 are pinned on purpose; upgrading them is its own tested change.
+Lint runs without a baseline. It must report no errors and no warnings; fix a warning in code. That includes `Aligned16KB`: every native library must stay 16 KB aligned, so check a new native dependency before adding it. Don't add a baseline; a `tools:ignore` or `@Suppress` needs a comment saying why (like the `MissingClass` on the `WakeUpService` the manifest removes). `GradleDependency`, `NewerVersionAvailable`, `AndroidGradlePluginVersion` and `OldTargetApi` are turned off in the `lint` block of `app/build.gradle.kts`, because the versions and targetSdk 36 are pinned on purpose; upgrading them is its own tested change.
 
 On a machine with little memory, add:
 

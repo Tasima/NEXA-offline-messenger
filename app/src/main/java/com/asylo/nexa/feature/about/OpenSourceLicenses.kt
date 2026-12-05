@@ -15,7 +15,6 @@ enum class LicenceText(@param:RawRes val raw: Int, @param:StringRes val title: I
     Mpl2(R.raw.licence_mpl_2_0, R.string.licenses_mpl2),
     IscLibsodium(R.raw.licence_isc_libsodium, R.string.licenses_isc),
     Lgpl21(R.raw.licence_lgpl_2_1, R.string.licenses_lgpl21),
-    Gpl3(R.raw.licence_gpl_3_0, R.string.licenses_gpl3),
 }
 
 /**
@@ -46,8 +45,7 @@ private fun apache(
  * Every library of the release runtime classpath (`:app:dependencies --configuration
  * releaseRuntimeClasspath`), with AndroidX and Kotlin/kotlinx grouped under their shared licence,
  * plus the Material Symbols drawables. Licences come from each library's POM; copyright holders
- * from its source headers or POM developers. Where they disagree, the row says so
- * (libsodium-jni: GPL-3.0 POM and project LICENSE, Apache-2.0 source headers). Play services
+ * from its source headers or POM developers; where they disagree, the row says so. Play services
  * are closed source under the Android SDK licence; their AARs keep their third-party notices in a
  * root third_party_licenses.txt that the Android build doesn't package, so the row says where
  * they are. Update this list, and the notices in res/raw, whenever a dependency changes.
@@ -79,11 +77,6 @@ val OpenSourceLicenses: List<LicenseEntry> = listOf(
         R.string.licenses_libsodium_name, R.string.licenses_libsodium_body, R.string.licenses_isc,
         R.string.licenses_libsodium_copyright, listOf(LicenceText.IscLibsodium),
         sourceUrls = listOf("https://github.com/jedisct1/libsodium"),
-    ),
-    LicenseEntry(
-        R.string.licenses_libsodium_jni_name, R.string.licenses_libsodium_jni_body, R.string.licenses_libsodium_jni_licence,
-        copyright = null, texts = listOf(LicenceText.Gpl3, LicenceText.Apache2),
-        sourceUrls = listOf("https://github.com/joshjdevl/libsodium-jni"),
     ),
     LicenseEntry(
         R.string.licenses_lazysodium_name, R.string.licenses_lazysodium_body, R.string.licenses_mpl2,

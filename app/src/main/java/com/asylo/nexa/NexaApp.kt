@@ -6,6 +6,7 @@ package com.asylo.nexa
 import com.asylo.nexa.core.domain.model.MessagingSecurityMode
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.core.domain.util.ProfileUtils
+import com.asylo.nexa.data.crypto.LazySodiumPrimitives
 import com.asylo.nexa.di.AppModule
 import com.asylo.nexa.service.ForegroundNotificationPoster
 import com.asylo.nexa.service.NexaMessagingService
@@ -15,7 +16,6 @@ import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.libsodium.jni.NaCl
 import java.util.UUID
 
 class NexaApp : Application() {
@@ -63,7 +63,7 @@ class NexaApp : Application() {
     override fun onCreate() {
         super.onCreate()
         try {
-            NaCl.sodium()
+            LazySodiumPrimitives.load()
         } catch (t: Throwable) {
             Log.e(TAG, "libsodium failed to load", t)
         }

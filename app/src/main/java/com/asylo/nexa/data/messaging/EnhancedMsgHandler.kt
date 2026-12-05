@@ -7,12 +7,12 @@ import com.asylo.nexa.core.domain.model.MessageEntity
 import com.asylo.nexa.core.domain.model.PeerVisibility
 import com.asylo.nexa.data.crypto.EncryptionService
 import com.asylo.nexa.data.crypto.KeyManager
+import com.asylo.nexa.data.crypto.SodiumSizes
 import com.asylo.nexa.data.network.dtn.DTNBundle
 import com.asylo.nexa.data.network.dtn.DTNMessageManager
 import com.asylo.nexa.data.network.dtn.MessageMode
 import android.util.Log
 import com.google.android.gms.nearby.connection.Payload
-import org.libsodium.jni.Sodium
 
 class EnhancedMsgHandler(
     private val dtnManager: DTNMessageManager,
@@ -24,7 +24,7 @@ class EnhancedMsgHandler(
         private const val TAG = "EnhancedMsgHandler"
     }
 
-    private val nonceSize = Sodium.crypto_secretbox_noncebytes()
+    private val nonceSize = SodiumSizes.SECRETBOX_NONCEBYTES
 
     private val myPrivateKey: ByteArray
 
@@ -67,7 +67,7 @@ class EnhancedMsgHandler(
                 return null
             }
             // Tasima: shared key gives us sealed boxes without redoing handshakes per message.
-            val nonce = ByteArray(nonceSize).also { Sodium.randombytes_buf(it, it.size) }
+            val nonce = encryptionService.generateNonce()
             val encryptedContent = encryptionService.encryptMessage(plaintext, nonce, sharedKey)
             val encryptedPayload = Payload.fromBytes(nonce + encryptedContent)
             val bundleId = dtnManager.sendP2PMessage(

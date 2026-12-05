@@ -4,6 +4,7 @@ package com.asylo.nexa.data.crypto
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,8 +20,10 @@ import org.junit.runner.RunWith
  * - libsodium's own reference vectors (test/default/box.c and secretbox.c, libsodium 1.0.20):
  *   Alice's secret key and Bob's public key give the `crypto_box_beforenm` key `firstkey`, and
  *   secretbox under it gives a known ciphertext.
- * - A Trusted-only frame (`nonce || secretbox`, as EnhancedMsgHandler sends it), made on the
- *   emulator by the libsodium-jni code.
+ * - A Trusted-only frame (`nonce || secretbox`, as EnhancedMsgHandler sends it) and an Argon2id
+ *   password hash, both made on the emulator by the libsodium-jni code. (Its own verifyPassword
+ *   rejected that hash: it passed the hash to libsodium without a terminating NUL. Nothing in the
+ *   app calls it; the hash format is the same, and the current verifyPassword accepts it.)
  *
  * secretbox and beforenm are deterministic, so old code == vectors == new code means the two
  * produce the same bytes: a ciphertext from an older NEXA on the mesh decrypts here, a ciphertext
@@ -64,6 +67,12 @@ class SodiumCompatibilityTest {
         ciphertext[ciphertext.size - 1] = (ciphertext.last().toInt() xor 1).toByte()
         val failure = runCatching { service.decryptMessage(ciphertext, FRAME_NONCE, FRAME_KEY) }.exceptionOrNull()
         assertTrue(failure is RuntimeException)
+    }
+
+    @Test
+    fun a_password_hash_made_by_the_old_code_verifies() {
+        assertTrue(service.verifyPassword(OLD_PASSWORD, OLD_PASSWORD_HASH))
+        assertFalse(service.verifyPassword("not-the-password", OLD_PASSWORD_HASH))
     }
 
     @Test
@@ -128,5 +137,8 @@ class SodiumCompatibilityTest {
             "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7e59b44c518da6a93f7ca8b04208eff0578d0ef5ba2118edc",
             "120658249bd817b274edb5cd4de47a05102a738038169c72aa8e66cb40281805922e13456e8c6cd082874965be9c64",
         )
+        const val OLD_PASSWORD = "nexa-compat-test-password"
+        const val OLD_PASSWORD_HASH =
+            "\$argon2id\$v=19\$m=262144,t=3,p=1\$y9jUl+2p1DLYYGzPDTKNmg\$OhR6DDTlfjiKlCuFv05vJJlVbmJIr1NKbZQlLo4NSM8"
     }
 }

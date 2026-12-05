@@ -39,10 +39,8 @@
     <string name="licenses_isc" translatable="false">ISC License</string>
     <string name="licenses_mpl2" translatable="false">Mozilla Public License 2.0</string>
     <string name="licenses_lgpl21" translatable="false">GNU Lesser General Public License 2.1</string>
-    <string name="licenses_gpl3" translatable="false">GNU General Public License 3.0</string>
     <string name="licenses_apache2_or_lgpl" translatable="false">Apache License 2.0 or LGPL 2.1 or later</string>
     <string name="licenses_android_sdk" translatable="false">Android Software Development Kit License</string>
-    <string name="licenses_libsodium_jni_licence" translatable="false">GNU GPL 3.0 (project); Apache License 2.0 (source file headers)</string>
     <string name="licenses_text_label">Licence terms: %1$s</string>
     <string name="licenses_source_label">Source code: %1$s</string>
     <string name="licenses_androidx_name" translatable="false">AndroidX and Jetpack Compose</string>
@@ -75,12 +73,10 @@
     <string name="licenses_zxing_embedded_body">The camera QR scanner. By JourneyApps.</string>
     <string name="licenses_zxing_embedded_copyright" translatable="false">Copyright ZXing authors and Journey Mobile, Inc.</string>
     <string name="licenses_libsodium_name" translatable="false">libsodium</string>
-    <string name="licenses_libsodium_body">The cryptography library behind encrypted messages and device keys. By Frank Denis. NEXA includes version 1.0.20 (inside Lazysodium) and version 1.0.17 (inside libsodium-jni).</string>
-    <string name="licenses_libsodium_copyright" translatable="false">Copyright (c) 2013-2024 and 2013-2019 Frank Denis</string>
-    <string name="licenses_libsodium_jni_name" translatable="false">libsodium-jni</string>
-    <string name="licenses_libsodium_jni_body">Java bindings for libsodium, used to load it on Android. Its project licence and its Maven package say GNU GPL 3.0, but most of its Java files say Apache License 2.0. Both texts are below.</string>
+    <string name="licenses_libsodium_body">The cryptography library behind encrypted messages and device keys. By Frank Denis. NEXA includes version 1.0.20, inside Lazysodium.</string>
+    <string name="licenses_libsodium_copyright" translatable="false">Copyright (c) 2013-2024 Frank Denis</string>
     <string name="licenses_lazysodium_name" translatable="false">Lazysodium for Android</string>
-    <string name="licenses_lazysodium_body">Java bindings for libsodium. By Terl Tech.</string>
+    <string name="licenses_lazysodium_body">Java bindings for libsodium, used for encrypted messages and device keys. By Terl Tech.</string>
     <string name="licenses_lazysodium_copyright" translatable="false">Copyright (c) Terl Tech Ltd</string>
     <string name="licenses_jna_name" translatable="false">Java Native Access (JNA)</string>
     <string name="licenses_jna_body">Native library access used by Lazysodium.</string>

@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.asylo.nexa.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,16 +33,13 @@ class OpenSourceLicensesTest {
         assertTrue(lgpl.contains("GNU LESSER GENERAL PUBLIC LICENSE"))
         assertTrue(lgpl.contains("Version 2.1, February 1999"))
         assertTrue(lgpl.contains("END OF TERMS AND CONDITIONS"))
-        val gpl = raw(LicenceText.Gpl3)
-        assertTrue(gpl.contains("Version 3, 29 June 2007"))
-        assertTrue(gpl.contains("END OF TERMS AND CONDITIONS"))
     }
 
     @Test
-    fun isc_text_carries_both_libsodium_copyright_notices_and_the_permission_notice() {
+    fun isc_text_carries_the_libsodium_copyright_notice_and_the_permission_notice() {
         val isc = raw(LicenceText.IscLibsodium)
         assertTrue(isc.contains("libsodium 1.0.20:\nCopyright (c) 2013-2024\nFrank Denis <j at pureftpd dot org>"))
-        assertTrue(isc.contains("libsodium 1.0.17:\nCopyright (c) 2013-2019\nFrank Denis <j at pureftpd dot org>"))
+        assertFalse(isc.contains("1.0.17"))
         assertTrue(isc.contains("provided that the above\ncopyright notice and this permission notice appear in all copies."))
     }
 
@@ -63,10 +61,12 @@ class OpenSourceLicensesTest {
     }
 
     @Test
-    fun libsodium_jni_shows_both_licences_it_claims() {
-        val entry = OpenSourceLicenses.single { it.name == R.string.licenses_libsodium_jni_name }
-        assertEquals(listOf(LicenceText.Gpl3, LicenceText.Apache2), entry.texts)
-        assertTrue(raw(LicenceText.Gpl3).startsWith("GNU General Public License 3.0: libsodium-jni"))
+    fun libsodium_comes_through_lazysodium_and_jna_and_no_text_is_the_gpl() {
+        val names = OpenSourceLicenses.map { context.getString(it.name) }
+        assertTrue(names.containsAll(listOf("libsodium", "Lazysodium for Android", "Java Native Access (JNA)")))
+        assertFalse(names.contains("libsodium-jni"))
+        assertEquals(listOf(LicenceText.Mpl2), OpenSourceLicenses.single { it.name == R.string.licenses_lazysodium_name }.texts)
+        LicenceText.entries.forEach { assertFalse(it.name, raw(it).contains("GNU GENERAL PUBLIC LICENSE\n")) }
     }
 
     @Test
