@@ -31,8 +31,8 @@ import kotlinx.coroutines.withContext
 internal const val LICENCE_TEXT_TAG = "licence_text"
 
 /**
- * The full [text], read off the main thread and shown one paragraph per item so the 35 KB GPL
- * text stays cheap to lay out. No route of its own: it opens over Licences, like the protection
+ * The full [text], read off the main thread and shown one paragraph per item so the longest
+ * licence texts stay cheap to lay out. No route of its own: it opens over Licences, like the protection
  * sheet over About.
  */
 @OptIn(ExperimentalMaterial3Api::class)

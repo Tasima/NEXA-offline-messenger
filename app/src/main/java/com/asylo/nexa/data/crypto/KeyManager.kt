@@ -10,7 +10,6 @@ import android.util.Log
 import androidx.core.content.edit
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
-import org.libsodium.jni.Sodium
 import java.util.concurrent.ConcurrentHashMap
 
 /**

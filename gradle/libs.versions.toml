@@ -16,7 +16,6 @@ zxingCore = "3.5.3"
 securityCrypto = "1.1.0-alpha06"     # do not bump: nexa_secure_keys storage contract
 lazysodium = "5.2.0"
 jna = "5.17.0"
-libsodiumJni = "2.0.2"
 junit = "4.13.2"
 orgJson = "20240303"
 robolectric = "4.18.1"
@@ -53,7 +52,6 @@ zxing-android-embedded = { module = "com.journeyapps:zxing-android-embedded", ve
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxingCore" }
 lazysodium-android = { module = "com.goterl:lazysodium-android", version.ref = "lazysodium" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
-libsodium-jni-aar = { module = "com.github.joshjdevl.libsodiumjni:libsodium-jni-aar", version.ref = "libsodiumJni" }
 junit = { module = "junit:junit", version.ref = "junit" }
 org-json = { module = "org.json:json", version.ref = "orgJson" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }

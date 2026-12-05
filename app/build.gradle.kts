@@ -44,6 +44,11 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        jniLibs {
+            // JNA's AAR also has armeabi, mips and mips64 builds; NEXA ships the four ABIs the
+            // rest of its native code (libsodium, AndroidX) has.
+            excludes += setOf("lib/armeabi/**", "lib/mips/**", "lib/mips64/**")
+        }
     }
 
     lint {
@@ -95,9 +100,11 @@ dependencies {
     implementation(libs.zxing.android.embedded)
     implementation(libs.zxing.core)
     implementation(libs.androidx.security.crypto)
-    implementation(libs.lazysodium.android)
-    implementation(libs.jna)
-    implementation(libs.libsodium.jni.aar)
+    // libsodium through Lazysodium. Both as AARs, as Lazysodium documents: JNA's AAR carries the
+    // Android libjnidispatch.so (its jar has only desktop binaries), and the artifact-only
+    // notation keeps Lazysodium from pulling the JNA jar in beside it.
+    implementation(variantOf(libs.lazysodium.android) { artifactType("aar") })
+    implementation(variantOf(libs.jna) { artifactType("aar") })
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)

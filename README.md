@@ -55,7 +55,7 @@ These are not built. Some appear in the app as "Soon" or "Not available" so nobo
 | Java target | 17 |
 | Phones | Two or more Android 7.0+ phones with Google Play services to try messaging |
 
-The current version is 2.0 (`versionCode` 2); About shows it as "NEXA 2.0 (2)". Before publishing it on Google Play, read the 16 KB page-size limitation in [Known limitations](docs/ARCHITECTURE.md#known-limitations): its x86_64 libsodium-jni library is not 16 KB aligned.
+The current version is 2.0 (`versionCode` 2); About shows it as "NEXA 2.0 (2)".
 
 The UI is Jetpack Compose with Material 3 (Compose BOM 2026.12.00) and Navigation 3. Library versions live in `gradle/libs.versions.toml`.
 
@@ -101,7 +101,7 @@ The same in PowerShell, on one line with each property quoted:
 .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug "-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" "-Pkotlin.compiler.execution.strategy=in-process"
 ```
 
-Lint runs without a baseline and must report no errors. The version checks `GradleDependency`, `NewerVersionAvailable`, `AndroidGradlePluginVersion` and `OldTargetApi` are turned off in `app/build.gradle.kts` because the toolchain, the libraries and targetSdk 36 are pinned on purpose. The one expected warning is `Aligned16KB` for libsodium-jni (see [Known limitations](docs/ARCHITECTURE.md#known-limitations)); any other warning is fixed in code.
+Lint runs without a baseline and must report no errors. The version checks `GradleDependency`, `NewerVersionAvailable`, `AndroidGradlePluginVersion` and `OldTargetApi` are turned off in `app/build.gradle.kts` because the toolchain, the libraries and targetSdk 36 are pinned on purpose. It must report no warnings either; a warning is fixed in code.
 
 Changes to screens or the shell also run the instrumented tests (below). See [CONTRIBUTING.md](CONTRIBUTING.md) for the rest of the rules.
 
@@ -172,4 +172,4 @@ What it does not do (About, "How NEXA protects you", covers all but the advertis
 
 ## Licence
 
-NEXA is licensed under the Apache License 2.0; see [LICENSE](LICENSE). The libraries and icons it ships with are listed in the app under About, Open-source licences, with copyright notices and licence texts where the app can ship them (the Android SDK terms that cover Play services are linked, not included). One of them, libsodium-jni, declares GPL-3.0 in its POM and project licence; see [Known limitations](docs/ARCHITECTURE.md#known-limitations).
+NEXA is licensed under the Apache License 2.0; see [LICENSE](LICENSE). The libraries and icons it ships with are listed in the app under About, Open-source licences, with copyright notices and licence texts where the app can ship them (the Android SDK terms that cover Play services are linked, not included).

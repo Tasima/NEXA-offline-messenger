@@ -3,31 +3,28 @@
 // Date: 2025-08-21
 package com.asylo.nexa.data.crypto
 
-import org.libsodium.jni.NaCl
-import org.libsodium.jni.Sodium
-import org.libsodium.jni.SodiumJNI
-
 /*
 APP-LEVEL E2EE
-USE LIBSODIUM
+USE LIBSODIUM (Lazysodium for Android, through [SodiumPrimitives])
 GENERATE AND STORE USER KEYPAIR
 ENCRYPT AND DECRYPT METHODS
  */
 
-class EncryptionService {
-
-    init {
-        // Initialize libsodium
-        NaCl.sodium()
-    }
+/**
+ * libsodium's box, secretbox and pwhash, with size checks. The bytes are pinned by
+ * SodiumCompatibilityTest (instrumented) and must not change: stored keys, the Trusted-only wire
+ * frame and older NEXA versions on the mesh depend on them. [primitives] is the native seam; JVM
+ * tests pass a fake. Native libsodium loads on first use, not when this is built.
+ */
+class EncryptionService(private val primitives: SodiumPrimitives = LazySodiumPrimitives) {
 
     // generateKeyPair: creates a libsodium key pair for asymmetric operations.
     fun generateKeyPair(): Pair<ByteArray, ByteArray> {
         // Tasima: libsodium handles seeding; we just surface pair to upstream managers.
-        val publicKey = ByteArray(Sodium.crypto_box_publickeybytes())
-        val privateKey = ByteArray(Sodium.crypto_box_secretkeybytes())
+        val publicKey = ByteArray(SodiumSizes.BOX_PUBLICKEYBYTES)
+        val privateKey = ByteArray(SodiumSizes.BOX_SECRETKEYBYTES)
 
-        val result = Sodium.crypto_box_keypair(publicKey, privateKey)
+        val result = primitives.boxKeypair(publicKey, privateKey)
 
         if (result != 0) {
             throw RuntimeException("Keypair generation failed")
@@ -42,19 +39,17 @@ class EncryptionService {
             throw IllegalArgumentException("Content cannot be null or empty")
         }
 
-        if (nonce.size != Sodium.crypto_secretbox_noncebytes()) {
-            throw IllegalArgumentException("Invalid nonce size. Expected ${Sodium.crypto_secretbox_noncebytes()}, got ${nonce.size}")
+        if (nonce.size != SodiumSizes.SECRETBOX_NONCEBYTES) {
+            throw IllegalArgumentException("Invalid nonce size. Expected ${SodiumSizes.SECRETBOX_NONCEBYTES}, got ${nonce.size}")
         }
 
-        if (key.size != Sodium.crypto_secretbox_keybytes()) {
-            throw IllegalArgumentException("Invalid key size. Expected ${Sodium.crypto_secretbox_keybytes()}, got ${key.size}")
+        if (key.size != SodiumSizes.SECRETBOX_KEYBYTES) {
+            throw IllegalArgumentException("Invalid key size. Expected ${SodiumSizes.SECRETBOX_KEYBYTES}, got ${key.size}")
         }
 
-        val cipherText = ByteArray(content.size + Sodium.crypto_secretbox_macbytes())
+        val cipherText = ByteArray(content.size + SodiumSizes.SECRETBOX_MACBYTES)
 
-        val result = Sodium.crypto_secretbox_easy(
-            cipherText, content, content.size, nonce, key
-        )
+        val result = primitives.secretboxEasy(cipherText, content, nonce, key)
 
         if (result != 0) {
             throw RuntimeException("Encryption failed in crypto_secretbox_easy()")
@@ -69,23 +64,21 @@ class EncryptionService {
             throw IllegalArgumentException("Cipher cannot be empty")
         }
 
-        if (cipher.size < Sodium.crypto_secretbox_macbytes()) {
+        if (cipher.size < SodiumSizes.SECRETBOX_MACBYTES) {
             throw IllegalArgumentException("Cipher too short to contain valid encrypted data")
         }
 
-        if (nonce.size != Sodium.crypto_secretbox_noncebytes()) {
-            throw IllegalArgumentException("Invalid nonce size. Expected ${Sodium.crypto_secretbox_noncebytes()}, got ${nonce.size}")
+        if (nonce.size != SodiumSizes.SECRETBOX_NONCEBYTES) {
+            throw IllegalArgumentException("Invalid nonce size. Expected ${SodiumSizes.SECRETBOX_NONCEBYTES}, got ${nonce.size}")
         }
 
-        if (key.size != Sodium.crypto_secretbox_keybytes()) {
-            throw IllegalArgumentException("Invalid key size. Expected ${Sodium.crypto_secretbox_keybytes()}, got ${key.size}")
+        if (key.size != SodiumSizes.SECRETBOX_KEYBYTES) {
+            throw IllegalArgumentException("Invalid key size. Expected ${SodiumSizes.SECRETBOX_KEYBYTES}, got ${key.size}")
         }
 
-        val decrypted = ByteArray(cipher.size - Sodium.crypto_secretbox_macbytes())
+        val decrypted = ByteArray(cipher.size - SodiumSizes.SECRETBOX_MACBYTES)
 
-        val result = Sodium.crypto_secretbox_open_easy(
-            decrypted, cipher, cipher.size, nonce, key
-        )
+        val result = primitives.secretboxOpenEasy(decrypted, cipher, nonce, key)
 
         if (result != 0) {
             throw RuntimeException("Decryption failed - invalid key, nonce, or corrupted data")
@@ -100,15 +93,15 @@ class EncryptionService {
             throw IllegalArgumentException("Content cannot be empty")
         }
 
-        if (nonce.size != Sodium.crypto_box_noncebytes()) {
-            throw IllegalArgumentException("Invalid nonce size. Expected ${Sodium.crypto_box_noncebytes()}, got ${nonce.size}")
+        if (nonce.size != SodiumSizes.BOX_NONCEBYTES) {
+            throw IllegalArgumentException("Invalid nonce size. Expected ${SodiumSizes.BOX_NONCEBYTES}, got ${nonce.size}")
         }
 
-        val cipherText = ByteArray(content.size + Sodium.crypto_box_macbytes())
+        requireBoxKeys(recipientPublicKey, senderPrivateKey)
 
-        val result = Sodium.crypto_box_easy(
-            cipherText, content, content.size, nonce, recipientPublicKey, senderPrivateKey
-        )
+        val cipherText = ByteArray(content.size + SodiumSizes.BOX_MACBYTES)
+
+        val result = primitives.boxEasy(cipherText, content, nonce, recipientPublicKey, senderPrivateKey)
 
         if (result != 0) {
             throw RuntimeException("Asymmetric encryption failed")
@@ -123,15 +116,19 @@ class EncryptionService {
             throw IllegalArgumentException("Cipher cannot be empty")
         }
 
-        if (cipher.size < Sodium.crypto_box_macbytes()) {
+        if (cipher.size < SodiumSizes.BOX_MACBYTES) {
             throw IllegalArgumentException("Cipher too short to contain valid encrypted data")
         }
 
-        val decrypted = ByteArray(cipher.size - Sodium.crypto_box_macbytes())
+        if (nonce.size != SodiumSizes.BOX_NONCEBYTES) {
+            throw IllegalArgumentException("Invalid nonce size. Expected ${SodiumSizes.BOX_NONCEBYTES}, got ${nonce.size}")
+        }
 
-        val result = Sodium.crypto_box_open_easy(
-            decrypted, cipher, cipher.size, nonce, senderPublicKey, recipientPrivateKey
-        )
+        requireBoxKeys(senderPublicKey, recipientPrivateKey)
+
+        val decrypted = ByteArray(cipher.size - SodiumSizes.BOX_MACBYTES)
+
+        val result = primitives.boxOpenEasy(decrypted, cipher, nonce, senderPublicKey, recipientPrivateKey)
 
         if (result != 0) {
             throw RuntimeException("Asymmetric decryption failed")
@@ -140,39 +137,49 @@ class EncryptionService {
         return decrypted
     }
 
+    // requireBoxKeys: native code reads exactly 32 bytes from each key, so shorter arrays are refused.
+    private fun requireBoxKeys(publicKey: ByteArray, secretKey: ByteArray) {
+        if (publicKey.size != SodiumSizes.BOX_PUBLICKEYBYTES) {
+            throw IllegalArgumentException("Public key must be ${SodiumSizes.BOX_PUBLICKEYBYTES} bytes")
+        }
+        if (secretKey.size != SodiumSizes.BOX_SECRETKEYBYTES) {
+            throw IllegalArgumentException("Private key must be ${SodiumSizes.BOX_SECRETKEYBYTES} bytes")
+        }
+    }
+
     // generateRandomBytes: returns secure random bytes of the requested size.
     fun generateRandomBytes(size: Int): ByteArray {
         val bytes = ByteArray(size)
-        Sodium.randombytes_buf(bytes, size)
+        primitives.randomBytes(bytes)
         return bytes
     }
 
     // generateSymmetricKey: produces a random key sized for secretbox encryption.
     fun generateSymmetricKey(): ByteArray {
-        return generateRandomBytes(Sodium.crypto_secretbox_keybytes())
+        return generateRandomBytes(SodiumSizes.SECRETBOX_KEYBYTES)
     }
 
     // generateNonce: creates a nonce suitable for secretbox operations.
     fun generateNonce(): ByteArray {
-        return generateRandomBytes(Sodium.crypto_secretbox_noncebytes())
+        return generateRandomBytes(SodiumSizes.SECRETBOX_NONCEBYTES)
     }
 
     // generateAsymmetricNonce: creates a nonce sized for crypto_box exchanges.
     fun generateAsymmetricNonce(): ByteArray {
-        return generateRandomBytes(Sodium.crypto_box_noncebytes())
+        return generateRandomBytes(SodiumSizes.BOX_NONCEBYTES)
     }
 
     // deriveSharedKey: runs crypto_box_beforenm to produce shared secret for trusted peers.
-fun deriveSharedKey(peerPublicKey: ByteArray, myPrivateKey: ByteArray): ByteArray {
-        if (peerPublicKey.size != Sodium.crypto_box_publickeybytes()) {
-            throw IllegalArgumentException("Peer public key must be ${Sodium.crypto_box_publickeybytes()} bytes")
+    fun deriveSharedKey(peerPublicKey: ByteArray, myPrivateKey: ByteArray): ByteArray {
+        if (peerPublicKey.size != SodiumSizes.BOX_PUBLICKEYBYTES) {
+            throw IllegalArgumentException("Peer public key must be ${SodiumSizes.BOX_PUBLICKEYBYTES} bytes")
         }
-        if (myPrivateKey.size != Sodium.crypto_box_secretkeybytes()) {
-            throw IllegalArgumentException("Private key must be ${Sodium.crypto_box_secretkeybytes()} bytes")
+        if (myPrivateKey.size != SodiumSizes.BOX_SECRETKEYBYTES) {
+            throw IllegalArgumentException("Private key must be ${SodiumSizes.BOX_SECRETKEYBYTES} bytes")
         }
 
-        val sharedKey = ByteArray(Sodium.crypto_box_beforenmbytes())
-        val result = Sodium.crypto_box_beforenm(sharedKey, peerPublicKey, myPrivateKey)
+        val sharedKey = ByteArray(SodiumSizes.BOX_BEFORENMBYTES)
+        val result = primitives.boxBeforenm(sharedKey, peerPublicKey, myPrivateKey)
         if (result != 0) {
             throw RuntimeException("Failed to derive shared key via crypto_box_beforenm")
         }
@@ -187,19 +194,17 @@ fun deriveSharedKey(peerPublicKey: ByteArray, myPrivateKey: ByteArray): ByteArra
      *         This string is safe to store.
      */
     // hashPassword: derives a salted hash using crypto_pwhash for secure password storage.
-fun hashPassword(password: String): String {
+    fun hashPassword(password: String): String {
         if (password.isEmpty()) {
             throw IllegalArgumentException("Password cannot be empty")
         }
 
-        val opsLimit = SodiumJNI.crypto_pwhash_opslimit_moderate()
-        val memLimit = SodiumJNI.crypto_pwhash_memlimit_moderate()
-        val hashedPassword = ByteArray(Sodium.crypto_pwhash_strbytes())
+        val opsLimit = SodiumSizes.PWHASH_OPSLIMIT_MODERATE
+        val memLimit = SodiumSizes.PWHASH_MEMLIMIT_MODERATE
+        val hashedPassword = ByteArray(SodiumSizes.PWHASH_STRBYTES)
         val passwordBytes = password.toByteArray(Charsets.UTF_8)
 
-        val result = Sodium.crypto_pwhash_str(
-            hashedPassword, passwordBytes, passwordBytes.size, opsLimit, memLimit
-        )
+        val result = primitives.pwhashStr(hashedPassword, passwordBytes, opsLimit, memLimit)
 
         if (result != 0) {
             throw RuntimeException("Password hashing failed")
@@ -222,19 +227,17 @@ fun hashPassword(password: String): String {
      * @return True if the password matches the hash, false otherwise.
      */
     // verifyPassword: checks plaintext password against stored hash using libsodium verifier.
-fun verifyPassword(password: String, storedHash: String): Boolean {
+    fun verifyPassword(password: String, storedHash: String): Boolean {
         if (password.isEmpty() || storedHash.isEmpty()) {
             return false
         }
 
         val passwordBytes = password.toByteArray(Charsets.UTF_8)
-        val storedHashBytes = storedHash.toByteArray(Charsets.UTF_8)
+        // NUL-terminated: libsodium reads the hash as a C string. (The libsodium-jni version passed
+        // it unterminated, so verification read past the array and failed.)
+        val storedHashBytes = storedHash.toByteArray(Charsets.UTF_8) + 0.toByte()
 
-        val result = SodiumJNI.crypto_pwhash_str_verify(
-            storedHashBytes,
-            passwordBytes,
-            passwordBytes.size
-        )
+        val result = primitives.pwhashStrVerify(storedHashBytes, passwordBytes)
 
         return result == 0 // 0 means verification successful, else failed
     }

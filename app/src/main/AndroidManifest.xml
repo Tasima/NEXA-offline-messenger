@@ -35,14 +35,12 @@
 
     <!-- Backup: allowed, but the rules leave out every NEXA file: the message database, the device
          keys, the Ghost vault, the device ID and the session and UI prefs (data_extraction_rules
-         for API 31+, backup_rules up to API 30).
-         tools:replace: libsodium-jni-aar declares allowBackup="false". -->
+         for API 31+, backup_rules up to API 30). -->
     <application
         android:name=".NexaApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
-        tools:replace="android:allowBackup"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
