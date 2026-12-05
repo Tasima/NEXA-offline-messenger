@@ -96,7 +96,7 @@ The gate every change must pass:
 ./gradlew :app:assembleRelease
 ```
 
-Lint runs without a baseline. It must report no errors, and the only warning it may report is `Aligned16KB` for libsodium-jni (a known limitation that stays visible on purpose). Fix any other warning in code. Don't add a baseline; a `tools:ignore` or `@Suppress` needs a comment saying why (like the `MissingClass` on the `WakeUpService` the manifest removes). `GradleDependency`, `NewerVersionAvailable` and `OldTargetApi` are turned off in the `lint` block of `app/build.gradle.kts`, because the versions and targetSdk 36 are pinned on purpose; upgrading them is its own tested change.
+Lint runs without a baseline. It must report no errors, and the only warning it may report is `Aligned16KB` for libsodium-jni (a known limitation that stays visible on purpose). Fix any other warning in code. Don't add a baseline; a `tools:ignore` or `@Suppress` needs a comment saying why (like the `MissingClass` on the `WakeUpService` the manifest removes). `GradleDependency`, `NewerVersionAvailable`, `AndroidGradlePluginVersion` and `OldTargetApi` are turned off in the `lint` block of `app/build.gradle.kts`, because the versions and targetSdk 36 are pinned on purpose; upgrading them is its own tested change.
 
 On a machine with little memory, add:
 

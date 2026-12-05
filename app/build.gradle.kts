@@ -52,7 +52,8 @@ android {
         // changes platform behaviour and needs its own test pass on an API 37 device).
         // Upgrading them is a separate, tested change, so "a newer version exists" is not a
         // finding here. Every other check runs with no baseline: fix new issues in code.
-        disable += setOf("GradleDependency", "NewerVersionAvailable", "OldTargetApi")
+        // AndroidGradlePluginVersion is the same nag for the Gradle wrapper and AGP.
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
     }
 
     testOptions {

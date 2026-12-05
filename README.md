@@ -101,7 +101,7 @@ The same in PowerShell, on one line with each property quoted:
 .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug "-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" "-Pkotlin.compiler.execution.strategy=in-process"
 ```
 
-Lint runs without a baseline and must report no errors. The version checks `GradleDependency`, `NewerVersionAvailable` and `OldTargetApi` are turned off in `app/build.gradle.kts` because the toolchain, the libraries and targetSdk 36 are pinned on purpose. The one expected warning is `Aligned16KB` for libsodium-jni (see [Known limitations](docs/ARCHITECTURE.md#known-limitations)); any other warning is fixed in code.
+Lint runs without a baseline and must report no errors. The version checks `GradleDependency`, `NewerVersionAvailable`, `AndroidGradlePluginVersion` and `OldTargetApi` are turned off in `app/build.gradle.kts` because the toolchain, the libraries and targetSdk 36 are pinned on purpose. The one expected warning is `Aligned16KB` for libsodium-jni (see [Known limitations](docs/ARCHITECTURE.md#known-limitations)); any other warning is fixed in code.
 
 Changes to screens or the shell also run the instrumented tests (below). See [CONTRIBUTING.md](CONTRIBUTING.md) for the rest of the rules.
 
