@@ -1,18 +1,16 @@
-// DeepLinkTest - Notification deep links on a real device: signed-out drop, Chats landing, forged routes.
+// DeepLinkTest - Notification deep links on a real device: signed-out drop, Chat and Chats landing, forged routes.
 package com.asylo.nexa
 
 import android.content.Intent
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.asylo.nexa.core.navigation.NotificationRoute
 import com.asylo.nexa.core.navigation.NotificationTarget
-import com.asylo.nexa.feature.chat.CHAT_SCREEN_TAG
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,22 +41,27 @@ class DeepLinkTest {
 
     @Test
     fun a_chat_link_while_signed_out_keeps_welcome_and_is_not_applied_after_sign_in() {
-        val unknownPeer = UUID.randomUUID().toString()
-        val link = mainActivityIntent()
-            .putExtra(NotificationRoute.EXTRA_ROUTE, NotificationRoute.ROUTE_CHAT)
-            .putExtra(NotificationRoute.EXTRA_PEER_ID, unknownPeer)
+        // A peer the Ghost knows: a link wrongly kept for after sign-in would open its chat.
+        TestSession.signInAsGhost()
+        val ghost = TestSession.activeUserId()
+        val knownPeer = TestSession.seedKnownPeer()
+        TestSession.signOut()
+        val link = chatLink(knownPeer)
         // A well-formed link: only the signed-out gate may drop it.
-        assertEquals(NotificationTarget.Chat(unknownPeer), NotificationRoute.parse(link))
+        assertEquals(NotificationTarget.Chat(knownPeer), NotificationRoute.parse(link))
 
         ActivityScenario.launch<MainActivity>(link).use { scenario ->
             compose.waitForWelcome()
             assertNull("A link that arrives while signed out is dropped, not parked", scenario.pendingDeepLink())
-            assertFalse(compose.exists(hasTestTag(CHAT_SCREEN_TAG)))
+            assertFalse(compose.exists(chatScreen))
 
             TestSession.signInAsGhost()
+            assertEquals("The same Ghost, which knows the peer, is back", ghost, TestSession.activeUserId())
 
+            compose.waitPastPrimer("Signed in") { compose.exists(chatsScreen) || compose.exists(chatScreen) }
+            compose.settle()
+            assertFalse("The dropped chat link never opens", compose.exists(chatScreen))
             compose.waitForChats()
-            assertFalse("The dropped chat link never opens", compose.exists(hasTestTag(CHAT_SCREEN_TAG)))
             assertNull(scenario.pendingDeepLink())
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
         }
@@ -80,13 +83,13 @@ class DeepLinkTest {
     }
 
     @Test
-    fun a_conversations_link_on_a_cold_start_while_signed_in_lands_on_chats() {
+    fun a_chat_link_on_a_cold_start_while_signed_in_opens_the_chat() {
+        // Chats is the default landing, so only a Chat link shows that a cold-start link is applied.
         TestSession.signInAsGhost()
-        val link = mainActivityIntent()
-            .putExtra(NotificationRoute.EXTRA_ROUTE, NotificationRoute.ROUTE_CONVERSATIONS)
+        val link = chatLink(TestSession.seedKnownPeer())
 
         ActivityScenario.launch<MainActivity>(link).use { scenario ->
-            compose.waitForChats()
+            compose.waitForChat()
             compose.waitUntil("The cold-start link is consumed", UI_TIMEOUT_MS) { scenario.pendingDeepLink() == null }
         }
     }
@@ -104,9 +107,7 @@ class DeepLinkTest {
             assertNull(NotificationRoute.parse(forged))
             scenario.deliverNewIntent(forged)
             // Give a wrongly accepted link every chance to switch tabs before looking.
-            compose.waitForIdle()
-            compose.mainClock.advanceTimeBy(FORGED_SETTLE_MS)
-            compose.waitForIdle()
+            compose.settle()
 
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
             compose.onNode(navTab(R.string.nav_tab_you)).assertIsSelected()
@@ -127,14 +128,17 @@ class DeepLinkTest {
         ActivityScenario.launch<MainActivity>(forged).use { scenario ->
             compose.waitForChats()
             assertNull(scenario.pendingDeepLink())
-            assertFalse(compose.exists(hasTestTag(CHAT_SCREEN_TAG)))
+            assertFalse(compose.exists(chatScreen))
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
         }
     }
 
+    private fun chatLink(peerId: String) = mainActivityIntent()
+        .putExtra(NotificationRoute.EXTRA_ROUTE, NotificationRoute.ROUTE_CHAT)
+        .putExtra(NotificationRoute.EXTRA_PEER_ID, peerId)
+
     private companion object {
         /** Path trickery in place of a route name. */
         const val FORGED_ROUTE = "../x"
-        const val FORGED_SETTLE_MS = 1_000L
     }
 }

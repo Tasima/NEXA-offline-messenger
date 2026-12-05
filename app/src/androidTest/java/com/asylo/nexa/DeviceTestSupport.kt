@@ -24,11 +24,13 @@ import com.asylo.nexa.core.domain.model.GhostStatus
 import com.asylo.nexa.core.domain.model.SignOutMode
 import com.asylo.nexa.core.navigation.NotificationTarget
 import com.asylo.nexa.di.AppModule
+import com.asylo.nexa.feature.chat.CHAT_SCREEN_TAG
 import com.asylo.nexa.feature.conversations.CONVERSATIONS_SCREEN_TAG
 import com.asylo.nexa.feature.onboarding.welcome.WELCOME_SCREEN_TAG
 import com.asylo.nexa.shell.AuthGateViewModel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -66,6 +68,25 @@ object TestSession {
         if (result is GhostResult.Orphaned) result = repository.continueAsGhost(newIdentity = true)
         check(result is GhostResult.Ready) { "Ghost sign-in failed: ${result::class.simpleName}" }
     }
+
+    /** The signed-in account's ID. */
+    fun activeUserId(): String = checkNotNull(repository.activeUserId.value) { "Nobody is signed in" }
+
+    /**
+     * Stores a new peer row for the signed-in account and returns its device ID: the shell opens a
+     * Chat deep link only for a peer the account knows.
+     */
+    fun seedKnownPeer(): String = runBlocking {
+        val deviceId = UUID.randomUUID().toString()
+        AppModule.peerRepository.upsertPeerProfile(
+            deviceId = deviceId,
+            displayName = null,
+            lastEndpointId = null,
+            ownerUserId = activeUserId(),
+        )
+        check(AppModule.peerRepository.getPeerProfile(deviceId, activeUserId()) != null) { "The peer was not stored" }
+        deviceId
+    }
 }
 
 /** The plain intent that starts MainActivity directly (no launcher category, no deep link). */
@@ -85,19 +106,36 @@ val welcomeScreen: SemanticsMatcher get() = hasTestTag(WELCOME_SCREEN_TAG)
 
 val chatsScreen: SemanticsMatcher get() = hasTestTag(CONVERSATIONS_SCREEN_TAG)
 
+val chatScreen: SemanticsMatcher get() = hasTestTag(CHAT_SCREEN_TAG)
+
 fun ComposeTestRule.waitForWelcome() = waitFor(welcomeScreen)
 
 /**
- * Waits for the Chats tab root. A phone without the Nearby permissions is offered the first-run
- * permissions primer once after sign-in: it is left with "Continue without nearby".
+ * Waits after sign-in until [condition] holds. A phone without the Nearby permissions is offered
+ * the first-run permissions primer once after sign-in: it is left with "Continue without nearby".
  */
-fun ComposeTestRule.waitForChats() {
+fun ComposeTestRule.waitPastPrimer(description: String, condition: () -> Boolean) {
     val leavePrimer = hasText(string(R.string.onboarding_primer_continue_without)) and hasClickAction()
-    val chatsTab = navTab(R.string.nav_tab_chats) and isSelected()
-    waitUntil("Chats is the selected tab and shows its list", UI_TIMEOUT_MS) {
+    waitUntil(description, UI_TIMEOUT_MS) {
         if (exists(leavePrimer)) onNode(leavePrimer).performScrollTo().performClick()
-        exists(chatsScreen) && exists(chatsTab)
+        condition()
     }
+}
+
+/** Waits for the Chats tab root. */
+fun ComposeTestRule.waitForChats() {
+    val chatsTab = navTab(R.string.nav_tab_chats) and isSelected()
+    waitPastPrimer("Chats is the selected tab and shows its list") { exists(chatsScreen) && exists(chatsTab) }
+}
+
+/** Waits for an open conversation. */
+fun ComposeTestRule.waitForChat() = waitPastPrimer("A chat is open") { exists(chatScreen) }
+
+/** Gives a wrongly applied deep link every chance to navigate before the test looks. */
+fun ComposeTestRule.settle(millis: Long = 1_000L) {
+    waitForIdle()
+    mainClock.advanceTimeBy(millis)
+    waitForIdle()
 }
 
 fun ComposeTestRule.openTab(@StringRes label: Int) {
