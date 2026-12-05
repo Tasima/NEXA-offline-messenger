@@ -11,7 +11,7 @@ Paths below are relative to `app/src/main/java/com/asylo/nexa/core/designsystem/
 | `icon/` | `NexaIcons` and `NexaIcon` |
 | `preview/` | `NexaPreviews` and `NexaPreviewMatrix` |
 
-Feature code reads tokens only through `NexaTheme.colors`, `NexaTheme.textStyles`, `NexaTheme.dimens`, `NexaTheme.motion` and `MaterialTheme` (typography, shapes, colour scheme). It never declares its own colours, sizes or fonts.
+Feature code reads tokens through `NexaTheme.colors`, `NexaTheme.textStyles`, `NexaTheme.dimens`, `NexaTheme.motion` and `MaterialTheme` (typography, shapes, colour scheme). It never declares its own colours or font sizes. Spacing is not there yet: new feature code reads it from `NexaTheme.dimens`, but most existing screens still use `dp` literals for padding and gaps, to be moved to the spacing tokens as those screens change.
 
 ## Colour
 
@@ -107,7 +107,7 @@ Monospace styles for fingerprints (`NexaTheme.textStyles`, `NexaTextStyles`), al
 | Avatars | `avatarSmall` 40, `avatarLarge` 64 |
 | Other | `ttlRing` 20, `focusRing` 2 |
 
-`ThemeRulesTest` pins these values.
+`ThemeRulesTest` pins the status bar, button, touch-target, TTL-ring and focus-ring sizes; the spacing, icon and avatar sizes are not tested.
 
 ## Motion and Reduce motion
 
@@ -179,7 +179,7 @@ All components live in `component/`, take a `modifier`, and have `@NexaPreviews`
 - Selected tabs use filled variants: `ic_sym_forum_fill`, `ic_sym_radar_fill`, `ic_sym_fingerprint_fill`.
 - Every icon is registered in `NexaIcons` (`icon/NexaIcons.kt`) and drawn with `NexaIcon(icon, contentDescription)`. Decorative icons pass a null description; meaningful ones say what they mean, not what they look like.
 - Never add `androidx.compose.material:material-icons-extended`; it is frozen and huge. `gradle/libs.versions.toml` carries the same warning.
-- Besides the symbols, `res/drawable/` holds `ic_nexa_mark` and `ic_splash_mark` (brand marks), `ic_chat` (notification icon) and `ic_launcher_background`.
+- Besides the symbols, `res/drawable/` holds `ic_nexa_mark` and `ic_splash_mark` (brand marks), `ic_chat` (notification icon) and the adaptive launcher icon's layers: `ic_launcher_background` (`nexa_black`), `ic_launcher_foreground` (the coloured mark of `ic_splash_mark`) and `ic_launcher_monochrome` (the same mark in one colour, for Android 13+ themed icons). The legacy `mipmap-*/ic_launcher*.png` icons for Android 7.x are the same mark on `nexa_black`; `LauncherIconTest` checks that all of them match.
 
 To add an icon: download the Rounded symbol as an Android vector, rename it `ic_sym_<name>.xml`, set the fill to white and remove `android:tint`, add `autoMirrored` if it points in a direction, add it to `NexaIcons`, and check it in the RTL preview.
 
