@@ -14,7 +14,7 @@ This guide covers setting up the project, the branch and commit conventions, the
    ./gradlew :app:assembleDebug
    ```
 
-   On Windows use `gradlew.bat` with the same arguments.
+   On Windows use `gradlew.bat` with the same arguments (`.\gradlew.bat` in PowerShell, which doesn't run commands from the current folder without `.\`). Git Bash runs the commands in this guide as written.
 4. To try messaging you need two or more phones with Google Play services. Unit tests, instrumented tests and screen work need no second phone.
 
 All library versions are in `gradle/libs.versions.toml`. Add new dependencies there, never as literal coordinates in `app/build.gradle.kts`.
@@ -72,7 +72,7 @@ Each screen has a Route, a Screen, a ViewModel and a UiState file; [ARCHITECTURE
 
 ### Tokens and components
 
-- Colours, type, shapes, spacing and motion come only from `core/designsystem/` (`NexaTheme.colors`, `MaterialTheme.typography`, `NexaTheme.textStyles`, `MaterialTheme.shapes`, `NexaTheme.dimens`, `NexaTheme.motion`). No hex colours, `dp` sizes for spacing, or font sizes in feature code.
+- Colours, type, shapes, spacing and motion come only from `core/designsystem/` (`NexaTheme.colors`, `MaterialTheme.typography`, `NexaTheme.textStyles`, `MaterialTheme.shapes`, `NexaTheme.dimens`, `NexaTheme.motion`). No hex colours or font sizes in feature code. New feature code takes spacing from `NexaTheme.dimens` (`spaceXs` to `spaceXxl`); many existing screens still use `dp` literals, and moving them to the tokens when you touch a screen is welcome.
 - Use the shared components (`NexaButton`, `NexaTextField`, `NexaModalBottomSheet`, `NexaConfirmDialog`, `SettingsRow` and the others in [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md#components)) instead of raw Material 3 ones where one exists.
 - Touch targets are at least 48 dp, and animations respect `NexaTheme.motion.reduced`.
 
@@ -104,6 +104,12 @@ On a machine with little memory, add:
 -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -Pkotlin.compiler.execution.strategy=in-process
 ```
 
+In PowerShell, quote each property whole, or PowerShell splits it at the first dot:
+
+```powershell
+"-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" "-Pkotlin.compiler.execution.strategy=in-process"
+```
+
 Run a single test class while you work:
 
 ```bash
@@ -122,7 +128,7 @@ Changes to screens, navigation or the shell also run the instrumented tests in `
 
 - They use the Compose test rule with `ActivityScenario`, never Espresso directly, and find nodes by the test tags already in main code and by strings read from `R.string`, never by hard-coded copy.
 - Shared helpers are in `DeviceTestSupport.kt`: signing in and out through `AppModule.sessionRepository`, waits with a 60 s ceiling (no sleeps), and reading `FLAG_SECURE` and the pending deep link.
-- Each test signs out before and after it runs, and the Ghost tests create or resume a Ghost account, so use a test device or emulator.
+- `GhostEndToEndTest` and `DeepLinkTest` sign out before and after each test and create or resume a Ghost account, so use a test device or emulator. `LauncherSmokeTest` changes nothing.
 - Nothing asserts on the mesh or Nearby, which emulators can't run.
 
 Mesh behaviour (discovery, connections, relaying) can only be checked by hand on two or more phones; describe what you tried in the pull request.

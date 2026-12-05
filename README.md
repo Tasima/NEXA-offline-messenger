@@ -22,7 +22,7 @@ NEXA is a research-grade app. Read [Privacy and security](#privacy-and-security)
 - **Two kinds of local account.** A Standard account has a username and password stored on the phone; passwords can't be recovered because there is no server. A Ghost account has a generated `ghost-` name, no password and no profile; its credentials are kept in an encrypted vault on the phone.
 - **Nearby mesh.** NEXA advertises and discovers nearby NEXA phones, connects to them and shows who is in range. The Control panel pauses advertising or discovery and restarts the mesh.
 - **One-to-one text chat.** Messages go straight to a connected recipient, or are relayed by other NEXA phones for up to one hour and twelve hops.
-- **Honest delivery states.** Each sent message shows Sending, Queued, Forwarded, Sent directly, Expired or Not sent; a queued message also shows a ring for the time left in its relay window. There are no read or delivery receipts.
+- **Honest delivery states.** Each sent message shows Sending, Queued, Forwarded, Sent directly, Expired or Not sent, or Status unavailable after a restart; a queued message also shows a ring for the time left in its relay window. There are no read or delivery receipts.
 - **Relay queue.** A list of your own messages waiting to be relayed, plus a count of messages your phone carries for others.
 - **Contacts and trust.** Share or scan a QR code with your device ID to connect. Trust a contact by comparing security codes in person. Block a device to stop sending to it and relaying through it.
 - **Message security.** Open mode (the default) sends plain text. Trusted-only mode encrypts messages with libsodium and sends only to contacts you verified.
@@ -55,7 +55,7 @@ These are not built. Some appear in the app as "Soon" or "Not available" so nobo
 | Java target | 17 |
 | Phones | Two or more Android 7.0+ phones with Google Play services to try messaging |
 
-The current version is 2.0 (`versionCode` 2); About shows it as "NEXA 2.0 (2)".
+The current version is 2.0 (`versionCode` 2); About shows it as "NEXA 2.0 (2)". Before publishing it on Google Play, read the 16 KB page-size limitation in [Known limitations](docs/ARCHITECTURE.md#known-limitations): its x86_64 libsodium-jni library is not 16 KB aligned.
 
 The UI is Jetpack Compose with Material 3 (Compose BOM 2026.12.00) and Navigation 3. Library versions live in `gradle/libs.versions.toml`.
 
@@ -64,7 +64,7 @@ The UI is Jetpack Compose with Material 3 (Compose BOM 2026.12.00) and Navigatio
 ```bash
 git clone https://github.com/Tasima/NEXA-offline-messenger.git
 cd NEXA-offline-messenger
-./gradlew :app:assembleDebug          # Windows: gradlew.bat :app:assembleDebug
+./gradlew :app:assembleDebug          # cmd.exe: gradlew.bat; PowerShell: .\gradlew.bat
 ./gradlew :app:installDebug           # install on a connected phone
 ```
 
@@ -93,6 +93,12 @@ On a machine with little memory, add these flags to any Gradle command:
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug \
   -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
   -Pkotlin.compiler.execution.strategy=in-process
+```
+
+The same in PowerShell, on one line with each property quoted:
+
+```powershell
+.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug "-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" "-Pkotlin.compiler.execution.strategy=in-process"
 ```
 
 Lint runs without a baseline and must report no errors. The version checks `GradleDependency`, `NewerVersionAvailable` and `OldTargetApi` are turned off in `app/build.gradle.kts` because the toolchain, the libraries and targetSdk 36 are pinned on purpose. The one expected warning is `Aligned16KB` for libsodium-jni (see [Known limitations](docs/ARCHITECTURE.md#known-limitations)); any other warning is fixed in code.
@@ -144,7 +150,7 @@ What NEXA does:
 - NEXA data is left out of Android cloud backup and device-to-device transfer.
 - Logs never contain device, peer or account IDs, names or message text.
 
-What it does not do (the app says the same under About, "How NEXA protects you"):
+What it does not do (About, "How NEXA protects you", covers all but the advertised name and the unencrypted database):
 
 - Open mode, the default, sends plain text that every relaying phone can read.
 - There is no forward secrecy: if a phone's key leaks, its past Trusted-only messages can be read.
@@ -166,4 +172,4 @@ What it does not do (the app says the same under About, "How NEXA protects you")
 
 ## Licence
 
-NEXA is licensed under the Apache License 2.0; see [LICENSE](LICENSE). The libraries and icons it ships with are listed in the app under About, Open-source licences, with their copyright notices and the full text of each licence. One of them, libsodium-jni, declares GPL-3.0 in its POM and project licence; see [Known limitations](docs/ARCHITECTURE.md#known-limitations).
+NEXA is licensed under the Apache License 2.0; see [LICENSE](LICENSE). The libraries and icons it ships with are listed in the app under About, Open-source licences, with copyright notices and licence texts where the app can ship them (the Android SDK terms that cover Play services are linked, not included). One of them, libsodium-jni, declares GPL-3.0 in its POM and project licence; see [Known limitations](docs/ARCHITECTURE.md#known-limitations).

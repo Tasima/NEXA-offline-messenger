@@ -103,7 +103,7 @@ Unit tests mirror this tree under `app/src/test/java/com/asylo/nexa/`; shared fa
                      │            │                ▲
                      │            ▼                │ implements core/domain/repository
                      └──────► di/ (AppModule, FeatureDependencies) ──► data/
-   NexaApp, service/ ──► di/AppModule, core/
+   NexaApp ◄──► service/ ──► di/AppModule, core/
 ```
 
 | Package | May import | Must not import |
@@ -113,18 +113,20 @@ Unit tests mirror this tree under `app/src/test/java/com/asylo/nexa/`; shared fa
 | `core/ui`, `core/navigation`, `core/permissions` | `core/domain`, `core/designsystem`, Compose, AndroidX | `data`, `feature`, `shell`, `di` |
 | `feature/*` | `core/*`, `FeatureDependencies` and `LocalFeatureDependencies` from `di/` | `data`, `shell`, `service`, `NexaApp`, `AppModule` |
 | `data/*` | `core/domain`, Android, Play Services, libsodium | `feature`, `shell`, `service`, `di`, `NexaApp` |
-| `shell/` | `core/*`, the feature entry points, `di/` | `data` (concrete data classes are reached only through `AppModule`, in `NexaAppMeshHost`) |
-| `service/` | `core/*`, `AppModule` | `feature`, `data` |
-| `di/` | `core/domain`, `data`, `shell` (it builds `NexaMeshController` with `NexaAppMeshHost`) | `feature` |
+| `shell/` | `core/*`, the feature entry points, `di/`, `NexaApp` (in `NexaAppMeshHost`) | `data` (concrete data classes are reached only through `AppModule`, in `NexaAppMeshHost`) |
+| `service/` | `core/*`, `AppModule`, `NexaApp` | `feature`, `data` |
+| `di/` | `core/domain`, `data`, `shell` (it builds `NexaMeshController` with `NexaAppMeshHost`), `NexaApp` | `feature` |
+| `NexaApp` | `di/AppModule`, `service/` (it starts and stops `NexaMessagingService` and asks `ForegroundNotificationPoster` whether a start is needed), `core/domain`, libsodium-jni (to load it) | `feature`, `shell` |
 
 App-level values such as the device ID and the active owner reach `data` through constructor lambdas (see the `NearbyService` and `SessionController` constructors in `AppModule`).
 
 No test enforces these rules; reviewers do. The code base has these known exceptions:
 
-- `core/domain/model/MessageEntity.kt` logs through `android.util.Log`, and `NetworkingRepository` uses the `androidx.annotation.MainThread` annotation.
+- `NetworkingRepository` uses the `androidx.annotation.MainThread` annotation (the only Android import in `core/domain`).
 - `core/navigation/TopLevelDestination.kt` imports `core/designsystem/icon` for the tab icons.
 - Two features share small pieces: `feature/controlpanel` uses `PeerLabels` from `feature/networking`, and `feature/networking` uses `SystemPanels` from `feature/controlpanel`. Move these into `core/ui` if a third user appears.
 - `NearbyService` and `DTNMessageManager` reference each other. Both live in `data/network`, so the cycle stays inside the data layer.
+- `NexaApp` and `service/NexaMessagingService` import each other: the app starts and stops the service, and the service tells `NexaApp` when it is destroyed.
 
 ## App start and the single Activity
 
@@ -160,7 +162,7 @@ Every destination is a `@Serializable` case of `NexaRoute` (`core/navigation/Nex
 - **Entries** (`MainEntryProvider.kt`): each `NavEntry` uses the content key `"<tab>:<route>"`. Entries are decorated with `rememberSaveableStateHolderNavEntryDecorator()` and `rememberViewModelStoreNavEntryDecorator()`, the latter backed by `SessionViewModelStoreOwner`, so ViewModels live in the signed-in user's store and are cleared with it.
 - **Chrome**: `NavigationSuiteScaffold` picks a bottom bar or a rail from the window size and hides it away from tab roots. `RouteMetadata` hides the global status bar on Scanner and FindDevice and collapses it in Chat while the keyboard is open.
 - **Transitions** (`NavTransitions.kt`): a quarter-width slide plus fade, mirrored for right-to-left layouts, with specs from `MaterialTheme.motionScheme`; Reduce motion swaps in snap specs (see [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md#motion-and-reduce-motion)).
-- **Shell effects** (`MainGraph.kt`, `ShellEffects.kt`, `DeepLinkHandler.kt`): `MeshAutoStart` starts the mesh after sign-in, `PendingDeepLinkEffect` applies a parked deep link, `FirstRunPrimerEffect` offers the permissions primer once (`shouldOfferFirstRunPrimer`), and `ShellNoticeHost` shows one-time notices ("Message security is Open (not encrypted)" after a Trusted-only account's sign-out reset it, and "Trust is now set by comparing codes; verify your contacts again" after the legacy trust reset).
+- **Shell effects** (`MainGraph.kt`, `ShellEffects.kt`, `DeepLinkHandler.kt`): `MeshAutoStart` starts the mesh after sign-in, `PendingDeepLinkEffect` applies a parked deep link, `FirstRunPrimerEffect` offers the permissions primer once (`shouldOfferFirstRunPrimer`), and `ShellNoticeHost` shows one-time notices ("Encryption keys couldn't be set up; encrypted chats are unavailable" after a sign-in that could not set up the device keys, "Message security is Open (not encrypted)" after a Trusted-only account's sign-out reset it, and "Trust is now set by comparing codes; verify your contacts again" after the legacy trust reset).
 
 ## Dependency injection
 
@@ -250,7 +252,7 @@ Each screen is four files in its feature folder:
 
 `SessionController` (`data/session/SessionController.kt`) implements `SessionRepository` and owns `SessionState`.
 
-- **restore()**: resets legacy trust once (older builds marked peers trusted without a code comparison, so those rows become Open), then resumes the remembered user only if remember-me is on and the remembered ID equals the persisted owner. Otherwise it runs the sign-out hook for a leftover owner and reports `SignedOut`.
+- **restore()**: resets legacy trust once (older builds marked peers trusted without a code comparison, so those rows become Open), then resumes the remembered user if remember-me is on and that account still exists in the database (it reuses the current user row only when that row is the remembered account). Otherwise it runs the sign-out hook for a leftover owner and reports `SignedOut`.
 - **Sign-in and create**: usernames pass `UsernamePolicy`. Remember-me is written only after the password was verified. The device keys are set up (failure shows once as `LocalAccount.keysReady = false`), the active user is set, and the sign-in hook starts the mesh.
 - **Sign-out** (normal and panic run the same steps):
   1. stop the mesh and the service
@@ -295,7 +297,7 @@ There are no end-to-end receipts. States live in memory only. The relay window s
 - Each phone has one libsodium key pair (`KeyManager`), shared by every account on it, Ghost included. Peers learn it from the handshake.
 - A key is trusted only through `NetworkingRepository.trustPeerKey(deviceId, comparedKey)`, which pins the exact key the user compared in person (`VerifyPeer`). `setPeerVisibility` refuses `TRUSTED`. A QR scan proves only the device ID.
 - `HandshakeVisibilityRule`, `PeerKeyRules` and `TrustTransition` (all in `core/domain/util`) decide what a new or changed key does to trust. A changed key drops trust and is flagged.
-- The peer catalog screens read (`NetworkingRepository.peerContacts`) follows the database. Every peer-row write is published on `DatabaseRepository.peerWrites`; `PeerCatalogSync` (`data/network/nearby/PeerCatalogSync.kt`) re-reads the stored row and applies it under one lock. `setPeerVisibility` and `trustPeerKey` apply their write through the same lock (`applyWritten`) before they return, so Peer detail and Verify see the change at once, and a handshake stored in between is never overwritten by the older row.
+- The peer catalog screens read (`NetworkingRepository.peerContacts`) follows the database. Every peer-row write is published on `DatabaseRepository.peerWrites`; `PeerCatalogSync` (`data/network/nearby/PeerCatalogSync.kt`) re-reads the stored row and applies it under one lock. `setPeerVisibility` and `trustPeerKey` apply their write through the same lock (`applyWritten`) before they return, so Peer detail and Verify see the change at once. A full reload of the account's rows (sign-in, restore, the owner fallback, the startup preload) reads and refills the catalog under the same lock (`reloadAll`). So a handshake stored in between is never overwritten by an older row.
 - `KeyFingerprint` is the upper-case SHA-256 hex of a public key, shown in groups: 16 digits short, 32 to verify, 64 in full.
 
 ## Screen security (FLAG_SECURE)
@@ -346,7 +348,7 @@ Why backup excludes everything: the key files are encrypted under Keystore keys 
 - **The database is not encrypted.** Messages sit in `nexa_local.db` in app-private storage, and sign-out never deletes them.
 - **Background limits.** Android 15+ stops a dataSync foreground service after its daily limit; the mesh then reports `relay-paused` until the user restarts it.
 - **Not built:** groups (placeholder screen; the wire types exist), attachments, voice, Tor, disappearing messages, message notifications, app lock and duress PIN, full wipe.
-- **16 KB pages.** Lint's `Aligned16KB` warning, kept visible on purpose, flags `x86_64/libsodiumjni.so` from `com.github.joshjdevl.libsodiumjni:libsodium-jni-aar:2.0.2`. Its ELF program headers confirm it: both `PT_LOAD` segments have `p_align` 0x1000 (4 KB) in the x86_64, x86 and armeabi-v7a copies, while the arm64-v8a copy uses 0x10000 (64 KB), which works with 16 KB pages. Only 64-bit ABIs run on 16 KB-page devices, so the gap is x86_64 (16 KB emulator images and x86_64 devices): there libsodium-jni can't load, and although `NexaApp` catches the failure, the device keys and the mesh's encryption core can't be set up. Every other native library (Lazysodium's `libsodium.so`, AndroidX's `libandroidx.graphics.path.so`) is 16 KB aligned in all four ABIs, and the APK stores each `.so` uncompressed at a 16 KB-aligned offset. The fix is a libsodium-jni build linked with `-z max-page-size=16384`, or moving the crypto calls to Lazysodium.
+- **16 KB pages.** Lint's `Aligned16KB` warning, kept visible on purpose, flags `x86_64/libsodiumjni.so` from `com.github.joshjdevl.libsodiumjni:libsodium-jni-aar:2.0.2`. Its ELF program headers confirm it: both `PT_LOAD` segments have `p_align` 0x1000 (4 KB) in the x86_64, x86 and armeabi-v7a copies, while the arm64-v8a copy uses 0x10000 (64 KB), which works with 16 KB pages. Only 64-bit ABIs run on 16 KB-page devices, so the gap is x86_64 (16 KB emulator images and x86_64 devices): there libsodium-jni can't load unless Android runs the app in its 16 KB page-size compatibility mode, and although `NexaApp` catches the failure, the device keys and the mesh's encryption core can't be set up. It also matters for release: Google Play requires apps that target Android 15 (API 35) or higher, as NEXA does, to support 16 KB pages on 64-bit devices, and from 1 February 2027 Play won't release an update that doesn't. So the 2.0 build as it stands can't be published as a Play update from that date. Every other native library (Lazysodium's `libsodium.so`, AndroidX's `libandroidx.graphics.path.so`) is 16 KB aligned in all four ABIs, and the APK stores each `.so` uncompressed at a 16 KB-aligned offset. The fix is a libsodium-jni build linked with `-z max-page-size=16384`, or moving the crypto calls to Lazysodium (which would also settle the licence question below). Until one of those lands, a Play release can leave x86_64 out (`defaultConfig { ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86") } }`), which drops x86_64 devices.
 - **libsodium-jni licence.** NEXA's crypto calls go through libsodium-jni (`org.libsodium.jni`). Its Maven POM and its project LICENSE say GPL-3.0, while most of its source files carry Apache-2.0 headers. The Licences screen shows both and opens both texts. This needs a licence decision: accept GPL-3.0, or move the crypto calls to Lazysodium, which is already bundled.
 - **Unused crypto libraries and no R8.** Lazysodium for Android and JNA are bundled but nothing imports them; JNA is the desktop jar, so the APK also carries its non-Android `jnidispatch` binaries. Release builds are not minified: enabling R8 needs keep rules for the libsodium-jni classes (and for JNA and Lazysodium while they stay) and a check of Tink, which EncryptedSharedPreferences uses.
 - **Large legacy files.** `NearbyService`, `DTNMessageManager`, `AppDatabase` and `DatabaseRepository` (and the test `SessionControllerTest`) are over the 400-line limit; new code must not add to them without splitting.
