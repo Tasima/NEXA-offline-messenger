@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App shell: navigation tabs -->
+    <string name="nav_tab_chats">Chats</string>
+    <string name="nav_tab_nearby">Nearby</string>
+    <string name="nav_tab_you">You</string>
+</resources>

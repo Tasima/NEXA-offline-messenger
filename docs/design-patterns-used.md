@@ -1,88 +1,129 @@
-﻿# Design Patterns Used (GoF)
+﻿# Design patterns used in NEXA
 
-This document maps GoF patterns to Kotlin production code under `app/src/main/java`.
+This page lists the patterns the code actually uses, where to find them, and the rules that keep them working. Paths are relative to `app/src/main/java/com/asylo/nexa/` unless they start with `app/`. [ARCHITECTURE.md](ARCHITECTURE.md) explains the layers these patterns sit in.
 
-## Pattern Catalog
+## MVVM with unidirectional data flow
 
-### Creational
-| Pattern | Where | Explanation |
-| --- | --- | --- |
-| Singleton | `app/src/main/java/Nexa.kt`<br>`app/src/main/java/DataLayer/AppDatabase.kt`<br>`app/src/main/java/CommsLayer/DTN/DTNConfig.kt`<br>`app/src/main/java/utils/PermissionUtils.kt`<br>`app/src/main/java/utils/ProfileUtils.kt` | Single shared instance or access point for app-wide state or utilities. |
-| Factory Method | `app/src/main/java/logic/MessageCenter.kt` | Creation function centralizes construction and enforces invariants before returning an instance. |
+Every screen is a Route, a stateless Screen, a ViewModel and a UiState file. State flows down as one immutable object; user input flows up as actions; one-shot effects leave as events.
 
-### Structural
-| Pattern | Where | Explanation |
-| --- | --- | --- |
-| Adapter | `app/src/main/java/ui/components/adapters/ChatAdapter.kt`<br>`app/src/main/java/ui/components/adapters/ChatListAdapter.kt`<br>`app/src/main/java/ui/components/adapters/MessageAdapter.kt`<br>`app/src/main/java/ui/components/adapters/NearbyPeersAdapter.kt`<br>`app/src/main/java/ui/components/adapters/PeerListAdapter.kt` | Adapters translate domain data into ListView or RecyclerView rows. |
-| Facade | `app/src/main/java/Nexa.kt`<br>`app/src/main/java/CommsLayer/NearbyService.kt`<br>`app/src/main/java/DataLayer/DatabaseRepository.kt`<br>`app/src/main/java/utils/KeyManager.kt`<br>`app/src/main/java/utils/EncryptionServcice.kt`<br>`app/src/main/java/utils/SessionManager.kt`<br>`app/src/main/java/utils/QRCodeGenerator.kt` | Simplified interface over complex subsystems (Nearby, DB, crypto, prefs, QR). |
+```
+XxxScreen ──onAction(XxxAction)──► XxxViewModel ──StateFlow<XxxUiState>──► XxxScreen
+                                        │
+                                        └──Channel<XxxEvent>──► XxxRoute (ObserveAsEvents) ──► navigation, snackbar
+```
 
-### Behavioral
-| Pattern | Where | Explanation |
-| --- | --- | --- |
-| Observer | `app/src/main/java/CommsLayer/NearbyService.kt`<br>`app/src/main/java/CommsLayer/DTN/DTNMessageManager.kt`<br>`app/src/main/java/logic/EnhancedMsgHandler.kt`<br>`app/src/main/java/logic/MessageCenter.kt`<br>`app/src/main/java/com/example/nexausingnearby/service/NexaMessagingService.kt`<br>`app/src/main/java/viewModels/NearbyViewModel.kt`<br>`app/src/main/java/ui/HomeScreen.kt`<br>`app/src/main/java/ui/ChatsScreen.kt`<br>`app/src/main/java/ui/InChatsActivity.kt` | StateFlow/SharedFlow or callbacks notify subscribers of state or message events. |
-| Mediator | `app/src/main/java/CommsLayer/DTN/DTNMessageManager.kt`<br>`app/src/main/java/logic/MessageCenter.kt`<br>`app/src/main/java/com/example/nexausingnearby/service/NexaMessagingService.kt` | Central coordinators route messages between components to reduce direct coupling. |
-| Template Method | `app/src/main/java/Nexa.kt`<br>`app/src/main/java/DataLayer/AppDatabase.kt`<br>`app/src/main/java/viewModels/NearbyViewModel.kt`<br>`app/src/main/java/ui/HomeScreen.kt`<br>`app/src/main/java/ui/ChatsScreen.kt`<br>`app/src/main/java/ui/InChatsActivity.kt`<br>`app/src/main/java/ui/LoginScreen.kt`<br>`app/src/main/java/ui/SettingsScreen.kt`<br>`app/src/main/java/ui/SignUpScreen.kt`<br>`app/src/main/java/ui/QRCodeActivity.kt`<br>`app/src/main/java/ui/ProfileScreen.kt`<br>`app/src/main/java/ui/DiscoveryScreen.kt`<br>`app/src/main/java/com/example/nexausingnearby/service/NexaMessagingService.kt` | Android framework defines lifecycle skeleton; subclasses override hooks to customize steps. |
+| Piece | Example |
+|---|---|
+| Route (stateful entry, builds the ViewModel, maps events to navigation) | `feature/chat/ChatRoute.kt`, `feature/networking/NearbyRoute.kt` |
+| Screen (stateless, previewable) | `feature/chat/ChatScreen.kt`, `feature/networking/NearbyScreen.kt` |
+| ViewModel (`stateIn` + `WhileSubscribed`, `onAction`, event `Channel`) | `feature/chat/ChatViewModel.kt`, `feature/networking/NearbyViewModel.kt` |
+| UiState, `sealed interface` actions and events | `feature/chat/ChatUiState.kt`, `feature/networking/NearbyUiState.kt` |
+| Event collection | `core/ui/ObserveAsEvents.kt` |
+| Text without a `Context` | `core/ui/UiText.kt` |
 
-## Multi-pattern Cases
-| File | Patterns | Explanation |
-| --- | --- | --- |
-| `app/src/main/java/Nexa.kt` | Singleton, Facade, Template Method | Application singleton exposes subsystem accessors (Facade) while participating in lifecycle callbacks. |
-| `app/src/main/java/logic/MessageCenter.kt` | Factory Method, Mediator, Observer | Factory creates validated instances; the class mediates between DTN and persistence and emits message events. |
-| `app/src/main/java/CommsLayer/DTN/DTNMessageManager.kt` | Mediator, Observer | Coordinates routing between peers and publishes delivery state. |
-| `app/src/main/java/com/example/nexausingnearby/service/NexaMessagingService.kt` | Template Method, Mediator, Observer | LifecycleService hooks manage startup while the service mediates messaging and re-emits events. |
-| `app/src/main/java/DataLayer/AppDatabase.kt` | Singleton, Template Method | Singleton database helper overriding framework lifecycle methods. |
-| `app/src/main/java/CommsLayer/NearbyService.kt` | Facade, Observer | Wraps Nearby Connections and publishes peer state via flows and callbacks. |
-| `app/src/main/java/viewModels/NearbyViewModel.kt` | Template Method, Observer | AndroidViewModel lifecycle hook plus observable peer stream. |
-| `app/src/main/java/ui/HomeScreen.kt` | Template Method, Observer | Activity lifecycle plus peer stream collection. |
-| `app/src/main/java/ui/ChatsScreen.kt` | Template Method, Observer | Activity lifecycle plus peer stream collection. |
-| `app/src/main/java/ui/InChatsActivity.kt` | Template Method, Observer | Activity lifecycle plus message stream collection. |
+The shell uses the same shape: `shell/AuthGateViewModel.kt` drives `shell/NexaRoot.kt`, and `shell/StatusBarViewModel.kt` drives the global status bar.
 
-## File-by-file Classification
-| File | Pattern(s) | Notes |
-| --- | --- | --- |
-| `app/src/main/java/Nexa.kt` | Singleton, Facade, Template Method | Application singleton that exposes subsystem accessors and overrides lifecycle hooks. |
-| `app/src/main/java/viewModels/NearbyViewModel.kt` | Observer, Template Method | ViewModel exposes peer StateFlow and overrides `onCleared`. |
-| `app/src/main/java/logic/EnhancedMsgHandler.kt` | Observer | Registers DTN callbacks and forwards results to consumers. |
-| `app/src/main/java/logic/MessageCenter.kt` | Factory Method, Mediator, Observer | Central message coordinator and event emitter. |
-| `app/src/main/java/utils/PermissionUtils.kt` | Singleton | Kotlin object consolidating permission sets. |
-| `app/src/main/java/utils/MessagingSecurityMode.kt` | None | Enum defining messaging security modes. |
-| `app/src/main/java/utils/KeyManager.kt` | Facade | Simplifies key storage and crypto operations. |
-| `app/src/main/java/utils/EncryptionServcice.kt` | Facade | Simplifies libsodium crypto API usage. |
-| `app/src/main/java/utils/QRCodeGenerator.kt` | Facade | Simplifies ZXing QR generation and verification. |
-| `app/src/main/java/utils/ProfileUtils.kt` | Singleton | Stateless profile formatting helpers. |
-| `app/src/main/java/utils/SessionManager.kt` | Facade | Simplified interface to SharedPreferences session data. |
-| `app/src/main/java/ui/InChatsActivity.kt` | Template Method, Observer | Activity lifecycle plus message stream collection. |
-| `app/src/main/java/ui/HomeScreen.kt` | Template Method, Observer | Activity lifecycle plus Nearby flows collection. |
-| `app/src/main/java/ui/GroupScreen.kt` | None | Placeholder Activity with no overrides yet. |
-| `app/src/main/java/ui/DiscoveryScreen.kt` | Template Method | Activity lifecycle overrides (`onCreate`). |
-| `app/src/main/java/ui/QRCodeActivity.kt` | Template Method | Activity lifecycle overrides (`onCreate`, `onActivityResult`, `onDestroy`). |
-| `app/src/main/java/ui/ProfileScreen.kt` | Template Method | Activity lifecycle overrides (`onCreate`). |
-| `app/src/main/java/ui/LoginScreen.kt` | Template Method | Activity lifecycle overrides (`onCreate`, `onStart`). |
-| `app/src/main/java/ui/SettingsScreen.kt` | Template Method | Activity lifecycle overrides (`onCreate`, `onResume`). |
-| `app/src/main/java/ui/SignUpScreen.kt` | Template Method | Activity lifecycle overrides (`onCreate`, `onBackPressed`). |
-| `app/src/main/java/ui/ChatsScreen.kt` | Template Method, Observer | Activity lifecycle plus Nearby flows collection. |
-| `app/src/main/java/CommsLayer/NearbyService.kt` | Facade, Observer | Wrapper around Nearby Connections with observable state. |
-| `app/src/main/java/DataLayer/StorageManager.kt` | None | Entire file is commented out; treated as out of scope. |
-| `app/src/main/java/DataLayer/AppDatabase.kt` | Singleton, Template Method | SQLiteOpenHelper singleton with `onCreate` and `onUpgrade`. |
-| `app/src/main/java/DataLayer/DatabaseRepository.kt` | Facade | High-level data access API over AppDatabase. |
-| `app/src/main/java/CommsLayer/DTN/DTNMessageManager.kt` | Mediator, Observer | Routes bundles and exposes delivery status. |
-| `app/src/main/java/CommsLayer/DTN/DTNMessage.kt` | None | Data types for DTN bundles and metadata. |
-| `app/src/main/java/CommsLayer/DTN/DTNConfig.kt` | Singleton | Kotlin object holding shared DTN configuration constants. |
-| `app/src/main/java/DataLayer/models/UserEntity.kt` | None | Data class for user records. |
-| `app/src/main/java/DataLayer/models/StoredMessageEntity.kt` | None | Data class for stored message records. |
-| `app/src/main/java/DataLayer/models/PendingBundleEntity.kt` | None | Data class for pending bundle records. |
-| `app/src/main/java/DataLayer/models/PeerVisibility.kt` | None | Enum for peer visibility values. |
-| `app/src/main/java/DataLayer/models/PeerProfile.kt` | None | Data class for peer profiles. |
-| `app/src/main/java/DataLayer/models/PeerEntity.kt` | None | Data class for discovered peers. |
-| `app/src/main/java/DataLayer/models/MessageEntity.kt` | None | Data class for message payloads and helpers. |
-| `app/src/main/java/DataLayer/models/GroupEntity.kt` | None | Data class for group metadata and helpers. |
-| `app/src/main/java/ui/components/models/ChatMessage.kt` | None | UI model for chat messages. |
-| `app/src/main/java/ui/components/models/Chat.kt` | None | UI model for conversation previews. |
-| `app/src/main/java/ui/components/models/Message.kt` | None | UI model for message rows. |
-| `app/src/main/java/ui/components/models/NearbyPeerItem.kt` | None | UI model for nearby peer list entries. |
-| `app/src/main/java/ui/components/adapters/PeerListAdapter.kt` | Adapter | ArrayAdapter binding peers into list rows. |
-| `app/src/main/java/ui/components/adapters/NearbyPeersAdapter.kt` | Adapter | RecyclerView adapter for nearby peers. |
-| `app/src/main/java/ui/components/adapters/MessageAdapter.kt` | Adapter | RecyclerView adapter for message bubbles. |
-| `app/src/main/java/ui/components/adapters/ChatListAdapter.kt` | Adapter | RecyclerView adapter for chat list rows. |
-| `app/src/main/java/ui/components/adapters/ChatAdapter.kt` | Adapter | BaseAdapter binding legacy chat rows. |
-| `app/src/main/java/com/example/nexausingnearby/service/NexaMessagingService.kt` | Template Method, Mediator, Observer | Service lifecycle hooks plus message routing and event streaming. |
+Rules: Screens never see a ViewModel; ViewModels never see a `Context` or a navigator; state holds UI models only.
+
+## Repositories behind domain interfaces
+
+Features depend on interfaces in `core/domain/repository/`, and the data layer implements them. A feature never knows whether peers come from SQLite or messages from DTN.
+
+| Interface | Implementation |
+|---|---|
+| `AccountRepository`, `PeerRepository`, `MessageRepository` | `data/repository/DatabaseRepository.kt` |
+| `SettingsRepository` | `data/local/SessionManager.kt` |
+| `UiPreferencesRepository` | `data/local/UiPreferences.kt` |
+| `IdentityRepository` | `data/crypto/KeyManager.kt` |
+| `NetworkingRepository` | `data/network/nearby/NearbyService.kt` |
+| `SessionRepository` | `data/session/SessionController.kt` |
+| `MessagingRepository` | `data/messaging/MessagingEngine.kt` |
+| `DeviceStatusRepository` | `data/device/AndroidDeviceStatusRepository.kt` |
+| `MeshController` | `shell/NexaMeshController.kt` |
+
+Rules: interfaces use domain models from `core/domain/model/` only; default argument values live on the interface; a new method gets a fake implementation in the test fakes in the same change.
+
+## Composition root with CompositionLocal injection
+
+There is no DI framework. One object builds everything and Compose hands it down.
+
+- `di/AppModule.kt` is the composition root: an `object` holding every singleton `by lazy`, wired through constructor arguments and lambdas.
+- `di/FeatureDependencies.kt` is the domain-only view of it, provided through `LocalFeatureDependencies`.
+- Routes build ViewModels with `viewModelFactory { initializer { ... } }` from `LocalFeatureDependencies.current`; `ChatViewModel` and `ConversationsViewModel` keep that in a `factory(...)` companion function.
+- Features that need several dependencies take a small bundle: `feature/chat/ChatDependencies.kt`, `feature/conversations/ConversationsDependencies.kt`, `shell/ShellDependencies.kt`.
+- `MessageCenter` instances are created per signed-in owner through the `centerFactory` lambda that `AppModule` passes to `MessagingEngine`.
+
+Tests swap the whole graph by providing `FakeFeatureDependencies` (`app/src/test/java/com/asylo/nexa/testing/FakeFeatureDependencies.kt`) through the same CompositionLocal.
+
+## Seams and fakes
+
+Code that touches the platform, the radios or libsodium sits behind a small interface (a seam), so the logic around it runs in JVM tests with a hand-written fake. There is no mocking library.
+
+| Seam | Production | Test fake |
+|---|---|---|
+| `FeatureDependencies` | `AppModule` | `FakeFeatureDependencies` |
+| `MeshHost` (`shell/NexaMeshController.kt`) | `shell/NexaAppMeshHost.kt` (backed by `NexaApp`) | `FakeMeshHost` in `NexaMeshControllerTest` |
+| `OutboundTransport` (`data/messaging/OutboundTransport.kt`) | `DtnOutboundTransport` (DTN plus libsodium) | `FakeTransport` in `MessagingFakes.kt` |
+| `ConversationStore`, `OwnerMessageCenter` (`data/messaging/ConversationStore.kt`) | `RepositoryConversationStore`, `MessageCenter` | `FakeConversationStore`, `FakeOwnerCenter` |
+| `GhostCredentialStore` (`data/local/GhostCredentialStore.kt`) | `EncryptedGhostCredentialStore` | `FakeGhostVault` in `SessionFakes.kt` |
+| `IdentityImages` (`feature/identity/IdentityImages.kt`) | `AndroidIdentityImages` | `FakeImages` in `IdentityFakes.kt` |
+| `SensitiveClipboard` (`core/ui/SensitiveClipboard.kt`) | `rememberSensitiveClipboard()` | a lambda |
+| Domain repositories | see the table above | `FakeSessionRepository`, `FakeMeshController` (`ShellFakes.kt`), `FakeMessagingRepository` (`ChatFakes.kt`), `RecordingMesh` (`NearbyFakes.kt`), and others per feature |
+
+Smaller seams are plain constructor lambdas: the device ID and active owner providers given to `NearbyService` and `SessionController`, the `clock` in `MessagingEngine`, and the sign-in and sign-out hooks that `SessionController` calls.
+
+Where a wiring line can't run on the JVM (because it would load libsodium), a source-reading test pins it instead, for example `SignedSendKeyTest` and `MessagingEngineWiringTest`.
+
+## State machines
+
+Flows with several steps and failure modes are written as explicit states, so every screen can say exactly where things stand and tests can walk every transition.
+
+| Machine | States | Where |
+|---|---|---|
+| Mesh lifecycle | `Idle`, `Starting`, `Running`, `Failed(reason)`, `Stopped` | `MeshPhase` in `core/domain/model/MeshStatus.kt`, driven by `shell/NexaMeshController.kt` |
+| Session | `Loading`, `SignedOut`, `SignedIn` | `core/domain/model/SessionState.kt`, `data/session/SessionController.kt` |
+| Connecting to a nearby peer | `Idle`, `Requesting`, `Handshaking`, `Failed`, `TimedOut` per row | `ConnectUi` in `feature/networking/NearbyUiState.kt`, `feature/networking/NearbyViewModel.kt` |
+| Connecting to a scanned device | `Checking`, `Connecting`, `NotFound`, `Blocked` | `FindPhase` in `feature/identity/finddevice/FindDeviceUiState.kt`, `FindDeviceViewModel.kt` |
+| Ghost setup | `GhostSetupUiState` steps; a crash-safe vault-first sequence underneath | `feature/onboarding/ghost/GhostSetupViewModel.kt`, `data/session/GhostFlow.kt` |
+| Trust after a handshake or a comparison | Open, Trusted, Blocked with key-change rules | `core/domain/util/TrustTransition.kt`, `HandshakeVisibilityRule.kt`, `PeerKeyRules.kt` |
+| Bundle delivery | `PENDING`, `IN_TRANSIT`, `IN_MESH`, `DELIVERED`, `FAILED`, `EXPIRED` | `data/network/dtn/DTNMessageState.kt`, mapped to `DeliveryState` by `data/messaging/DeliveryMapper.kt` |
+
+Rules: each transition happens in one place (for the mesh, under the controller's `Mutex`); a stale attempt can't overwrite a newer one (`NexaMeshController` numbers its attempts); and every failure has a named reason the UI can explain.
+
+## Pure mappers and rules
+
+Logic that turns data into UI state, or decides a rule, is a pure function or `object` with no Android types, so it is tested with plain JUnit.
+
+| Mapper or rule | Where |
+|---|---|
+| Delivery state and relay queue | `data/messaging/DeliveryMapper.kt` |
+| Global status bar | `shell/StatusBarMapper.kt` |
+| Nearby sections, gates and rows | `feature/networking/NearbyMapper.kt`, `feature/networking/PeerLabels.kt` |
+| Control panel | `feature/controlpanel/ControlPanelMapper.kt` |
+| Conversation list filters and search | `feature/conversations/ConversationsLogic.kt` |
+| Chat send gates, security claim, header and bubble list | `feature/chat/ChatLogic.kt` |
+| Fingerprints, QR payloads, usernames, Ghost handles, trust | `core/domain/util/` (`KeyFingerprint`, `QrPayload`, `UsernamePolicy`, `GhostHandle`, `TrustTransition`, `PeerKeyRules`) |
+| Route metadata | `RouteMetadata` in `shell/NavTransitions.kt` |
+| Reduce motion resolution | `resolveReducedMotion` in `core/designsystem/theme/Motion.kt` |
+
+## Sealed results
+
+Operations that can fail in ways the user must hear about return a sealed type instead of throwing, so the caller has to handle each case.
+
+- `SendResult` and `SendFailure` (`core/domain/model/SendResult.kt`)
+- `AuthenticationResult`, `RegistrationResult`, `ProfileUpdateResult`, `PasswordChangeResult` (`core/domain/model/AccountResults.kt`)
+- `GhostResult` and `GhostStatus` (`core/domain/model/SessionState.kt`)
+- `UsernameCheck` (`core/domain/model/UsernameCheck.kt`)
+
+## Observable state
+
+Data reaches the UI as Kotlin flows, never as callbacks into screens.
+
+- Repositories expose `StateFlow` for current state (`SessionRepository.session`, `MeshController.status`, `DeviceStatusRepository.status`) and `Flow` or `SharedFlow` for streams (`MessagingRepository.observeConversation`, `conversationChanges`, `NetworkingRepository` events).
+- `data/network/nearby/NearbyStateHolder.kt` publishes the connectivity, events and key changes that `NearbyService` learns from Nearby's callbacks.
+- `data/network/nearby/PeerCatalogSync.kt` keeps the in-memory peer catalog in step with the database: for each event on `DatabaseRepository.peerWrites` it re-reads the stored row and applies it under one `Mutex`. Direct applies (`applyWritten`) and full reloads (`reloadAll`, used by `NearbyService.loadPeersForOwner`) take the same lock, so the catalog always ends on the last stored row.
+- Composables collect with `collectAsStateWithLifecycle`, so nothing runs while the screen is stopped.
+
+## Reference counting
+
+`SecureScreenCounter` in `core/ui/SecureScreen.kt` counts the screens that asked for `FLAG_SECURE` on an Activity and clears the flag only when the last one leaves, so overlapping screens (the Ghost theme, "Block screenshots" and Ghost setup) never turn screen security off for each other.

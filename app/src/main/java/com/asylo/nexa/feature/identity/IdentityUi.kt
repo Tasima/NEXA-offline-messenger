@@ -1,0 +1,12 @@
+// IdentityUi - Small pure helpers shared by the identity screens.
+package com.asylo.nexa.feature.identity
+
+/** Pure formatting helpers for identity UI (JVM-tested). */
+object IdentityUi {
+    private const val PREFIX_CHARS = 8
+    private const val GROUP = 4
+
+    /** "3F2A 91C0": the first 8 hex characters of a device ID. A device-ID prefix, not a fingerprint. */
+    fun deviceIdPrefix(deviceId: String): String =
+        deviceId.replace("-", "").uppercase().take(PREFIX_CHARS).chunked(GROUP).joinToString(" ")
+}

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings. Add screen copy here, not in strings.xml. -->
+    <string name="settings_title">Settings</string>
+
+    <string name="settings_section_account">Account</string>
+    <string name="settings_account_username">\@%1$s</string>
+    <string name="settings_ghost_identity">Ghost identity</string>
+    <string name="settings_ghost_key_missing">Key not set up yet</string>
+    <string name="settings_stay_signed_in">Stay signed in</string>
+    <string name="settings_stay_signed_in_body">NEXA opens on this phone without asking for your password.</string>
+    <string name="settings_stay_signed_in_ghost">Always on for Ghost: it has no password.</string>
+    <string name="settings_log_out">Log out</string>
+    <string name="settings_sign_out_ghost">Sign out of Ghost</string>
+    <string name="settings_signing_out">Signing out…</string>
+    <string name="settings_logout_title">Log out?</string>
+    <string name="settings_logout_ghost_title">Sign out of Ghost?</string>
+    <string name="settings_logout_body">Nearby connections close and NEXA stops relaying until you sign in again. Your messages stay in NEXA on this phone. Message security resets to Open.</string>
+    <string name="settings_logout_ghost_body">Nearby connections close and NEXA stops relaying until you sign in again. Your messages stay in NEXA on this phone. Message security resets to Open. Anyone with this phone can resume this Ghost from the welcome screen: it has no password.</string>
+
+    <string name="settings_section_security">Security</string>
+    <string name="settings_message_security">Message security</string>
+    <string name="settings_security_open">Open (not encrypted)</string>
+    <string name="settings_security_trusted">Trusted only (encrypted, verified contacts only)</string>
+
+    <string name="settings_section_permissions">Permissions</string>
+    <string name="settings_permission_nearby">Nearby devices</string>
+    <string name="settings_permission_camera">Camera</string>
+    <string name="settings_permission_notifications">Notifications</string>
+    <string name="settings_permission_allowed">Allowed</string>
+    <string name="settings_permission_not_allowed">Not allowed</string>
+    <string name="settings_permission_blocked">Blocked in system settings</string>
+    <string name="settings_notifications_turned_off">Turned off in system settings</string>
+    <string name="settings_permission_allow">Allow</string>
+    <string name="settings_permission_open_settings">Open settings</string>
+
+    <string name="settings_section_notifications">Notifications</string>
+    <string name="settings_message_alerts">Message alerts</string>
+    <string name="settings_message_alerts_body">Not available yet. NEXA doesn\'t notify you about new messages.</string>
+    <string name="settings_notification_settings">Notification settings</string>
+    <string name="settings_notification_settings_body">Android settings for the notice NEXA shows while it relays</string>
+
+    <string name="settings_section_accessibility">Accessibility</string>
+    <string name="settings_reduce_motion">Reduce motion</string>
+    <string name="settings_reduce_motion_system">System</string>
+    <string name="settings_reduce_motion_system_body">Follows Android\'s “Remove animations” setting</string>
+    <string name="settings_reduce_motion_on">On</string>
+    <string name="settings_reduce_motion_off">Off</string>
+
+    <string name="settings_section_mesh">Mesh and storage</string>
+    <string name="settings_relay_window">Relay window</string>
+    <string name="settings_relay_window_value">1 hour (fixed)</string>
+    <string name="settings_history">History</string>
+    <string name="settings_history_value">Last 500 messages kept per account</string>
+    <string name="settings_storage_note">Android backup and phone transfers don\'t copy NEXA. Your messages, accounts, keys and settings stay on this phone.</string>
+
+    <string name="settings_section_about">About</string>
+    <string name="settings_about_nexa">About NEXA</string>
+    <string name="settings_version">Version %1$s (%2$d)</string>
+</resources>

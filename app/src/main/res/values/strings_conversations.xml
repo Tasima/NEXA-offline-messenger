@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Conversations (Chats tab, New-chat sheet). Add screen copy here, not in strings.xml. -->
+    <string name="conversations_title">Chats</string>
+    <string name="conversations_search_hint">Search chats</string>
+    <string name="conversations_search_clear">Clear search</string>
+    <string name="conversations_filters">Filter chats</string>
+    <string name="conversations_filter_all">All</string>
+    <string name="conversations_filter_connected">Connected</string>
+    <string name="conversations_filter_trusted">Trusted</string>
+    <string name="conversations_filter_blocked">Blocked</string>
+    <string name="conversations_new_chat">New chat</string>
+    <string name="conversations_preview_you">You: %1$s</string>
+    <string name="conversations_preview_unsupported">Unsupported message</string>
+    <string name="conversations_ghost">Ghost</string>
+    <string name="conversations_no_key">No key yet</string>
+    <string name="conversations_peer_details">Peer details</string>
+    <string name="conversations_open_chat">Open chat</string>
+    <string name="conversations_loading">Loading chats</string>
+
+    <!-- Short delivery captions next to a row's glyph (the chat and Message info give the full caption) -->
+    <string name="conversations_delivery_sending">Sending</string>
+    <string name="conversations_delivery_queued">Queued</string>
+    <string name="conversations_delivery_forwarded">Forwarded</string>
+    <string name="conversations_delivery_sent_directly">Sent directly</string>
+    <string name="conversations_delivery_expired">Expired</string>
+    <string name="conversations_delivery_not_sent">Not sent</string>
+
+    <!-- Empty, search and error states -->
+    <string name="conversations_empty_title">No conversations yet</string>
+    <string name="conversations_empty_body">Find someone nearby, or scan their NEXA code, to start a chat.</string>
+    <string name="conversations_empty_find_nearby">Find nearby</string>
+    <string name="conversations_empty_scan">Scan QR</string>
+    <string name="conversations_empty_filter_title">Nothing here</string>
+    <string name="conversations_empty_connected_body">None of your chats is with a device that\'s connected right now.</string>
+    <string name="conversations_empty_trusted_body">You haven\'t trusted anyone you chat with. Verify a contact\'s fingerprint to trust them.</string>
+    <string name="conversations_empty_blocked_body">You haven\'t blocked anyone.</string>
+    <string name="conversations_empty_show_all">Show all chats</string>
+    <string name="conversations_empty_search_title">No matches</string>
+    <string name="conversations_empty_search_body">No chat matches “%1$s”. Search looks at names and key fingerprints, not message text.</string>
+    <string name="conversations_error_title">Couldn\'t load chats</string>
+    <string name="conversations_error_body">Your messages are still stored on this phone. Try again.</string>
+    <string name="conversations_retry">Try again</string>
+
+    <!-- Mesh banner (only when it blocks messaging) -->
+    <string name="conversations_banner_no_access_title">No access to nearby devices</string>
+    <string name="conversations_banner_no_access_body">NEXA can\'t find or reach anyone until you allow nearby access.</string>
+    <string name="conversations_banner_allow">Allow</string>
+    <string name="conversations_banner_radios_off_title">Bluetooth and Wi-Fi are off</string>
+    <string name="conversations_banner_radios_off_body">Turn on at least one so NEXA can reach people nearby.</string>
+    <string name="conversations_banner_turn_on">Turn on</string>
+    <string name="conversations_banner_mesh_off_title">Mesh off</string>
+    <string name="conversations_banner_mesh_off_body">NEXA isn\'t looking for nearby devices, and they can\'t find you. Messages you send wait on this phone for up to 1 hour, then NEXA stops retrying.</string>
+    <string name="conversations_banner_open_nearby">Open Nearby</string>
+
+    <!-- New-chat sheet -->
+    <string name="new_chat_title">New chat</string>
+    <string name="new_chat_scan">Scan a QR code</string>
+    <string name="new_chat_scan_body">Connect to someone with their NEXA code</string>
+    <string name="new_chat_nearby">Nearby devices</string>
+    <string name="new_chat_nearby_none">Nobody in range right now</string>
+    <plurals name="new_chat_nearby_in_range">
+        <item quantity="one">%1$d device in range</item>
+        <item quantity="other">%1$d devices in range</item>
+    </plurals>
+    <string name="new_chat_known_contacts">Known contacts</string>
+    <string name="new_chat_group">New group</string>
+    <string name="new_chat_group_body">Group chats aren\'t available yet</string>
+</resources>

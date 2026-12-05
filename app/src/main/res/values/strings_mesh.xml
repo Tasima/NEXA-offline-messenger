@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Status bar while the mesh waits for the radios to confirm they started (not a warning). -->
+    <string name="status_override_mesh_starting">Mesh starting</string>
+
+    <!-- Android 15+ stopped the relay's foreground service at its daily time limit. Status bar
+         label, and the title of the Chats banner, the Nearby gate and the Connectivity summary. -->
+    <string name="mesh_relay_paused">Relay paused</string>
+    <!-- Spoken by the status bar and shown on Nearby. -->
+    <string name="mesh_relay_paused_reason">Android paused NEXA\'s relay. Restart to resume.</string>
+    <string name="mesh_relay_paused_chats_body">Android paused NEXA\'s relay. Restart to resume. Messages you send wait on this phone for up to 1 hour, then NEXA stops retrying.</string>
+    <!-- The chat has no restart button; the Chats tab banner has one. -->
+    <string name="mesh_relay_paused_chat">Android paused NEXA\'s relay. Restart it from the Chats tab. Messages you send wait on this phone for up to 1 hour, then NEXA stops retrying.</string>
+    <string name="mesh_restart">Restart</string>
+</resources>

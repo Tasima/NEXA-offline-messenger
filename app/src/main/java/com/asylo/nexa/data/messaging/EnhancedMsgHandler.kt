@@ -1,0 +1,191 @@
+﻿// EnhancedMsgHandler - Secures and routes DTN payloads between peers and storage.
+// Created by Tasima Hapazari. Edited by Thanyani Nemukumbini.
+// Date: 2025-08-24
+package com.asylo.nexa.data.messaging
+
+import com.asylo.nexa.core.domain.model.MessageEntity
+import com.asylo.nexa.core.domain.model.PeerVisibility
+import com.asylo.nexa.data.crypto.EncryptionService
+import com.asylo.nexa.data.crypto.KeyManager
+import com.asylo.nexa.data.network.dtn.DTNBundle
+import com.asylo.nexa.data.network.dtn.DTNMessageManager
+import com.asylo.nexa.data.network.dtn.MessageMode
+import android.util.Log
+import com.google.android.gms.nearby.connection.Payload
+import org.libsodium.jni.Sodium
+
+class EnhancedMsgHandler(
+    private val dtnManager: DTNMessageManager,
+    private val deviceId: String,
+    private val keyManager: KeyManager,
+    private val encryptionService: EncryptionService
+) {
+    companion object {
+        private const val TAG = "EnhancedMsgHandler"
+    }
+
+    private val nonceSize = Sodium.crypto_secretbox_noncebytes()
+
+    private val myPrivateKey: ByteArray
+
+    init {
+        val keys = keyManager.getDeviceKeys()
+            // Thanyani: prefer persisted key pair; generating ad-hoc keys is last resort to keep trust intact.
+            ?: keyManager.initializeDeviceKeys()
+            ?: encryptionService.generateKeyPair().also {
+                Log.w(TAG, "Generated ephemeral key pair because persistent keys were unavailable")
+            }
+
+        myPrivateKey = keys.second
+
+        setupDTNCallbacks()
+    }
+
+    private fun setupDTNCallbacks() {
+        dtnManager.onMessageReceived = { bundle, mode ->
+            handleReceivedMessage(bundle, mode)
+        }
+        dtnManager.onGroupMessageReceived = { groupID, bundle ->
+            handleReceivedGroupMessage(groupID, bundle)
+        }
+    }
+
+    /**
+     * Encrypts [plaintext] for [recipientId] and sends it under TRUSTED visibility. The shared key
+     * is derived from exactly [peerPublicKey], the key MessagingEngine checked against the
+     * account's trust, and nothing is sent when the key store no longer holds it ([signedSendKey]):
+     * a handshake that swapped the key after the check can't make this encrypt to a key nobody
+     * compared. No signed send uses the stored or cached shared key ([getSharedKey] is only for
+     * decrypting received messages).
+     */
+    suspend fun sendSignedMessage(recipientId: String, plaintext: ByteArray, peerPublicKey: ByteArray): String? {
+        return try {
+            val sharedKey = signedSendKey(peerPublicKey, keyManager.getPeerPublicKey(recipientId)) {
+                encryptionService.deriveSharedKey(it, myPrivateKey)
+            } ?: run {
+                Log.w(TAG, "The peer's key changed after the trust check; not sending")
+                return null
+            }
+            // Tasima: shared key gives us sealed boxes without redoing handshakes per message.
+            val nonce = ByteArray(nonceSize).also { Sodium.randombytes_buf(it, it.size) }
+            val encryptedContent = encryptionService.encryptMessage(plaintext, nonce, sharedKey)
+            val encryptedPayload = Payload.fromBytes(nonce + encryptedContent)
+            val bundleId = dtnManager.sendP2PMessage(
+                // Thanyani: reuse DTN manager so retries & visibility rules stay consistent.
+                receiverID = recipientId,
+                message = encryptedPayload,
+                requiredVisibility = PeerVisibility.TRUSTED
+            )
+            Log.d(TAG, "Encrypted P2P message sent with bundle ID: $bundleId")
+            bundleId
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to send encrypted P2P message", e)
+            null
+        }
+    }
+
+    suspend fun sendOpenMessage(recipientId: String, plaintext: ByteArray): String? {
+        return try {
+            val payload = Payload.fromBytes(plaintext)
+            val bundleId = dtnManager.sendP2PMessage(
+                // Thanyani: reuse DTN manager so retries & visibility rules stay consistent.
+                receiverID = recipientId,
+                message = payload,
+                requiredVisibility = PeerVisibility.OPEN
+            )
+            Log.d(TAG, "Open P2P message sent with bundle ID: $bundleId")
+            bundleId
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to send open P2P message", e)
+            null
+        }
+    }
+
+    private fun handleReceivedMessage(bundle: DTNBundle, mode: MessageMode) {
+        try {
+            val rawContent = bundle.content ?: ByteArray(0)
+            val requiredVisibility = bundle.metadata.requiredVisibility
+
+            val messageBytes = if (requiredVisibility == PeerVisibility.TRUSTED) {
+                // Tasima: decrypt trusted payloads; open messages skip this path to save cycles.
+                if (rawContent.size < nonceSize) {
+                    Log.e(TAG, "Received trusted message too short to contain valid encryption data")
+                    return
+                }
+                val nonce = rawContent.copyOfRange(0, nonceSize)
+                val ciphertext = rawContent.copyOfRange(nonceSize, rawContent.size)
+                val sharedKey = getSharedKey(bundle.sourceID)
+                encryptionService.decryptMessage(ciphertext, nonce, sharedKey)
+            } else {
+                rawContent
+            }
+
+            val msgEntity = MessageEntity(
+                messageID = bundle.bundleID,
+                senderID = bundle.sourceID,
+                receiverID = deviceId,
+                payloadType = bundle.messageType,
+                content = messageBytes,
+                timestamp = System.currentTimeMillis()
+            )
+
+            Log.d(TAG, "Received ${mode.name} message with visibility $requiredVisibility")
+            onMessageReceiveCallback?.invoke(msgEntity)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to process received message", e)
+        }
+    }
+
+    private fun handleReceivedGroupMessage(groupId: String, bundle: DTNBundle) {
+        try {
+            val encryptedData = bundle.content ?: ByteArray(0)
+            if (encryptedData.size < nonceSize) {
+                Log.e(TAG, "Received group message too short to contain valid encryption data")
+                return
+            }
+            val nonce = encryptedData.sliceArray(0 until nonceSize)
+            val ciphertext = encryptedData.sliceArray(nonceSize until encryptedData.size)
+            val groupKey = keyManager.getGroupKey(groupId)
+            val decryptedContent = encryptionService.decryptMessage(ciphertext, nonce, groupKey)
+
+            Log.d(TAG, "Received and decrypted a group message")
+
+            val msgEntity = MessageEntity(
+                messageID = bundle.bundleID,
+                senderID = bundle.sourceID,
+                receiverID = groupId,
+                payloadType = bundle.messageType,
+                content = decryptedContent,
+                timestamp = System.currentTimeMillis()
+            )
+
+            onMessageReceiveCallback?.invoke(msgEntity)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to decrypt received group message", e)
+        }
+    }
+
+    private fun getSharedKey(peerDeviceId: String): ByteArray {
+        keyManager.getOrDeriveSharedKey(peerDeviceId, myPrivateKey)?.let { return it }
+        val fallback = keyManager.getPeerKey(peerDeviceId)
+        Log.w(TAG, "Falling back to the legacy shared key")
+        return fallback
+        // Tasima: legacy path keeps compatibility with peers that have not rotated keys yet.
+    }
+
+    var onMessageReceiveCallback: ((MessageEntity) -> Unit)? = null
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+

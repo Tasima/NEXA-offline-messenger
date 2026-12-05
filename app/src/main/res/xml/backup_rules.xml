@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android backup up to API 30 (android:fullBackupContent). Keep in step with
+     data_extraction_rules.xml, which applies from API 31. No NEXA file is backed up:
+     - nexa_local.db (+ journal, WAL, SHM): accounts, contacts and messages (user decision).
+     - nexa_secure_keys.xml, nexa_ghost_identity.xml: keys encrypted under Android Keystore keys
+       that never leave the phone, so a restored copy can't be decrypted.
+     - NexaPrefs.xml: this phone's device ID (its mesh address). It belongs with the device keys;
+       restored alone it would put a second phone on the mesh under the same ID.
+     - nexa_session.xml, nexa_ui_prefs.xml: without the accounts they describe nothing useful,
+       and restoring them does harm: the asked-permission and primer flags make Nearby look
+       permanently denied on the new phone, a restored Trusted-only mode traps the first new
+       account with no trusted contacts, and trust notices point at contacts that don't exist. -->
+<full-backup-content>
+    <exclude domain="database" path="nexa_local.db" />
+    <exclude domain="database" path="nexa_local.db-journal" />
+    <exclude domain="database" path="nexa_local.db-wal" />
+    <exclude domain="database" path="nexa_local.db-shm" />
+    <exclude domain="sharedpref" path="nexa_secure_keys.xml" />
+    <exclude domain="sharedpref" path="nexa_ghost_identity.xml" />
+    <exclude domain="sharedpref" path="NexaPrefs.xml" />
+    <exclude domain="sharedpref" path="nexa_session.xml" />
+    <exclude domain="sharedpref" path="nexa_ui_prefs.xml" />
+</full-backup-content>
