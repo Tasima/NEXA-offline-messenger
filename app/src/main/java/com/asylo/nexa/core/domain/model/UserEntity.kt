@@ -1,4 +1,4 @@
-﻿// UserEntity - Room entity for registered users.
+﻿// UserEntity - A stored `users` row (AppDatabase) for a registered account.
 // Created by Thanyani Nemukumbini.
 // Date: 2025-08-17
 package com.asylo.nexa.core.domain.model

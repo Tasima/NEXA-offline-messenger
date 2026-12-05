@@ -1,4 +1,4 @@
-﻿// AppDatabase - Room database setup for core persistence entities.
+﻿// AppDatabase - The SQLiteOpenHelper behind nexa_local.db: schema, migrations and queries.
 // Created by Thanyani Nemukumbini.
 // Date: 2025-08-17
 package com.asylo.nexa.data.local

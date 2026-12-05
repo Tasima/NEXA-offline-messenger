@@ -1,4 +1,4 @@
-﻿// PeerProfile - Room entity storing peer profile and visibility.
+﻿// PeerProfile - A stored `peers` row (AppDatabase): peer profile and visibility.
 // Created by Thanyani Nemukumbini.
 // Date: 2025-08-18
 package com.asylo.nexa.core.domain.model

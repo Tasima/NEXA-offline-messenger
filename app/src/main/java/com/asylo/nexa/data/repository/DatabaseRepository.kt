@@ -1,4 +1,4 @@
-﻿// DatabaseRepository - Provides data access operations across Room DAOs.
+﻿// DatabaseRepository - Data access over AppDatabase (SQLite) for accounts, peers and messages.
 // Created by Thanyani Nemukumbini.
 // Date: 2025-08-18
 package com.asylo.nexa.data.repository
@@ -67,7 +67,7 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
 
     // registerUser: validates uniqueness, hashes password, stores user, and marks them current.
     override suspend fun registerUser(
-        // Thanyani: validation stays lightweight here—Room enforces uniqueness via DAO.
+        // Thanyani: validation stays lightweight here; the users table's UNIQUE username backs it up.
         username: String,
         rawPassword: String,
         deviceInfo: String?
@@ -96,7 +96,7 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
 
         val inserted = database.insertUser(user)
         if (!inserted) {
-            // Thanyani: bail gracefully if insert fails—Room likely rejected duplicate id.
+            // Thanyani: bail gracefully if the insert fails (SQLite likely rejected a duplicate).
             return@withContext RegistrationResult.Failure
         }
 
@@ -147,7 +147,7 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
         lastRelayAttempt: Long?
     ) = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: queries use the trimmed owner id (Room expects trimmed values).
+        // Thanyani: queries use the trimmed owner id (rows store it trimmed).
         val resolvedInteraction = handshakeTimestamp?.let { maxOf(lastSeen, it) } ?: lastSeen
         val resolvedRelay = lastRelayAttempt ?: 0L
         val fingerprint = identityHash ?: when {
@@ -176,7 +176,7 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
     // saveMessage: writes message to store, pruning oldest when thresholds exceed.
     override suspend fun saveMessage(message: StoredMessageEntity, ownerUserId: String): Boolean = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: queries use the trimmed owner id (Room expects trimmed values).
+        // Thanyani: queries use the trimmed owner id (rows store it trimmed).
         val scopedMessage = if (resolvedOwnerId == message.ownerUserId.trim()) {
             message
         } else {
@@ -193,21 +193,21 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
         limit: Int?
     ): List<StoredMessageEntity> = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: queries use the trimmed owner id (Room expects trimmed values).
+        // Thanyani: queries use the trimmed owner id (rows store it trimmed).
         database.getConversationMessages(localDeviceId, peerDeviceId, resolvedOwnerId, limit)
     }
 
     // getPeerProfile: fetches single peer profile for UI or routing decisions.
     override suspend fun getPeerProfile(deviceId: String, ownerUserId: String): PeerProfile? = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: queries use the trimmed owner id (Room expects trimmed values).
+        // Thanyani: queries use the trimmed owner id (rows store it trimmed).
         database.getPeer(deviceId, resolvedOwnerId)
     }
 
     // getPeerProfiles: loads all peer records tied to owner for overview screens.
     override suspend fun getPeerProfiles(ownerUserId: String): List<PeerProfile> = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: queries use the trimmed owner id (Room expects trimmed values).
+        // Thanyani: queries use the trimmed owner id (rows store it trimmed).
         database.getPeers(resolvedOwnerId)
     }
 
@@ -217,14 +217,14 @@ class DatabaseRepository(context: Context) : AccountRepository, PeerRepository, 
             return@withContext
         }
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: queries use the trimmed owner id (Room expects trimmed values).
+        // Thanyani: queries use the trimmed owner id (rows store it trimmed).
         database.prunePeersForOwner(resolvedOwnerId, maxCount)
     }
 
     // cleanupConversationCache: prunes stored messages for owner/local device pair.
     override suspend fun cleanupConversationCache(ownerUserId: String, localDeviceId: String) = withContext(Dispatchers.IO) {
         val resolvedOwnerId = normalizeOwnerId(ownerUserId)
-        // Thanyani: queries use the trimmed owner id (Room expects trimmed values).
+        // Thanyani: queries use the trimmed owner id (rows store it trimmed).
         database.pruneMessagesForOwner(resolvedOwnerId, localDeviceId)
     }
 

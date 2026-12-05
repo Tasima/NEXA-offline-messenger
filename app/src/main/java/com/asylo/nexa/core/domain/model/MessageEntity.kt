@@ -1,4 +1,4 @@
-﻿// MessageEntity - A chat message in memory (MessageCenter events); StoredMessageEntity is the Room row.
+﻿// MessageEntity - A chat message in memory (MessageCenter events); StoredMessageEntity is the stored `messages` row.
 // Created by Thanyani Nemukumbini.
 // Date: 2025-08-17
 package com.asylo.nexa.core.domain.model

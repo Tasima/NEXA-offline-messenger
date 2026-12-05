@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.asylo.nexa.R
 import com.asylo.nexa.core.designsystem.component.NexaModalBottomSheet
 import com.asylo.nexa.core.designsystem.theme.NexaTheme
@@ -40,6 +39,7 @@ internal const val LICENCE_TEXT_TAG = "licence_text"
 @Composable
 internal fun LicenceTextSheet(text: LicenceText, onDismiss: () -> Unit) {
     val colors = NexaTheme.colors
+    val dimens = NexaTheme.dimens
     val context = LocalContext.current
     val paragraphs by produceState<List<String>?>(initialValue = null, text) {
         value = withContext(Dispatchers.IO) { context.readLicenceParagraphs(text) }
@@ -48,7 +48,7 @@ internal fun LicenceTextSheet(text: LicenceText, onDismiss: () -> Unit) {
         Text(
             text = stringResource(text.title),
             modifier = Modifier
-                .padding(horizontal = 24.dp, vertical = 8.dp)
+                .padding(horizontal = dimens.spaceXl, vertical = dimens.spaceS)
                 .semantics { heading() },
             style = MaterialTheme.typography.headlineSmall,
             color = colors.onSurface,
@@ -58,8 +58,8 @@ internal fun LicenceTextSheet(text: LicenceText, onDismiss: () -> Unit) {
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .testTag(LICENCE_TEXT_TAG),
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = dimens.spaceXl, vertical = dimens.spaceS),
+            verticalArrangement = Arrangement.spacedBy(dimens.spaceS),
         ) {
             val loaded = paragraphs
             if (loaded == null) {

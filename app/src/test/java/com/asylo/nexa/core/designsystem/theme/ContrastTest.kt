@@ -87,7 +87,7 @@ class ContrastTest {
         TokenPair("ttlCriticalOnContainer arc on track", NexaPalette.TtlCriticalOnContainer, OutlineVariant, 4.94, UI),
     )
 
-    /** Status-bar labels and glyphs sit on Surface (#121215); not tabulated in 3.1, still enforced. */
+    /** Status-bar labels and glyphs sit on Surface (#121215); listed under the palette in docs/DESIGN_SYSTEM.md. */
     private val statusBarPairs = listOf(
         TokenPair("Muted label on Surface", OnSurfaceMuted, Surface, 6.53, TEXT),
         TokenPair("Warning label on Surface", Warning, Surface, 7.08, TEXT),

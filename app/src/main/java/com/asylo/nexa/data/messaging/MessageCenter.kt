@@ -97,7 +97,7 @@ class MessageCenter private constructor(
 
     private fun handleIncomingMessage(messageEntity: MessageEntity) {
         val payloadContent = messageEntity.content ?: ByteArray(0)
-        // Tasima: ensure we never feed null into Room; empty byte array keeps history consistent.
+        // Tasima: never store a null body; an empty byte array keeps history consistent.
         val storedMessage = StoredMessageEntity(
             // Thanyani: persist identical metadata so UI history matches what DTN hands us.
             messageId = messageEntity.messageID,

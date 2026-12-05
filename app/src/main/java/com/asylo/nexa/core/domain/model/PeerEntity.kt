@@ -1,4 +1,4 @@
-﻿// PeerEntity - Room entity for discovered peer devices.
+﻿// PeerEntity - A discovered peer device in memory (the stored row is PeerProfile).
 // Created by Thanyani Nemukumbini.
 // Date: 2025-08-18
 package com.asylo.nexa.core.domain.model
