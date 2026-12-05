@@ -19,9 +19,9 @@ import kotlinx.coroutines.sync.withLock
  * changes) shows up in `NetworkingRepository.peerContacts`. Writes for any other owner are
  * ignored, and a failed read only skips that write.
  *
- * Every apply, synced ([start]) or direct ([applyWritten]), reads the row and applies it inside
- * one lock, so applies happen in the order of their reads and the catalog always ends on the last
- * stored row: an older result can't land after a newer row was applied.
+ * Every apply, synced ([start]) or direct ([applyWritten]), and every full reload ([reloadAll])
+ * reads and applies inside one lock, so they happen in the order of their reads and the catalog
+ * always ends on the last stored row: an older result can't land after a newer row was applied.
  */
 internal class PeerCatalogSync(
     private val writes: Flow<PeerWrite>,
@@ -43,6 +43,15 @@ internal class PeerCatalogSync(
      * on its own; applying [written] could land after that sync and leave the older row in memory.
      */
     suspend fun applyWritten(written: PeerProfile) = applyStored(written.deviceId, written.ownerUserId)
+
+    /**
+     * Runs [reload] (read [ownerUserId]'s stored rows, then replace the catalog with them) inside the
+     * lock, if that owner is still active. A row written while it reads is applied after it by its
+     * own sync, so the reload's older snapshot can't overwrite it.
+     */
+    suspend fun reloadAll(ownerUserId: String, reload: suspend () -> Unit) = lock.withLock {
+        if (ownerUserId == activeOwner()) reload()
+    }
 
     private suspend fun applyStored(deviceId: String, ownerUserId: String) = lock.withLock {
         if (ownerUserId != activeOwner()) return@withLock

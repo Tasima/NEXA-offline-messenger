@@ -121,7 +121,7 @@ Data reaches the UI as Kotlin flows, never as callbacks into screens.
 
 - Repositories expose `StateFlow` for current state (`SessionRepository.session`, `MeshController.status`, `DeviceStatusRepository.status`) and `Flow` or `SharedFlow` for streams (`MessagingRepository.observeConversation`, `conversationChanges`, `NetworkingRepository` events).
 - `data/network/nearby/NearbyStateHolder.kt` publishes the connectivity, events and key changes that `NearbyService` learns from Nearby's callbacks.
-- `data/network/nearby/PeerCatalogSync.kt` keeps the in-memory peer catalog in step with the database: for each event on `DatabaseRepository.peerWrites` it re-reads the stored row and applies it under one `Mutex`. Direct applies (`applyWritten`) take the same lock, so the catalog always ends on the last stored row.
+- `data/network/nearby/PeerCatalogSync.kt` keeps the in-memory peer catalog in step with the database: for each event on `DatabaseRepository.peerWrites` it re-reads the stored row and applies it under one `Mutex`. Direct applies (`applyWritten`) and full reloads (`reloadAll`, used by `NearbyService.loadPeersForOwner`) take the same lock, so the catalog always ends on the last stored row.
 - Composables collect with `collectAsStateWithLifecycle`, so nothing runs while the screen is stopped.
 
 ## Reference counting

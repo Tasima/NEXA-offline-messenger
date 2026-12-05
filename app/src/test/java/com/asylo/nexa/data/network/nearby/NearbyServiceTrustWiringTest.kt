@@ -68,7 +68,7 @@ class NearbyServiceTrustWiringTest {
         val load = body("private suspend fun loadPeersForOwner(")
         val read = load.indexOf("databaseRepository.getPeerProfiles(ownerId)")
         val reconcile = load.indexOf("accountKeys.reconcile(ownerId, persisted)")
-        val ownerGuard = load.indexOf("if (cachedOwnerUserId != ownerId) return")
+        val ownerGuard = load.indexOf("if (cachedOwnerUserId != ownerId) return@reloadAll")
         val publish = load.indexOf("reconciled.rows.forEach")
         val flags = load.indexOf("reconciled.keyChanged.forEach(state::markKeyChanged)")
         assertTrue(read >= 0)
@@ -77,6 +77,15 @@ class NearbyServiceTrustWiringTest {
         assertTrue(publish > ownerGuard)
         assertTrue(flags > publish)
         assertFalse(load.contains("persisted.filter"))
+    }
+
+    @Test
+    fun aCatalogLoadReadsAndRefillsUnderTheSyncLock() {
+        // Read outside the lock, a handshake synced between the read and the refill would be
+        // overwritten by the older snapshot (PeerCatalogSyncTest).
+        val load = body("private suspend fun loadPeersForOwner(")
+        assertTrue(load.startsWith("ownerId: String) = catalogSync.reloadAll(ownerId) {"))
+        assertTrue(load.indexOf("peerCatalog.clear()") > load.indexOf("databaseRepository.getPeerProfiles(ownerId)"))
     }
 
     @Test

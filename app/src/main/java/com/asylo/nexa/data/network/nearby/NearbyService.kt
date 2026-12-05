@@ -115,8 +115,8 @@ class NearbyService(
     )
 
     // Every peer-row write (handshakes, Find device's save, trust and visibility changes, reconciliation)
-    // reaches peerContacts through this sync, re-read in write order; setPeerVisibility and trustPeerKey
-    // apply through it too (applyWritten), under its lock, so the catalog ends on the last stored row.
+    // reaches peerContacts through this sync, re-read in write order; setPeerVisibility, trustPeerKey and
+    // loadPeersForOwner go through its lock too, so the catalog ends on the last stored row.
     private val catalogSync = PeerCatalogSync(
         writes = databaseRepository.peerWrites,
         activeOwner = { cachedOwnerUserId },
@@ -662,11 +662,11 @@ class NearbyService(
      * store is phone-wide and keeps learning keys while nobody is signed in, so a row's key may no
      * longer be the key messages are encrypted to. Those rows are flagged and lose trust.
      */
-    private suspend fun loadPeersForOwner(ownerId: String) {
+    private suspend fun loadPeersForOwner(ownerId: String) = catalogSync.reloadAll(ownerId) {
         val persisted = databaseRepository.getPeerProfiles(ownerId)
         val reconciled = accountKeys.reconcile(ownerId, persisted)
         // Another account became active meanwhile: its own load fills the catalog and flags.
-        if (cachedOwnerUserId != ownerId) return
+        if (cachedOwnerUserId != ownerId) return@reloadAll
         peerCatalog.clear()
         reconciled.rows.forEach { profile -> peerCatalog[profile.deviceId] = profile }
         refreshPeerContactsState()

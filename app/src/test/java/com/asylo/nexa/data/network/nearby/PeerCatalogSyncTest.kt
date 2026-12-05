@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -164,6 +165,39 @@ class PeerCatalogSyncTest {
 
         assertTrue(loads.isEmpty())
         assertTrue(applied.isEmpty())
+    }
+
+    @Test
+    fun aHandshakeSyncedWhileAFullReloadReadsIsAppliedAfterTheReload() = runTest(UnconfinedTestDispatcher()) {
+        val sync = startSync()
+        val trusted = storeAs(PeerVisibility.TRUSTED)
+        // Sign-in reads the account's rows (TRUSTED) and is slow to refill the catalog...
+        val gate = CompletableDeferred<Unit>()
+        val reload = launch {
+            sync.reloadAll(OWNER) {
+                val snapshot = stored.getValue(PEER to OWNER)
+                gate.await()
+                applied += snapshot
+            }
+        }
+        // ...while a key-change handshake stores OPEN and announces it.
+        storeAs(PeerVisibility.OPEN)
+        writes.emit(PeerWrite(PEER, OWNER))
+        gate.complete(Unit)
+        reload.join()
+
+        assertEquals(listOf(trusted.visibility, PeerVisibility.OPEN), applied.map { it.visibility })
+    }
+
+    @Test
+    fun aReloadForAnOwnerNoLongerActiveDoesNothing() = runTest(UnconfinedTestDispatcher()) {
+        val sync = startSync()
+        var ran = false
+        owner = "next-owner"
+
+        sync.reloadAll(OWNER) { ran = true }
+
+        assertFalse(ran)
     }
 
     private fun storeAs(visibility: PeerVisibility) =
